@@ -93,7 +93,15 @@ module Execute #(
         input logic [31:0] data1,
         input logic [31:0] data2
     );
+        logic [15:0] lo, hi;
+        lo = {data1[14:0], data1[15]};
+        hi = {data1[30:16], data1[31]};
         case (control)
+            5'd10: alu_exec = {hi, lo};
+            5'd11: alu_exec = {data1[31:16] + data2[31:16], data1[15:0] + data2[15:0]};
+            5'd12: alu_exec = {hi + data1[15:0], lo + data2[31:16]};
+            5'd13: alu_exec = {31'd0, data1[{1'b0,data2[3:0]}]};
+            5'd14: alu_exec = {31'd0, data1[data2[4:0]]};
             5'b0_0000: alu_exec = data1 + data2;
             5'b1_0000: alu_exec = data1 - data2;
             5'b0_0001: alu_exec = data1 << data2[4:0];

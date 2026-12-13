@@ -237,12 +237,16 @@ class Model:
                         collect(bits)
         return list(reversed(lines))
 
-    def rust(self):
+    def port_declarations(self):
         lines = ['#![no_std]', '#![allow(unused_parens, non_snake_case)]', '']
         for name, ports in [('Inputs', self.inputs), ('Outputs', self.outputs)]:
             lines += ['#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]', f'pub struct {name} {{']
             lines += [f'    pub p_{k}: {word(len(v))},' for k, v in ports.items()]
             lines += ['}', '']
+        return lines
+
+    def rust(self):
+        lines = self.port_declarations()
         lines += ['#[derive(Default)]', 'pub struct Circuit {', '    inputs: Inputs,']
         lines += [f'    {k}: {word(len(q))},' for k, (q, _) in self.regs.items()]
         lines += ['}', 'impl Circuit {', '    pub fn reset(&mut self) { *self = Self::default(); }',
@@ -259,9 +263,15 @@ class Model:
         return '\n'.join(lines)+'\n'
 
 
-def compile_model(path, top, params):
+def compile_model(path, top, params, mode='RV32IM', stage='D'):
     with tempfile.TemporaryDirectory() as tmp:
-        return Model(elaborate(path, top, params, Path(tmp)))
+        module = elaborate(path, top, params, Path(tmp))
+        if mode == 'RV32IM':
+            return Model(module)
+        if mode != 'RV32_V1_ACCEL' or stage not in ('A','B','C','D','PACK','PA'):
+            raise ValueError('unknown code generation mode or stage')
+        from v1_accel import AcceleratedModel
+        return AcceleratedModel(module, stage)
 
 
 if __name__ == '__main__':
@@ -269,9 +279,11 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('--top', required=True)
     parser.add_argument('-P', action='append', default=[], metavar='NAME=INT')
+    parser.add_argument('--mode', choices=['RV32IM','RV32_V1_ACCEL'], default='RV32IM')
+    parser.add_argument('--stage', choices=['A','B','C','D','PACK','PA'], default='D')
     parser.add_argument('-o', required=True, type=Path)
     args = parser.parse_args()
     try:
-        args.o.write_text(compile_model(args.source, args.top, dict(x.split('=') for x in args.P)).rust())
+        args.o.write_text(compile_model(args.source, args.top, dict(x.split('=') for x in args.P), args.mode, args.stage).rust())
     except ValueError as e:
         parser.exit(1, f'sv2rust: {e}\n')

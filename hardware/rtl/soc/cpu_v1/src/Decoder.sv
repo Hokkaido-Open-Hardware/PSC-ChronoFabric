@@ -52,6 +52,15 @@ module Decoder #(
     wire is_pulp = is_cv_dotup_h || is_cv_dotsp_b;
     wire illegal_pulp = (op == 7'h7b) && !is_pulp;
 
+    // Phase 2 uses exact R-type encodings. The unary rotate reserves rs2=x0.
+    wire custom0 = op == 7'h0b;
+    wire rol16 = custom0 && opcode[31:20] == 0 && opcode[14:12] == 0;
+    wire add16 = custom0 && opcode[31:25] == 0 && opcode[14:12] == 1;
+    wire chain16 = custom0 && opcode[31:25] == 0 && opcode[14:12] == 2;
+    wire lut4 = custom0 && opcode[31:25] == 0 && opcode[14:12] == 3;
+    wire bext = (opcode & 32'hfe00707f) == 32'h48005033;
+    wire accel = rol16 || add16 || chain16 || lut4 || bext;
+
     // ---- SYSTEM / CSR detection ----
     wire        is_sfence_vma_w =
                             is_system &&
@@ -218,6 +227,8 @@ module Decoder #(
     wire raise_illegal_instruction_alu = 0;
 
     assign alucon_w =
+                    rol16 ? 5'd10 : add16 ? 5'd11 : chain16 ? 5'd12 :
+                    lut4 ? 5'd13 : bext ? 5'd14 :
                     is_cv_dotup_h ? ALU_CV_DOTUP_H :
                     is_cv_dotsp_b ? ALU_CV_DOTSP_B :
                     is_mul    ? 5'b1_1000 :
@@ -243,7 +254,7 @@ module Decoder #(
 
     // ---- オペランドセレクタ / メモリアクセス ----
     assign op1sel_w = ((op == SBFORMAT) || (op == UFORMAT_AUIPC) || (op == UJFORMAT)) ? 1'b1 : 1'b0;
-    assign op2sel_w = ((op == RFORMAT) || (op == MULDIV) || is_pulp) ? 1'b0 : 1'b1;
+    assign op2sel_w = ((op == RFORMAT) || (op == MULDIV) || accel || is_pulp) ? 1'b0 : 1'b1;
 
     // メモリアクセス（CSRはメモリに行かない）
     assign mem_rw_w = (op == SFORMAT) ? 1'b1 : 1'b0;
@@ -258,7 +269,7 @@ module Decoder #(
     // ---- レジスタ書き込み許可信号 ----
     // CSR時は rd!=x0 のときのみ書く（rd==x0 なら破棄）
     wire rf_wen_noncsr =
-        is_pulp ||
+        accel || is_pulp ||
         ((op == RFORMAT) && ({opcode[31], opcode[29:25]} == 6'b000000)) ||
         ((op == MULDIV)  && (opcode[31:25] == 7'b000001)) ||
         ((op == IFORMAT_ALU) &&
@@ -295,7 +306,7 @@ module Decoder #(
 
     // rs1を実際に使用する命令
     wire use_rs1_w =
-            is_pulp ||
+            accel || is_pulp ||
             (op == RFORMAT)       || // R-type、M拡張
             (op == IFORMAT_ALU)   || // ADDIなど
             (op == IFORMAT_LOAD)  || // LOADアドレス
@@ -309,14 +320,14 @@ module Decoder #(
 
     // rs2を実際に使用する命令
     wire use_rs2_w =
-            is_pulp ||
+            accel || is_pulp ||
             (op == RFORMAT)      || // R-type、M拡張
             (op == SFORMAT)      || // STOREデータ
             (op == SBFORMAT)     || // BRANCH比較
             is_sfence_vma_w;
 
     // パイプライン処理 R-type判定
-    wire is_R_type_w = (op == RFORMAT) || is_pulp;
+    wire is_R_type_w = (op == RFORMAT) || accel || is_pulp;
 
     // パイプライン処理 IMM判定
     wire is_op_imm_w = (op == IFORMAT_ALU);
@@ -395,7 +406,7 @@ module Decoder #(
         decoder_ctrl_next.raise_illegal_instruction =
                                     raise_illegal_instruction_sw |
                                     raise_illegal_instruction_mw |
-                                    raise_illegal_instruction_alu | illegal_pulp | illegal_vm;
+                                    raise_illegal_instruction_alu | illegal_pulp | (custom0 && !accel) | illegal_vm;
     end
 
     // The v2 issue stage consumes the FIFO head directly.  Keep decode

@@ -23,6 +23,11 @@ module v1_tb;
         .mmu_data_mem_read_ready(1'b0), .mmu_data_mem_read_data('0), .mmu_data_req_ready(1'b1),
         .csr_DMA_STATUS('0), .csr_SA_STATUS('0), .csr_CPU_MON_CYCLE('0)
     );
+`ifdef PSC_PHASE2_OBSERVE
+    `include "monitor.svh"
+`else
+    wire unexpected_data_fault = dut.d_pf_event;
+`endif
     initial begin
         if (!$value$plusargs("IMAGE=%s", image) || !$value$plusargs("BEGIN=%h", begin_pc)
             || !$value$plusargs("END=%h", end_pc)) $fatal;
@@ -49,6 +54,9 @@ module v1_tb;
         end
         wrdy = wv;
         if (wv) begin
+`ifdef PSC_PHASE2_OBSERVE
+            observe_write();
+`endif
             case (wa)
                 'h100000: $display("OUT %08x", wd);
                 'h100004: $finish;
@@ -67,7 +75,10 @@ module v1_tb;
     end
     always @(posedge clock) if (reset_n) begin
         cycle++;
-        if (cycle > 20000000 || dut.illegal_instruction || dut.d_pf_event) $fatal;
+`ifdef PSC_PHASE2_OBSERVE
+        observe_cycle();
+`endif
+        if (cycle > 20000000 || dut.illegal_instruction || unexpected_data_fault) $fatal;
         if (dut.u_inst_engine.u_inst_unit.commit.valid) begin
             if (dut.u_inst_engine.u_inst_unit.commit.pc == begin_pc) begin
                 if (measuring) $fatal;

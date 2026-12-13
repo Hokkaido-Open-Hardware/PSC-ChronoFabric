@@ -40,18 +40,23 @@ def synthesis(work, lanes, lut):
     return (cells['$lut'] if lut else sum(cells.values())-ff), ff
 
 
-def measure(work, sim, lanes):
-    model = compile_model(RTL, 'benchmark', {'LANES': lanes})
-    (work/'circuit.rs').write_text(model.rust())
+def build_image(work, firmware):
     flags = ['--edition=2021', '--target=riscv32im-unknown-none-elf', '-Copt-level=3',
              '-Cpanic=abort', '-Ccodegen-units=1']
     run(['rustc', *flags, '--crate-type=rlib', 'circuit.rs'], cwd=work)
     run(['rustc', *flags, '-Clto=fat', '-Clink-arg=-T'+str(BENCH/'link.ld'),
-         '--extern', 'circuit=libcircuit.rlib', BENCH/'firmware.rs', '-o', 'fw'], cwd=work)
+         '--extern', 'circuit=libcircuit.rlib', firmware, '-o', 'fw'], cwd=work)
     run(['riscv64-unknown-elf-objcopy', '-O', 'binary', 'fw', 'fw.bin'], cwd=work)
     binary = (work/'fw.bin').read_bytes()
     padded = binary + bytes(-len(binary) % 4)
     (work/'fw.mem').write_text(''.join(f'{w:08x}\n' for w, in struct.iter_unpack('<I', padded)))
+    return len(binary)
+
+
+def measure(work, sim, lanes):
+    model = compile_model(RTL, 'benchmark', {'LANES': lanes})
+    (work/'circuit.rs').write_text(model.rust())
+    image_bytes = build_image(work, BENCH/'firmware.rs')
     nm = subprocess.check_output(['riscv64-unknown-elf-nm', 'fw'], cwd=work, text=True)
     def address(name):
         return re.search(r'^(\w+) T '+name+'$', nm, re.M)[1]
@@ -68,7 +73,7 @@ def measure(work, sim, lanes):
         raise ValueError(f'V1 trace differs from RTL for LANES={lanes}')
     cycles, instructions = zip(*samples[1:])
     return dict(state_B=4*len(model.regs), circuit_B=int(re.search(r'^SIZE (\d+)', output, re.M)[1]),
-                image_B=len(binary), inst_avg=statistics.mean(instructions), cycles_min=min(cycles),
+                image_B=image_bytes, inst_avg=statistics.mean(instructions), cycles_min=min(cycles),
                 cycles_avg=statistics.mean(cycles), cycles_max=max(cycles),
                 virtual_Hz=round(1e9/statistics.mean(cycles)))
 
