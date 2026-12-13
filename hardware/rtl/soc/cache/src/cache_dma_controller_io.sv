@@ -310,6 +310,9 @@ module cache_dma_controller_io #(
         begin
             addr_mmio_masked = addr_mmio & MMMIO_BASK_BITS;
             mmio_hit =
+`ifdef PSC_ENABLE_PLE
+                (addr_mmio[ADDR_WIDTH-1:8] == (32'h1000_b000 >> 8)) |
+`endif
                 (((UART_ADDRESS_TX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_TX      )) |
                  ((UART_ADDRESS_RX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_RX      )) |
                  ((UART_ADDRESS_ST      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_ST      )) |

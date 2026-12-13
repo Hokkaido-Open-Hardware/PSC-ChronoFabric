@@ -1,0 +1,663 @@
+========================================
+========================================
+========================================
+[BUILD] rv32ui-add
+========================================
+[BUILD] rv32ui-addi
+[BUILD] rv32ui-and
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-andi
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/add.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/addi.S
+[SRC  ] riscv_tests/isa/rv32ui/and.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.elf
+[SRC  ] riscv_tests/isa/rv32ui/andi.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.elf
+========================================
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/add.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/addi.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/and.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/andi.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.elf
+========================================
+========================================
+========================================
+========================================
+[BUILD] rv32ui-beq
+[BUILD] rv32ui-auipc
+[BUILD] rv32ui-bge
+[BUILD] rv32ui-bgeu
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/beq.S
+[SRC  ] riscv_tests/isa/rv32ui/auipc.S
+[SRC  ] riscv_tests/isa/rv32ui/bgeu.S
+[SRC  ] riscv_tests/isa/rv32ui/bge.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.elf
+========================================
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/beq.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/bgeu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/auipc.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/bge.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.elf
+========================================
+========================================
+[BUILD] rv32ui-bltu
+[BUILD] rv32ui-blt
+========================================
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+========================================
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-bne
+[SRC  ] riscv_tests/isa/rv32ui/bltu.S
+[BUILD] rv32ui-fence
+[SRC  ] riscv_tests/isa/rv32ui/blt.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.elf
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.elf
+[SRC  ] riscv_tests/isa/rv32ui/bne.S
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/bltu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.elf
+[SRC  ] riscv_tests/isa/rv32ui/fence.S
+========================================
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/blt.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/bne.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/fence.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.elf
+========================================
+========================================
+========================================
+========================================
+[BUILD] rv32ui-fence_i
+[BUILD] rv32ui-jal
+[BUILD] rv32ui-jalr
+[BUILD] rv32ui-lb
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/fence_i.S
+[SRC  ] riscv_tests/isa/rv32ui/jal.S
+[SRC  ] riscv_tests/isa/rv32ui/jalr.S
+[SRC  ] riscv_tests/isa/rv32ui/lb.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.elf
+========================================
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/fence_i.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/jal.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/jalr.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/lb.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.elf
+========================================
+========================================
+========================================
+[BUILD] rv32ui-lbu
+========================================
+[BUILD] rv32ui-ld_st
+[BUILD] rv32ui-lh
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-lhu
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/lbu.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/ld_st.S
+[SRC  ] riscv_tests/isa/rv32ui/lh.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.elf
+[SRC  ] riscv_tests/isa/rv32ui/lhu.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/lbu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.elf
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/ld_st.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/lh.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/lhu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.elf
+========================================
+========================================
+========================================
+[BUILD] rv32ui-lui
+[BUILD] rv32ui-lw
+========================================
+[BUILD] rv32ui-ma_data
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-or
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/lui.S
+[SRC  ] riscv_tests/isa/rv32ui/lw.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/ma_data.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.elf
+[SRC  ] riscv_tests/isa/rv32ui/or.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.elf
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/lui.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/lw.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/ma_data.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/or.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.elf
+========================================
+========================================
+========================================
+[BUILD] rv32ui-ori
+========================================
+[BUILD] rv32ui-sb
+[BUILD] rv32ui-sh
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-simple
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/ori.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/sb.S
+[SRC  ] riscv_tests/isa/rv32ui/sh.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.elf
+[SRC  ] riscv_tests/isa/rv32ui/simple.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/ori.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.elf
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sb.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sh.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/simple.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.elf
+========================================
+========================================
+[BUILD] rv32ui-sll
+========================================
+========================================
+[BUILD] rv32ui-slli
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-slt
+[BUILD] rv32ui-slti
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/sll.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/slli.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.elf
+[SRC  ] riscv_tests/isa/rv32ui/slt.S
+[SRC  ] riscv_tests/isa/rv32ui/slti.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.elf
+========================================
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sll.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/slli.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/slt.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/slti.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.elf
+========================================
+========================================
+[BUILD] rv32ui-sltiu
+========================================
+========================================
+[BUILD] rv32ui-sltu
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32ui-sra
+[BUILD] rv32ui-srai
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/sltiu.S
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/sltu.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.elf
+[SRC  ] riscv_tests/isa/rv32ui/sra.S
+[SRC  ] riscv_tests/isa/rv32ui/srai.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.elf
+========================================
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sltiu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sltu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sra.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/srai.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.elf
+========================================
+========================================
+========================================
+========================================
+[BUILD] rv32ui-srl
+[BUILD] rv32ui-srli
+[BUILD] rv32ui-st_ld
+[BUILD] rv32ui-sub
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/srl.S
+[SRC  ] riscv_tests/isa/rv32ui/srli.S
+[SRC  ] riscv_tests/isa/rv32ui/st_ld.S
+[SRC  ] riscv_tests/isa/rv32ui/sub.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.elf
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/srl.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/srli.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/st_ld.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sub.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.elf
+========================================
+========================================
+========================================
+[BUILD] rv32ui-sw
+========================================
+[BUILD] rv32ui-xor
+[BUILD] rv32ui-xori
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[BUILD] rv32um-div
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32i_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/sw.S
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32ui/xor.S
+[SRC  ] riscv_tests/isa/rv32ui/xori.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.elf
+[SRC  ] riscv_tests/isa/rv32um/div.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.elf
+========================================
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/sw.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/xor.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.elf
+riscv64-unknown-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32ui/xori.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/div.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.elf
+========================================
+========================================
+========================================
+========================================
+[BUILD] rv32um-mul
+[BUILD] rv32um-divu
+[BUILD] rv32um-mulh
+[BUILD] rv32um-mulhsu
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32um/mul.S
+[SRC  ] riscv_tests/isa/rv32um/divu.S
+[SRC  ] riscv_tests/isa/rv32um/mulh.S
+[SRC  ] riscv_tests/isa/rv32um/mulhsu.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.elf
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/mul.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.elf
+========================================
+========================================
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/divu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.elf
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/mulh.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.elf
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/mulhsu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.elf
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.dump
+========================================
+========================================
+========================================
+[BUILD] rv32um-mulhu
+[BUILD] rv32um-rem
+[BUILD] rv32um-remu
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[ARCH ] rv32im_zicsr_zifencei / ilp32 / p
+[SRC  ] riscv_tests/isa/rv32um/mulhu.S
+[SRC  ] riscv_tests/isa/rv32um/rem.S
+[SRC  ] riscv_tests/isa/rv32um/remu.S
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.elf
+[ELF  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.elf
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.dump
+========================================
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.dump
+========================================
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/mulhu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.elf
+========================================
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/rem.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.elf
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -nostartfiles -static -mcmodel=medany -fvisibility=hidden -I riscv_tests/env/p -I riscv_tests/env -I riscv_tests/isa/macros/scalar -T riscv/link_psc.ld riscv_tests/isa/rv32um/remu.S -o /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.elf
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.dump
+[DUMP ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.dump
+riscv64-unknown-elf-objdump -D /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.elf > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.dump
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.bin
+[BIN  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.bin
+riscv64-unknown-elf-objcopy -O binary /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.elf /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.bin
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-add.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-addi.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-and.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-andi.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-auipc.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-beq.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bge.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bgeu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-blt.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bltu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-bne.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-fence_i.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jal.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-jalr.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lb.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lbu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ld_st.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lh.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lhu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lui.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-lw.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ma_data.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-or.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-ori.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sb.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sh.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-simple.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sll.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slli.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slt.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-slti.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltiu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sltu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sra.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srai.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srl.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-srli.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-st_ld.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sub.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-sw.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xor.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32ui-xori.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-div.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-divu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mul.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulh.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhsu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-mulhu.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-rem.mem
+[MEM  ] /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.mem
+hexdump -v -e '1/4 "%08x\n"' /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.bin > /home/haruhiko/Program/PSC_FPGA/tmp/ple3/isa/isa/rv32-ilp32-p/rv32um-remu.mem

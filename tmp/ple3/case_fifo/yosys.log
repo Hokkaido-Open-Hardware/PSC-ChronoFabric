@@ -1,0 +1,438 @@
+
+ /----------------------------------------------------------------------------\
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2025  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+ \----------------------------------------------------------------------------/
+ Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90)
+
+-- Running command `read_verilog -noautowire design.v; hierarchy -check -top fifo; proc -norom; flatten; opt -nodffe -nosdff; memory_map; opt -nodffe -nosdff; wreduce t:$mul; opt_clean; check -assert; write_json net.json' --
+
+1. Executing Verilog-2005 frontend: design.v
+Parsing Verilog input from `design.v' to AST representation.
+Generating RTLIL representation for module `\Fetch_Fifo'.
+Warning: Replacing memory \pc_mem with list of registers. See design.v:69
+Warning: Replacing memory \mem with list of registers. See design.v:68
+Generating RTLIL representation for module `\fifo'.
+Successfully finished Verilog frontend.
+
+2. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1. Analyzing design hierarchy..
+Top module:  \fifo
+Used module:     \Fetch_Fifo
+
+2.2. Analyzing design hierarchy..
+Top module:  \fifo
+Used module:     \Fetch_Fifo
+Removed 0 unused modules.
+
+3. Executing PROC pass (convert processes to netlists).
+
+3.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 1 empty switch in `\Fetch_Fifo.$proc$design.v:50$19'.
+Cleaned up 1 empty switch.
+
+3.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Marked 7 switch rules as full_case in process $proc$design.v:61$26 in module Fetch_Fifo.
+Removed 2 dead cases from process $proc$design.v:50$19 in module Fetch_Fifo.
+Marked 2 switch rules as full_case in process $proc$design.v:50$19 in module Fetch_Fifo.
+Removed a total of 2 dead cases.
+
+3.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 0 redundant assignments.
+Promoted 17 assignments to connections.
+
+3.4. Executing PROC_INIT pass (extract init attributes).
+
+3.5. Executing PROC_ARST pass (detect async resets in processes).
+Found async reset \reset_n in `\Fetch_Fifo.$proc$design.v:61$26'.
+
+3.6. Executing PROC_MUX pass (convert decision trees to multiplexers).
+Creating decoders for process `\Fetch_Fifo.$proc$design.v:0$74'.
+Creating decoders for process `\Fetch_Fifo.$proc$design.v:61$26'.
+     1/45: $3$mem2reg_wr$\pc_mem$design.v:86$10_ADDR[2:0]$54
+     2/45: $3$mem2reg_wr$\pc_mem$design.v:86$10_DATA[31:0]$55
+     3/45: $3$mem2reg_wr$\mem$design.v:85$9_ADDR[2:0]$52
+     4/45: $3$mem2reg_wr$\mem$design.v:85$9_DATA[31:0]$53
+     5/45: $3$mem2reg_wr$\pc_mem$design.v:96$12_DATA[31:0]$59
+     6/45: $3$mem2reg_wr$\pc_mem$design.v:96$12_ADDR[2:0]$58
+     7/45: $3$mem2reg_wr$\mem$design.v:95$11_DATA[31:0]$57
+     8/45: $3$mem2reg_wr$\mem$design.v:95$11_ADDR[2:0]$56
+     9/45: $2\i[31:0]
+    10/45: $2$mem2reg_wr$\pc_mem$design.v:96$12_DATA[31:0]$51
+    11/45: $2$mem2reg_wr$\pc_mem$design.v:96$12_ADDR[2:0]$50
+    12/45: $2$mem2reg_wr$\mem$design.v:95$11_DATA[31:0]$49
+    13/45: $2$mem2reg_wr$\mem$design.v:95$11_ADDR[2:0]$48
+    14/45: $2$mem2reg_wr$\pc_mem$design.v:86$10_DATA[31:0]$47
+    15/45: $2$mem2reg_wr$\pc_mem$design.v:86$10_ADDR[2:0]$46
+    16/45: $2$mem2reg_wr$\mem$design.v:85$9_DATA[31:0]$45
+    17/45: $2$mem2reg_wr$\mem$design.v:85$9_ADDR[2:0]$44
+    18/45: $1$mem2reg_wr$\pc_mem$design.v:96$12_DATA[31:0]$43
+    19/45: $1$mem2reg_wr$\pc_mem$design.v:96$12_ADDR[2:0]$42
+    20/45: $1$mem2reg_wr$\mem$design.v:95$11_DATA[31:0]$41
+    21/45: $1$mem2reg_wr$\mem$design.v:95$11_ADDR[2:0]$40
+    22/45: $1$mem2reg_wr$\pc_mem$design.v:86$10_DATA[31:0]$39
+    23/45: $1$mem2reg_wr$\pc_mem$design.v:86$10_ADDR[2:0]$38
+    24/45: $1$mem2reg_wr$\mem$design.v:85$9_DATA[31:0]$37
+    25/45: $1$mem2reg_wr$\mem$design.v:85$9_ADDR[2:0]$36
+    26/45: $1\i[31:0]
+    27/45: $0\pc_mem[7][31:0]
+    28/45: $0\pc_mem[6][31:0]
+    29/45: $0\pc_mem[5][31:0]
+    30/45: $0\pc_mem[4][31:0]
+    31/45: $0\pc_mem[3][31:0]
+    32/45: $0\pc_mem[2][31:0]
+    33/45: $0\pc_mem[1][31:0]
+    34/45: $0\pc_mem[0][31:0]
+    35/45: $0\mem[7][31:0]
+    36/45: $0\mem[6][31:0]
+    37/45: $0\mem[5][31:0]
+    38/45: $0\mem[4][31:0]
+    39/45: $0\mem[3][31:0]
+    40/45: $0\mem[2][31:0]
+    41/45: $0\mem[1][31:0]
+    42/45: $0\mem[0][31:0]
+    43/45: $0\rptr[2:0]
+    44/45: $0\wptr[2:0]
+    45/45: $0\count[3:0]
+Creating decoders for process `\Fetch_Fifo.$proc$design.v:50$19'.
+     1/2: $1$mem2reg_rd$\pc_mem$design.v:54$8_DATA[31:0]$25
+     2/2: $1$mem2reg_rd$\mem$design.v:53$7_DATA[31:0]$24
+
+3.7. Executing PROC_DLATCH pass (convert process syncs to latches).
+No latch inferred for signal `\Fetch_Fifo.\_sv2v_0' from process `\Fetch_Fifo.$proc$design.v:0$74'.
+No latch inferred for signal `\Fetch_Fifo.\out_ready' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+No latch inferred for signal `\Fetch_Fifo.\out_data' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+No latch inferred for signal `\Fetch_Fifo.\out_pc_data' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+No latch inferred for signal `\Fetch_Fifo.$mem2reg_rd$\mem$design.v:53$7_ADDR' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+No latch inferred for signal `\Fetch_Fifo.$mem2reg_rd$\mem$design.v:53$7_DATA' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+No latch inferred for signal `\Fetch_Fifo.$mem2reg_rd$\pc_mem$design.v:54$8_ADDR' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+No latch inferred for signal `\Fetch_Fifo.$mem2reg_rd$\pc_mem$design.v:54$8_DATA' from process `\Fetch_Fifo.$proc$design.v:50$19'.
+
+3.8. Executing PROC_DFF pass (convert process syncs to FFs).
+Creating register for signal `\Fetch_Fifo.\count' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$492' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\wptr' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$497' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\rptr' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$502' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\i' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$507' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[0]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$512' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[1]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$517' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[2]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$522' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[3]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$527' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[4]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$532' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[5]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$537' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[6]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$542' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\mem[7]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$547' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[0]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$552' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[1]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$557' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[2]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$562' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[3]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$567' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[4]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$572' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[5]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$577' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[6]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$582' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.\pc_mem[7]' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$587' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\mem$design.v:85$9_ADDR' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$592' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\mem$design.v:85$9_DATA' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$597' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\pc_mem$design.v:86$10_ADDR' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$602' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\pc_mem$design.v:86$10_DATA' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$607' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\mem$design.v:95$11_ADDR' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$612' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\mem$design.v:95$11_DATA' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$617' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\pc_mem$design.v:96$12_ADDR' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$622' with positive edge clock and positive level reset.
+Creating register for signal `\Fetch_Fifo.$mem2reg_wr$\pc_mem$design.v:96$12_DATA' using process `\Fetch_Fifo.$proc$design.v:61$26'.
+  created $adff cell `$procdff$627' with positive edge clock and positive level reset.
+
+3.9. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+3.10. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Removing empty process `Fetch_Fifo.$proc$design.v:0$74'.
+Found and cleaned up 6 empty switches in `\Fetch_Fifo.$proc$design.v:61$26'.
+Removing empty process `Fetch_Fifo.$proc$design.v:61$26'.
+Found and cleaned up 2 empty switches in `\Fetch_Fifo.$proc$design.v:50$19'.
+Removing empty process `Fetch_Fifo.$proc$design.v:50$19'.
+Cleaned up 8 empty switches.
+
+3.11. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+<suppressed ~1 debug messages>
+Optimizing module Fetch_Fifo.
+<suppressed ~63 debug messages>
+
+4. Executing FLATTEN pass (flatten design).
+Deleting now unused module Fetch_Fifo.
+<suppressed ~1 debug messages>
+
+5. Executing OPT pass (performing simple optimizations).
+
+5.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+
+5.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fifo'.
+<suppressed ~342 debug messages>
+Removed a total of 114 cells.
+
+5.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \fifo..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+    dead port 1/2 on $mux $flatten\device.$procmux$110.
+    dead port 2/2 on $mux $flatten\device.$procmux$110.
+    dead port 1/2 on $mux $flatten\device.$procmux$113.
+    dead port 2/2 on $mux $flatten\device.$procmux$113.
+    dead port 1/2 on $mux $flatten\device.$procmux$116.
+    dead port 2/2 on $mux $flatten\device.$procmux$116.
+    dead port 1/2 on $mux $flatten\device.$procmux$119.
+    dead port 2/2 on $mux $flatten\device.$procmux$119.
+    dead port 1/2 on $mux $flatten\device.$procmux$122.
+    dead port 2/2 on $mux $flatten\device.$procmux$122.
+    dead port 1/2 on $mux $flatten\device.$procmux$125.
+    dead port 2/2 on $mux $flatten\device.$procmux$125.
+    dead port 1/2 on $mux $flatten\device.$procmux$128.
+    dead port 2/2 on $mux $flatten\device.$procmux$128.
+    dead port 1/2 on $mux $flatten\device.$procmux$131.
+    dead port 2/2 on $mux $flatten\device.$procmux$131.
+    dead port 1/2 on $mux $flatten\device.$procmux$137.
+    dead port 2/2 on $mux $flatten\device.$procmux$137.
+    dead port 1/2 on $mux $flatten\device.$procmux$140.
+    dead port 2/2 on $mux $flatten\device.$procmux$140.
+    dead port 1/2 on $mux $flatten\device.$procmux$143.
+    dead port 2/2 on $mux $flatten\device.$procmux$143.
+    dead port 1/2 on $mux $flatten\device.$procmux$146.
+    dead port 2/2 on $mux $flatten\device.$procmux$146.
+    dead port 1/2 on $mux $flatten\device.$procmux$149.
+    dead port 2/2 on $mux $flatten\device.$procmux$149.
+    dead port 1/2 on $mux $flatten\device.$procmux$152.
+    dead port 2/2 on $mux $flatten\device.$procmux$152.
+    dead port 1/2 on $mux $flatten\device.$procmux$155.
+    dead port 2/2 on $mux $flatten\device.$procmux$155.
+    dead port 1/2 on $mux $flatten\device.$procmux$158.
+    dead port 2/2 on $mux $flatten\device.$procmux$158.
+    dead port 1/2 on $mux $flatten\device.$procmux$80.
+    dead port 2/2 on $mux $flatten\device.$procmux$80.
+    dead port 1/2 on $mux $flatten\device.$procmux$83.
+    dead port 2/2 on $mux $flatten\device.$procmux$83.
+    dead port 1/2 on $mux $flatten\device.$procmux$88.
+    dead port 2/2 on $mux $flatten\device.$procmux$88.
+    dead port 1/2 on $mux $flatten\device.$procmux$91.
+    dead port 2/2 on $mux $flatten\device.$procmux$91.
+    dead port 1/2 on $mux $flatten\device.$procmux$96.
+    dead port 2/2 on $mux $flatten\device.$procmux$96.
+    dead port 1/2 on $mux $flatten\device.$procmux$99.
+    dead port 2/2 on $mux $flatten\device.$procmux$99.
+    dead port 1/2 on $mux $flatten\device.$procmux$104.
+    dead port 2/2 on $mux $flatten\device.$procmux$104.
+    dead port 1/2 on $mux $flatten\device.$procmux$107.
+    dead port 2/2 on $mux $flatten\device.$procmux$107.
+Removed 48 multiplexer ports.
+<suppressed ~22 debug messages>
+
+5.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \fifo.
+Performed a total of 0 changes.
+
+5.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fifo'.
+<suppressed ~54 debug messages>
+Removed a total of 18 cells.
+
+5.6. Executing OPT_DFF pass (perform DFF optimizations).
+Setting constant 1-bit at position 0 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 1 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 2 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 3 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 4 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 5 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 6 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 7 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 8 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 9 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 10 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 11 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 12 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 13 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 14 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 15 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 16 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 17 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 18 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 19 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 20 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 21 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 22 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 23 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 24 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 25 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 26 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 27 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 28 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 29 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 30 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 31 on $flatten\device.$procdff$627 ($adff) from module fifo.
+Setting constant 1-bit at position 0 on $flatten\device.$procdff$622 ($adff) from module fifo.
+Setting constant 1-bit at position 1 on $flatten\device.$procdff$622 ($adff) from module fifo.
+Setting constant 1-bit at position 2 on $flatten\device.$procdff$622 ($adff) from module fifo.
+
+5.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fifo..
+Removed 4 unused cells and 304 unused wires.
+<suppressed ~6 debug messages>
+
+5.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+
+5.9. Rerunning OPT passes. (Maybe there is more to do..)
+
+5.10. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \fifo..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~21 debug messages>
+
+5.11. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \fifo.
+    New ctrl vector for $pmux cell $flatten\device.$procmux$163: $auto$opt_reduce.cc:137:opt_pmux$630
+    New ctrl vector for $pmux cell $flatten\device.$procmux$175: $auto$opt_reduce.cc:137:opt_pmux$632
+    New ctrl vector for $pmux cell $flatten\device.$procmux$189: $auto$opt_reduce.cc:137:opt_pmux$634
+    New ctrl vector for $pmux cell $flatten\device.$procmux$205: $auto$opt_reduce.cc:137:opt_pmux$636
+    New ctrl vector for $pmux cell $flatten\device.$procmux$223: $auto$opt_reduce.cc:137:opt_pmux$638
+    New ctrl vector for $pmux cell $flatten\device.$procmux$243: $auto$opt_reduce.cc:137:opt_pmux$640
+    New ctrl vector for $pmux cell $flatten\device.$procmux$265: $auto$opt_reduce.cc:137:opt_pmux$642
+    New ctrl vector for $pmux cell $flatten\device.$procmux$289: $auto$opt_reduce.cc:137:opt_pmux$644
+    New ctrl vector for $pmux cell $flatten\device.$procmux$307: $auto$opt_reduce.cc:137:opt_pmux$646
+    New ctrl vector for $pmux cell $flatten\device.$procmux$319: $auto$opt_reduce.cc:137:opt_pmux$648
+    New ctrl vector for $pmux cell $flatten\device.$procmux$333: $auto$opt_reduce.cc:137:opt_pmux$650
+    New ctrl vector for $pmux cell $flatten\device.$procmux$349: $auto$opt_reduce.cc:137:opt_pmux$652
+    New ctrl vector for $pmux cell $flatten\device.$procmux$367: $auto$opt_reduce.cc:137:opt_pmux$654
+    New ctrl vector for $pmux cell $flatten\device.$procmux$387: $auto$opt_reduce.cc:137:opt_pmux$656
+    New ctrl vector for $pmux cell $flatten\device.$procmux$409: $auto$opt_reduce.cc:137:opt_pmux$658
+    New ctrl vector for $pmux cell $flatten\device.$procmux$433: $auto$opt_reduce.cc:137:opt_pmux$660
+    New ctrl vector for $pmux cell $flatten\device.$procmux$449: $auto$opt_reduce.cc:137:opt_pmux$662
+    New ctrl vector for $pmux cell $flatten\device.$procmux$456: $auto$opt_reduce.cc:137:opt_pmux$664
+  Optimizing cells in module \fifo.
+Performed a total of 18 changes.
+
+5.12. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fifo'.
+<suppressed ~48 debug messages>
+Removed a total of 16 cells.
+
+5.13. Executing OPT_DFF pass (perform DFF optimizations).
+
+5.14. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fifo..
+Removed 0 unused cells and 16 unused wires.
+<suppressed ~1 debug messages>
+
+5.15. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+
+5.16. Rerunning OPT passes. (Maybe there is more to do..)
+
+5.17. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \fifo..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~21 debug messages>
+
+5.18. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \fifo.
+Performed a total of 0 changes.
+
+5.19. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fifo'.
+Removed a total of 0 cells.
+
+5.20. Executing OPT_DFF pass (perform DFF optimizations).
+
+5.21. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fifo..
+
+5.22. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+
+5.23. Finished OPT passes. (There is nothing left to do.)
+
+6. Executing MEMORY_MAP pass (converting memories to logic and flip-flops).
+
+7. Executing OPT pass (performing simple optimizations).
+
+7.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+
+7.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fifo'.
+Removed a total of 0 cells.
+
+7.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \fifo..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~21 debug messages>
+
+7.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \fifo.
+Performed a total of 0 changes.
+
+7.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fifo'.
+Removed a total of 0 cells.
+
+7.6. Executing OPT_DFF pass (perform DFF optimizations).
+
+7.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fifo..
+
+7.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fifo.
+
+7.9. Finished OPT passes. (There is nothing left to do.)
+
+8. Executing WREDUCE pass (reducing word size of cells).
+
+9. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fifo..
+
+10. Executing CHECK pass (checking for obvious problems).
+Checking module fifo...
+Found and reported 0 problems.
+
+11. Executing JSON backend.
+
+Warnings: 2 unique messages, 2 total
+End of script. Logfile hash: cff438e46f, CPU: user 0.05s system 0.00s, MEM: 68.44 MB peak
+Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90)
+Time spent: 21% 5x opt_clean (0 sec), 16% 7x opt_expr (0 sec), ...

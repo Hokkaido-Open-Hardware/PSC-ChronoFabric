@@ -49,7 +49,8 @@ module PSC_ONE_SOC #(
     parameter integer PSC_CACHE_IO_2WAY             = 0,
     parameter ENABLE_SV32_TLB                       = 1'b0,
     parameter ENABLE_RGBZ                           = 1'b0,
-    parameter DECODE_RGBZ_MMIO                      = ENABLE_RGBZ
+    parameter DECODE_RGBZ_MMIO                      = ENABLE_RGBZ,
+    parameter PLE_PE_COUNT = 1
 )(
     // ==== RV32IS CPU IF ====
     input  wire         clock,
@@ -222,6 +223,8 @@ module PSC_ONE_SOC #(
     wire [31:0] mmio_rdata_i2s;
     wire [31:0] mmio_rdata_pfe;
 
+    wire [31:0] ple_rdata;
+    wire ple_ready;
     wire [31:0] addr_mmio_masked = mmio_addr & MMMIO_BASK_BITS;
     
     always @(*) begin
@@ -251,7 +254,7 @@ module PSC_ONE_SOC #(
             I2C_ADDR_SEQ + 12:   mmio_rdata = mmio_i2c_rdata;
             RGBZ_CONTROL:        mmio_rdata = ENABLE_RGBZ ? 32'h5247425a : 0; // RGBZ signature
             RGBZ_STATUS:         mmio_rdata = ENABLE_RGBZ ? {28'b0,rgbz_status} : 0;
-            default: mmio_rdata = 32'd0;
+            default: mmio_rdata = ple_ready ? ple_rdata : 32'd0;
         endcase
     end
 
@@ -284,7 +287,16 @@ module PSC_ONE_SOC #(
                         mmio_addr == RGBZ_CONTROL && mmio_wdata[0];
     wire rgbz_ready = DECODE_RGBZ_MMIO && mmio_valid &&
                       (mmio_addr == RGBZ_CONTROL || mmio_addr == RGBZ_STATUS);
-    wire    mmio_ready = rgbz_ready |
+`ifdef PSC_ENABLE_PLE
+    ple_bus #(.PE_COUNT(PLE_PE_COUNT)) u_ple(
+        .clock(clock), .reset_n(reset_n),
+        .valid(mmio_valid && mmio_addr[31:8]==24'h1000b0), .wr(mmio_rw),
+        .addr(mmio_addr[7:0]), .wdata(mmio_wdata), .ready(ple_ready), .rdata(ple_rdata),.response_write());
+`else
+    assign ple_ready=0;
+    assign ple_rdata=0;
+`endif
+    wire    mmio_ready = ple_ready | rgbz_ready |
                 mmio_rready_pio | mmio_wready_pio |
                 mmio_rready_uart | mmio_wready_uart |
                 mmio_i2c_rready  | mmio_i2c_wready |

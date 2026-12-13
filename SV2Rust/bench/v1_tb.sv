@@ -28,6 +28,36 @@ module v1_tb;
 `else
     wire unexpected_data_fault = dut.d_pf_event;
 `endif
+`ifdef PSC_PLE_BENCH
+    wire ple_write=wv && wa[31:8]==24'h1000b0;
+    wire ple_read=rv && ra[31:8]==24'h1000b0;
+    wire ple_ready, response_write;
+    wire [31:0] ple_data;
+    ple_bus #(.PE_COUNT(`PSC_PLE_BENCH)) engine(
+        .clock,.reset_n,.valid(ple_write||ple_read),.wr(ple_write),
+        .addr(ple_write ? wa[7:0] : ra[7:0]),.wdata(wd),.ready(ple_ready),.rdata(ple_data),.response_write);
+    int unsigned command_count, blocked_cycles, group_count, max_interval, last_group;
+    bit in_group, saw_command;
+    int unsigned first_command, window_start;
+    always @(posedge clock) if(reset_n) begin
+        if(dut.u_inst_engine.u_inst_unit.commit.valid && dut.u_inst_engine.u_inst_unit.commit.pc==begin_pc) begin
+            window_start=cycle;command_count=0;blocked_cycles=0;group_count=0;max_interval=0;
+            saw_command=0;first_command=0;in_group=0;
+        end
+        if(engine.core.valid && !ple_ready) blocked_cycles++;
+        if(engine.core.valid && ple_ready && engine.core.wr && engine.core.addr==20) begin
+            if(!saw_command) first_command=cycle-window_start;
+            saw_command=1;command_count++;
+        end
+        if(engine.core.busy && engine.core.stage==engine.core.EXEC && engine.core.vector_op) begin
+            if(in_group && cycle-last_group>max_interval) max_interval=cycle-last_group;
+            group_count++;in_group=1;last_group=cycle;
+        end else in_group=0;
+        if(dut.u_inst_engine.u_inst_unit.commit.valid && dut.u_inst_engine.u_inst_unit.commit.pc==end_pc)
+            $display("PLE %0d %0d %0d %0d %0d %0d %0d %0d %0d",cycle,engine.core.cycles,
+                engine.core.active,engine.core.accesses,command_count,blocked_cycles,first_command,group_count,max_interval);
+    end
+`endif
     initial begin
         if (!$value$plusargs("IMAGE=%s", image) || !$value$plusargs("BEGIN=%h", begin_pc)
             || !$value$plusargs("END=%h", end_pc)) $fatal;
@@ -49,14 +79,28 @@ module v1_tb;
         end
         drdy = rv;
         if (rv) begin
+            `ifdef PSC_PLE_BENCH
+            if(ple_read) begin drdy=ple_ready;rd=ple_data;end else
+            `endif
+            begin
             if (ra >= 'h100000) $fatal;
             rd = ram[ra >> 2];
+            end
         end
+        `ifdef PSC_PLE_BENCH
+        if(ple_ready && !response_write) begin drdy=1; rd=ple_data;end
+        `endif
         wrdy = wv;
+        `ifdef PSC_PLE_BENCH
+        if(ple_ready && response_write) wrdy=1;
+        `endif
         if (wv) begin
 `ifdef PSC_PHASE2_OBSERVE
             observe_write();
 `endif
+            `ifdef PSC_PLE_BENCH
+            if(ple_write) wrdy=ple_ready; else
+            `endif
             case (wa)
                 'h100000: $display("OUT %08x", wd);
                 'h100004: $finish;

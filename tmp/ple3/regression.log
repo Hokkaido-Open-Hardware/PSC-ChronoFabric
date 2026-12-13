@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/home/haruhiko/Program/PSC_FPGA/SV2Rust/test.py", line 134, in <module>
+    main(Path(tmp))
+    ~~~~^^^^^^^^^^^
+  File "/home/haruhiko/Program/PSC_FPGA/SV2Rust/test.py", line 87, in main
+    compare(work, RTL/name/(name+'.sv'), name, params,
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            example=None if 'LANES' in params else example)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/haruhiko/Program/PSC_FPGA/SV2Rust/test.py", line 22, in compare
+    assert rust == (HERE/'generated'/f'{example}.rs').read_text(), f'stale {example}.rs'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: stale counter.rs

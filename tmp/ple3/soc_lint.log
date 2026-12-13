@@ -1,0 +1,660 @@
+%Warning-WIDTHEXPAND: ../rtl/soc/npu/src/PSC_NPU_PE_Mult.sv:241:38: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'product_group_q' generates 2 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu.u_sa.u_mult'
+  241 |                 if ((product_group_q == seq_i / PARALLEL_NUM) &&
+      |                                      ^~
+                      ... For warning description see https://verilator.org/warn/WIDTHEXPAND?v=5.050
+                      ... Use "/* verilator lint_off WIDTHEXPAND */" and lint_on around source to disable this message.
+%Warning-WIDTHEXPAND: ../rtl/soc/npu/src/PSC_NPU_PE_Mult.sv:294:37: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'group_index' generates 2 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu.u_sa.u_mult'
+  294 |                     if (group_index == GROUPS - 1) begin
+      |                                     ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/npu/src/PSC_NPU_PE_INT.sv:56:21: Logical operator COND expects 1 bit on the Conditional Test, but Conditional Test's VARREF 'RESULT_HELD' generates 32 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu.u_sa.u_pe_threads'
+   56 |         RESULT_HELD ? result_C : product;
+      |                     ^
+                     ... For warning description see https://verilator.org/warn/WIDTHTRUNC?v=5.050
+                     ... Use "/* verilator lint_off WIDTHTRUNC */" and lint_on around source to disable this message.
+%Warning-WIDTHTRUNC: ../rtl/soc/npu/src/PSC_NPU_PE_INT.sv:145:29: Logical operator LOGNOT expects 1 bit on the LHS, but LHS's VARREF 'RESULT_HELD' generates 32 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu.u_sa.u_pe_threads'
+  145 |                         if (!RESULT_HELD && data_in_ready[i] && !mul_done[i]) begin
+      |                             ^
+%Warning-WIDTHTRUNC: ../rtl/soc/npu/src/PSC_NPU_Requantize.sv:89:37: Operator ASSIGNDLY expects 5 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu.u_post.u_quant'
+   89 |                         right_shift <= (shift < 0) ? -shift : 0;
+      |                                     ^~
+%Warning-ASCRANGE: ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:21:5: Ascending bit range vector: left < right of bit range: [0:2]
+                                                             : ... note: In instance 'PSC_ONE_SOC.u_lcd.u_tft.spi'
+   21 |  reg[0:2] counter = 3'b0;
+      |     ^
+                   ... For warning description see https://verilator.org/warn/ASCRANGE?v=5.050
+                   ... Use "/* verilator lint_off ASCRANGE */" and lint_on around source to disable this message.
+%Warning-ASCRANGE: ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:32:6: Ascending bit range vector: left < right of bit range: [0:7]
+                                                             : ... note: In instance 'PSC_ONE_SOC.u_lcd.u_tft.spi'
+   32 |  wire[0:7] dataShift = internalData[7:0];  
+      |      ^
+%Warning-WIDTHEXPAND: ../rtl/soc/npu/src/PSC_NPU_Engine.sv:643:31: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'row_s' generates 6 bits.
+                                                                 : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu'
+  643 |                     if (row_s == (2*PE_N - 1)) begin
+      |                               ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/npu/src/PSC_NPU_Engine.sv:673:35: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'row_s' generates 6 bits.
+                                                                 : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_npu..g_npu_enabled.u_npu'
+  673 |                         if (row_s == PE_N - 1) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:29:18: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's EQ generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   29 |             15: y=a==b;
+      |                  ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:30:18: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's NEQ generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   30 |             16: y=a!=b;
+      |                  ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:31:18: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's LTS generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   31 |             17: y=$signed(a)<$signed(b);
+      |                  ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:32:18: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's LT generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   32 |             18: y=a<b;
+      |                  ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:35:20: Bit extraction of var[31:0] requires 5 bit index, not 4 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   35 |             21: y=a[b[3:0]];
+      |                    ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:35:18: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's SEL generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   35 |             21: y=a[b[3:0]];
+      |                  ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple_pe.sv:60:18: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's REDXOR generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_ple.core.lane[0].alu'
+   60 |             33: y=^a;
+      |                  ^
+%Warning-WIDTHTRUNC: ../rtl/soc/cpu_v1/src/PSC_RV32_InstructionEngine.sv:169:37: Logical operator LOGNOT expects 1 bit on the LHS, but LHS's SEL generates 2 bits.
+                                                                               : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_core.u_inst_engine'
+  169 |     assign is_uart_flag_load      = !memory_ctrl.funct3[1:0] &&
+      |                                     ^
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard_SPI.sv:34:21: Operator ASSIGN expects 16 bits on the Assign RHS, but Assign RHS's VARREF 'INIT_SCK_DIV' generates 32 bits.
+                                                                           : ... note: In instance 'PSC_ONE_SOC.u_sd_if.u_spi'
+   34 |             sck_div = INIT_SCK_DIV;
+      |                     ^
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:417:37: Operator ASSIGNDLY expects 10 bits on the Assign RHS, but Assign RHS's SUB generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart.u_rx'
+  417 |                             clk_cnt <= CLKS_PER_BIT-1;
+      |                                     ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:428:33: Operator ASSIGNDLY expects 10 bits on the Assign RHS, but Assign RHS's SUB generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart.u_rx'
+  428 |                         clk_cnt <= CLKS_PER_BIT-1;
+      |                                 ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:335:33: Operator LT expects 32 bits on the LHS, but LHS's VARREF 'clk_cnt' generates 10 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart.u_tx'
+  335 |                     if (clk_cnt < CLKS_PER_BIT-1) clk_cnt <= clk_cnt + 1'b1;
+      |                                 ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:344:33: Operator LT expects 32 bits on the LHS, but LHS's VARREF 'clk_cnt' generates 10 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart.u_tx'
+  344 |                     if (clk_cnt < CLKS_PER_BIT-1) clk_cnt <= clk_cnt + 1'b1;
+      |                                 ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:353:33: Operator LT expects 32 bits on the LHS, but LHS's VARREF 'clk_cnt' generates 10 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart.u_tx'
+  353 |                     if (clk_cnt < CLKS_PER_BIT-1) clk_cnt <= clk_cnt + 1'b1;
+      |                                 ^
+%Warning-WIDTHTRUNC: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:560:24: Bit extraction of array[179999:0] requires 18 bit index, not 22 bits.
+                                                              : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_user_rom'
+  560 |             dout <= mem[addr];
+      |                        ^
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:557:18: Operator GTE expects 32 bits on the LHS, but LHS's VARREF 'addr' generates 22 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_user_rom'
+  557 |         if (addr >= ROM_WORD)
+      |                  ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:540:24: Bit extraction of array[199999:0] requires 18 bit index, not 22 bits.
+                                                              : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_kernel_rom'
+  540 |             dout <= mem[addr];
+      |                        ^
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:537:18: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'addr' generates 22 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_kernel_rom'
+  537 |         if (addr > ROM_WORD)
+      |                  ^
+%Warning-WIDTHTRUNC: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:499:29: Bit extraction of array[127:0] requires 7 bit index, not 22 bits.
+                                                              : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_boot_rom'
+  499 |             dout <= Boot_rom[addr];
+      |                             ^
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:496:18: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'addr' generates 22 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_boot_rom'
+  496 |         if (addr > ROM_WORD)
+      |                  ^
+%Warning-WIDTHTRUNC: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:520:36: Bit extraction of array[4499:0] requires 13 bit index, not 22 bits.
+                                                              : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_boot_loader_rom'
+  520 |             dout <= Boot_Loader_rom[addr];
+      |                                    ^
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:517:18: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'addr' generates 22 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_boot_loader_rom'
+  517 |         if (addr > ROM_WORD)
+      |                  ^
+%Warning-WIDTHTRUNC: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:478:29: Bit extraction of array[4095:0] requires 12 bit index, not 22 bits.
+                                                              : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_test_rom'
+  478 |             dout <= Test_rom[addr];
+      |                             ^
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:475:18: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'addr' generates 22 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom.u_test_rom'
+  475 |         if (addr > ROM_WORD)
+      |                  ^
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:258:39: Operator DIV expects 32 or 7 bits on the LHS, but LHS's VARREF 'sel' generates 3 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  258 |                 pick_word = line[(sel / 2)*64 +: 64];
+      |                                       ^
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:287:58: Operator DIV expects 32 bits on the LHS, but LHS's VARREF 'req_word_sel_r' generates 3 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  287 |                 new_line[lane*8 +: 8] = ((req_word_sel_r / 2) == (lane / 8))
+      |                                                          ^
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:291:38: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'req_word_sel_r' generates 3 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  291 |                     ((req_word_sel_r == (lane / 4)) && store_byte_en[lane % 4])
+      |                                      ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:314:44: Operator EQ expects 32 bits on the LHS, but LHS's SEL generates 24 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  314 |                 (addr_mmio[ADDR_WIDTH-1:8] == (32'h1000_b000 >> 8)) |
+      |                                            ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:369:30: Operator COND expects 64 bits on the Conditional True, but Conditional True's VARREF 'sa_data_latch' generates 32 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  369 |         ? (sa_req_slot_valid ? sa_data_latch : sa_data)
+      |                              ^
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:369:30: Operator COND expects 64 bits on the Conditional False, but Conditional False's VARREF 'sa_data' generates 32 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  369 |         ? (sa_req_slot_valid ? sa_data_latch : sa_data)
+      |                              ^
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:407:36: Operator ASSIGNW expects 64 bits on the Assign RHS, but Assign RHS's VARREF 'mmio_rdata' generates 32 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  407 |     wire [63:0] mmio_response_data = mmio_rdata;
+      |                                    ^
+%Warning-WIDTHTRUNC: ../rtl/soc/cache/src/cache_dma_controller_io.sv:422:30: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's VARREF 'response_word' generates 64 bits.
+                                                                           : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  422 |                 sa_data_out  <= response_word;
+      |                              ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/cache/src/cache_dma_controller_io.sv:424:30: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's VARREF 'response_word' generates 64 bits.
+                                                                           : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  424 |                 mmu_data_out <= response_word;
+      |                              ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:717:34: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'init_idx' generates 5 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  717 |                     if (init_idx == DEPTH-1) begin
+      |                                  ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/cache/src/cache_dma_controller_io.sv:769:36: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's COND generates 64 bits.
+                                                                           : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  769 |                         mmio_wdata <= req_rw_double ? req_wdata : {32'b0, req_wdata[31:0]};
+      |                                    ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller_io.sv:955:40: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'cache_wb_index' generates 5 bits.
+                                                                            : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_data_dma_ctrl'
+  955 |                     if (cache_wb_index == DEPTH-1) begin
+      |                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/cache/src/cache_dma_controller.sv:502:40: Operator EQ expects 32 bits on the LHS, but LHS's VARREF 'burst_word_idx' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_rv_core_axi.u_program_dma_ctrl'
+  502 |                     if (burst_word_idx == LINE_WORDS-1) begin
+      |                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/LCD/tft_clock_divider.v:21:21: Operator EQ expects 32 or 2 bits on the LHS, but LHS's VARREF 'cnt' generates 1 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_lcd.m_clock_divider'
+   21 |             if (cnt == (DIV/2 - 1)) begin
+      |                     ^~
+%Warning-WIDTHTRUNC: ../rtl/accelerator/ple/src/ple.sv:51:37: Logical operator LOGNOT expects 1 bit on the LHS, but LHS's VARREF 'b' generates 32 bits.
+                                                            : ... note: In instance 'PSC_ONE_SOC.u_ple.core'
+   51 |     wire [31:0] stored=(insn[34] && !b) ? old[imm%PE_COUNT] : a;
+      |                                     ^
+%Warning-WIDTHTRUNC: ../rtl/accelerator/ple/src/ple.sv:56:36: Operator ASSIGNW expects 9 bits on the Assign RHS, but Assign RHS's VARREF 'row' generates 32 bits.
+                                                            : ... note: In instance 'PSC_ONE_SOC.u_ple.core'
+   56 |         wire [$clog2(ROWS)-1:0] idx=row;
+      |                                    ^
+%Warning-WIDTHEXPAND: ../rtl/accelerator/ple/src/ple.sv:58:13: Operator COND expects 32 bits on the Conditional False, but Conditional False's VARREF 'idx' generates 9 bits.
+                                                             : ... note: In instance 'PSC_ONE_SOC.u_ple.core'
+   58 |             ? (vector_address+PE_COUNT*stride)/PE_COUNT : idx;
+      |             ^
+%Warning-WIDTHTRUNC: ../rtl/accelerator/ple/src/ple.sv:57:41: Operator ASSIGNW expects 9 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'PSC_ONE_SOC.u_ple.core'
+   57 |         wire [$clog2(ROWS)-1:0] read_idx=busy && stage==EXEC && vector_op
+      |                                         ^
+%Warning-WIDTHTRUNC: ../rtl/accelerator/ple/src/ple.sv:152:37: Bit extraction of array[15:0] requires 4 bit index, not 6 bits.
+                                                             : ... note: In instance 'PSC_ONE_SOC.u_ple.core'
+  152 |                         OUT: outputs[dest]<=a;
+      |                                     ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/GPIO/PSC_RV32_GPIO.v:53:28: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's CONST '8'h0' generates 8 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_mmap_io'
+   53 |             PIO_out_reg    <= 8'd0;
+      |                            ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/LED/PSC_RV32IS_LED.v:52:27: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's CONST '8'h0' generates 8 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_led'
+   52 |             MMIO_out_reg  <= 8'd0;
+      |                           ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:38:46: Operator ASSIGNW expects 34 bits on the Assign RHS, but Assign RHS's VARREF 'cpu_waddr' generates 32 bits.
+                                                                    : ... note: In instance 'PSC_ONE_SOC.u_timer'
+   38 |     wire [ADDR_WIDTH+1:0]     cpu_byte_waddr = cpu_waddr;    
+      |                                              ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:39:46: Operator ASSIGNW expects 34 bits on the Assign RHS, but Assign RHS's VARREF 'cpu_raddr' generates 32 bits.
+                                                                    : ... note: In instance 'PSC_ONE_SOC.u_timer'
+   39 |     wire [ADDR_WIDTH+1:0]     cpu_byte_raddr = cpu_raddr;    
+      |                                              ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:112:53: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'TIMER_WRITE_ADDR' generates 32 bits.
+                                                                     : ... note: In instance 'PSC_ONE_SOC.u_timer'
+  112 |             if (cpu_wvalid_latch && (cpu_byte_waddr == TIMER_WRITE_ADDR)) begin
+      |                                                     ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:146:55: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'TIMER_WRITE_ADDR' generates 32 bits.
+                                                                     : ... note: In instance 'PSC_ONE_SOC.u_timer'
+  146 |                 !(cpu_wvalid_latch && (cpu_byte_waddr == TIMER_WRITE_ADDR) &&
+      |                                                       ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:179:45: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'TIMER_ST_ADDR' generates 32 bits.
+                                                                     : ... note: In instance 'PSC_ONE_SOC.u_timer'
+  179 |                 end else if (cpu_byte_raddr == TIMER_ST_ADDR) begin
+      |                                             ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:176:45: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'TIMER_WRITE_ADDR' generates 32 bits.
+                                                                     : ... note: In instance 'PSC_ONE_SOC.u_timer'
+  176 |                 end else if (cpu_byte_raddr == TIMER_WRITE_ADDR) begin
+      |                                             ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/TIMER/PSC_RV32IS_TIMER.v:173:36: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'TIMER_READ_ADDR' generates 32 bits.
+                                                                     : ... note: In instance 'PSC_ONE_SOC.u_timer'
+  173 |                 if (cpu_byte_raddr == TIMER_READ_ADDR) begin
+      |                                    ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/I2C/PSC_RV32_I2C.sv:282:61: Operator COND expects 8 bits on the Conditional True, but Conditional True's CONST '1'h1' generates 1 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_i2c'
+  282 |                                 sda_drive_low <= pwm_active ? 1'b1 : ~(selected_byte(reg_ptr) >> 7);
+      |                                                             ^
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/I2C/PSC_RV32_I2C.sv:282:47: Operator ASSIGNDLY expects 1 bits on the Assign RHS, but Assign RHS's COND generates 8 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_i2c'
+  282 |                                 sda_drive_low <= pwm_active ? 1'b1 : ~(selected_byte(reg_ptr) >> 7);
+      |                                               ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/I2C/PSC_RV32_I2C.sv:367:51: Operator ASSIGNDLY expects 1 bits on the Assign RHS, but Assign RHS's NOT generates 8 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_i2c'
+  367 |                                     sda_drive_low <= ~(selected_byte(reg_ptr + 8'd1) >> 7);
+      |                                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:50:46: Operator ASSIGNW expects 34 bits on the Assign RHS, but Assign RHS's VARREF 'cpu_waddr' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   50 |     wire [ADDR_WIDTH+1:0]     cpu_byte_waddr = cpu_waddr;    
+      |                                              ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:51:46: Operator ASSIGNW expects 34 bits on the Assign RHS, but Assign RHS's VARREF 'cpu_raddr' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   51 |     wire [ADDR_WIDTH+1:0]     cpu_byte_raddr = cpu_raddr;    
+      |                                              ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:72:56: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'UART_ADDR_TX' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   72 |     wire w_tx_wr = cpu_wvalid_latch && (cpu_byte_waddr == UART_ADDR_TX);
+      |                                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:73:56: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'UART_ADDR_CT' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   73 |     wire w_ct_wr = cpu_wvalid_latch && (cpu_byte_waddr == UART_ADDR_CT);
+      |                                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:75:56: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'UART_ADDR_RX' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   75 |     wire r_rx_rd = cpu_rvalid_latch && (cpu_byte_raddr == UART_ADDR_RX);
+      |                                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:76:56: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'UART_ADDR_ST' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   76 |     wire r_st_rd = cpu_rvalid_latch && (cpu_byte_raddr == UART_ADDR_ST);
+      |                                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:77:56: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'UART_ADDR_CT' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   77 |     wire r_ct_rd = cpu_rvalid_latch && (cpu_byte_raddr == UART_ADDR_CT);
+      |                                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:78:56: Operator EQ expects 34 bits on the RHS, but RHS's VARREF 'UART_ADDR_TX' generates 32 bits.
+                                                                  : ... note: In instance 'PSC_ONE_SOC.u_uart'
+   78 |     wire r_tx_rd = cpu_rvalid_latch && (cpu_byte_raddr == UART_ADDR_TX);
+      |                                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:238:17: Operator CASE expects 34 bits on the Case Item, but Case Item's VARREF 'UART_ADDR_TX' generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart'
+  238 |                 case (cpu_byte_waddr)
+      |                 ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:238:17: Operator CASE expects 34 bits on the Case Item, but Case Item's VARREF 'UART_ADDR_CT' generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart'
+  238 |                 case (cpu_byte_waddr)
+      |                 ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:266:17: Operator CASE expects 34 bits on the Case Item, but Case Item's VARREF 'UART_ADDR_RX' generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart'
+  266 |                 case (cpu_byte_raddr)
+      |                 ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:266:17: Operator CASE expects 34 bits on the Case Item, but Case Item's VARREF 'UART_ADDR_ST' generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart'
+  266 |                 case (cpu_byte_raddr)
+      |                 ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:266:17: Operator CASE expects 34 bits on the Case Item, but Case Item's VARREF 'UART_ADDR_CT' generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart'
+  266 |                 case (cpu_byte_raddr)
+      |                 ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/UART/PSC_RV32IS_UART.v:266:17: Operator CASE expects 34 bits on the Case Item, but Case Item's VARREF 'UART_ADDR_TX' generates 32 bits.
+                                                                   : ... note: In instance 'PSC_ONE_SOC.u_uart'
+  266 |                 case (cpu_byte_raddr)
+      |                 ^~~~
+%Warning-WIDTHTRUNC: ../rtl/soc/pfe/src/PSC_PFE.v:70:21: Bit extraction of array[63:0] requires 6 bit index, not 8 bits.
+                                                       : ... note: In instance 'PSC_ONE_SOC.u_pfe'
+   70 |                 qmem[cpu_wdata[15:8]] <= data_reg[7:0];
+      |                     ^
+%Warning-WIDTHEXPAND: ../rtl/soc/pfe/src/PSC_PFE.v:188:57: Operator ADD expects 32 or 6 bits on the RHS, but RHS's VARREF 'j_idx' generates 3 bits.
+                                                         : ... note: In instance 'PSC_ONE_SOC.u_pfe'
+  188 |                         q_addr <= i_idx * QUBO_NUM_VARS + j_idx;
+      |                                                         ^
+%Warning-WIDTHEXPAND: ../rtl/soc/pfe/src/PSC_PFE.v:205:39: Operator EQ expects 32 or 4 bits on the LHS, but LHS's VARREF 'i_idx' generates 3 bits.
+                                                         : ... note: In instance 'PSC_ONE_SOC.u_pfe'
+  205 |                             if (i_idx == QUBO_NUM_VARS-1) begin
+      |                                       ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/pfe/src/PSC_PFE.v:202:35: Operator EQ expects 32 or 4 bits on the LHS, but LHS's VARREF 'j_idx' generates 3 bits.
+                                                         : ... note: In instance 'PSC_ONE_SOC.u_pfe'
+  202 |                         if (j_idx == QUBO_NUM_VARS-1) begin
+      |                                   ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:49:41: Bit extraction of array[63:0] requires 6 bit index, not 8 bits.
+                                                              : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+   49 |     wire [23:0] fifo_R_DATA = fifo_R_mem[fifo_rd_ptr];
+      |                                         ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:136:24: Operator EQ expects 32 or 20 bits on the LHS, but LHS's VARREF 'divcnt' generates 16 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  136 |             if (divcnt == (I2S_SCK_DIV - 1)) begin
+      |                        ^~
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:252:35: Bit extraction of array[63:0] requires 6 bit index, not 8 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  252 |                         fifo_R_mem[fifo_wr_ptr] <= i2s_to_24bit(i2s_rsv_data);
+      |                                   ^
+%Warning-WIDTHTRUNC: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:265:35: Bit extraction of array[63:0] requires 6 bit index, not 8 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  265 |                         fifo_R_mem[fifo_wr_ptr] <= i2s_to_24bit(i2s_rsv_data);
+      |                                   ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:281:25: Operator ASSIGNW expects 32 bits on the Assign RHS, but Assign RHS's ARRAYSEL generates 24 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  281 |     wire [31:0] fifo_d0 = fifo_R_mem[0];
+      |                         ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:282:25: Operator ASSIGNW expects 32 bits on the Assign RHS, but Assign RHS's ARRAYSEL generates 24 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  282 |     wire [31:0] fifo_d1 = fifo_R_mem[1];
+      |                         ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:283:25: Operator ASSIGNW expects 32 bits on the Assign RHS, but Assign RHS's ARRAYSEL generates 24 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  283 |     wire [31:0] fifo_d2 = fifo_R_mem[2];
+      |                         ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/I2S_RX/PSC_I2SRX.sv:284:25: Operator ASSIGNW expects 32 bits on the Assign RHS, but Assign RHS's ARRAYSEL generates 24 bits.
+                                                                : ... note: In instance 'PSC_ONE_SOC.u_i2s_if'
+  284 |     wire [31:0] fifo_d3 = fifo_R_mem[3];
+      |                         ^
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:263:30: Operator ASSIGNDLY expects 32 bits on the Assign RHS, but Assign RHS's CONST '1'h0' generates 1 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  263 |             cpu_rdata        <= 1'b0;
+      |                              ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:562:30: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '6'h0' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  562 |             cmd_i            <= 6'd0;
+      |                              ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:651:35: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '6'h0' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  651 |                             cmd_i <= 6'd0;
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:663:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  663 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:663:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  663 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:663:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  663 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:663:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  663 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:663:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  663 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:663:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  663 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:675:35: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '6'h0' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  675 |                             cmd_i <= 6'd0;
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:674:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '6'h5' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  674 |                         if (cmd_i == 6'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:687:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  687 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:687:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  687 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:687:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  687 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:687:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  687 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:687:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  687 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:687:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  687 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:699:35: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '6'h0' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  699 |                             cmd_i <= 6'd0;
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:698:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '6'h5' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  698 |                         if (cmd_i == 6'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:711:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  711 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:711:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  711 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:711:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  711 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:711:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  711 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:711:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  711 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:711:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  711 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:723:35: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '6'h0' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  723 |                             cmd_i <= 6'd0;
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:722:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '6'h5' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  722 |                         if (cmd_i == 6'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:735:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  735 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:735:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  735 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:735:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  735 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:735:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  735 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:735:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  735 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:735:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  735 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:749:43: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  749 |                             cmd_i         <= 3'd0;
+      |                                           ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:746:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  746 |                         if (cmd_i == 3'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:759:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  759 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:759:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  759 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:759:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  759 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:759:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  759 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:759:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  759 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:759:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  759 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:773:38: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  773 |                             cmd_i    <= 3'd0;
+      |                                      ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:770:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  770 |                         if (cmd_i == 3'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:798:35: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '6'h0' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  798 |                             cmd_i <= 6'd0;
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:797:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '6'h5' generates 6 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  797 |                         if (cmd_i == 6'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:877:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  877 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:877:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  877 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:877:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  877 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:877:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  877 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:877:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  877 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:877:25: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  877 |                         case (cmd_i)
+      |                         ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:891:38: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '3'h0' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  891 |                             cmd_i    <= 3'd0;
+      |                                      ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:888:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '3'h5' generates 3 bits.
+                                                                         : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+  888 |                         if (cmd_i == 3'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1021:29: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h0' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1021 |                             case (cmd_i)
+      |                             ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1021:29: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h1' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1021 |                             case (cmd_i)
+      |                             ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1021:29: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h2' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1021 |                             case (cmd_i)
+      |                             ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1021:29: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h3' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1021 |                             case (cmd_i)
+      |                             ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1021:29: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h4' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1021 |                             case (cmd_i)
+      |                             ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1021:29: Operator CASE expects 7 bits on the Case Item, but Case Item's CONST '3'h5' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1021 |                             case (cmd_i)
+      |                             ^~~~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1031:39: Operator EQ expects 7 bits on the RHS, but RHS's CONST '3'h5' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1031 |                             if (cmd_i == 3'd5) begin
+      |                                       ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1039:40: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '3'h0' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1039 |                             cmd_i      <= 3'd0;
+      |                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1038:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '3'h5' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1038 |                         if (cmd_i == 3'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1055:40: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '3'h0' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1055 |                             cmd_i      <= 3'd0;
+      |                                        ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1054:35: Operator EQ expects 7 bits on the RHS, but RHS's CONST '3'h5' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1054 |                         if (cmd_i == 3'd5) begin
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv:1144:35: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's CONST '3'h0' generates 3 bits.
+                                                                          : ... note: In instance 'PSC_ONE_SOC.u_sd_if'
+ 1144 |                             cmd_i <= 3'd0;
+      |                                   ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:310:60: Operator EQ expects 32 bits on the RHS, but RHS's CONST '16'h0' generates 16 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom'
+  310 |                         if (rom_idx[0]==1'b0 && rom_data_0 == 16'h0000 && rom_data_1 == 16'h0000) begin
+      |                                                            ^~
+%Warning-WIDTHEXPAND: ../rtl/soc/boot/PSC_ONE_Boot_axi.v:310:86: Operator EQ expects 32 bits on the RHS, but RHS's CONST '16'h0' generates 16 bits.
+                                                               : ... note: In instance 'PSC_ONE_SOC.u_bt_rom'
+  310 |                         if (rom_idx[0]==1'b0 && rom_data_0 == 16'h0000 && rom_data_1 == 16'h0000) begin
+      |                                                                                      ^~
+%Warning-MULTIDRIVEN: ../rtl/soc/mmio/LCD/PSC_ONE_LCD.v:140:13: Signal has multiple driving blocks with different clocking: 'PSC_ONE_SOC.u_lcd.spi_idle'
+                      ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:27:10: ... Location of first driving block
+   27 |  initial idle <= 1'b1;
+      |          ^~~~
+                      ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:42:4: ... Location of other driving block
+   42 |    idle <= 1'b0;
+      |    ^~~~
+                      ... For warning description see https://verilator.org/warn/MULTIDRIVEN?v=5.050
+                      ... Use "/* verilator lint_off MULTIDRIVEN */" and lint_on around source to disable this message.
+%Warning-MULTIDRIVEN: ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:24:6: Signal has multiple driving blocks with different clocking: 'PSC_ONE_SOC.u_lcd.u_tft.spi.cs'
+                      ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:28:10: ... Location of first driving block
+   28 |  initial cs <= 1'b0;
+      |          ^~
+                      ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:64:21: ... Location of other driving block
+   64 |    if (internalSck) cs <= 1'b0;  
+      |                     ^~
+%Warning-MULTIDRIVEN: ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:23:6: Signal has multiple driving blocks with different clocking: 'PSC_ONE_SOC.u_lcd.u_tft.spi.internalSck'
+                      ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:26:10: ... Location of first driving block
+   26 |  initial internalSck <= 1'b1;
+      |          ^~~~~~~~~~~
+                      ../rtl/soc/mmio/LCD/tft_ili9488_spi.v:63:4: ... Location of other driving block
+   63 |    internalSck <= 1'b1;  
+      |    ^~~~~~~~~~~
+- V e r i l a t i o n   R e p o r t: Verilator 5.050 2026-07-01 rev v5.050-60-g3d2421f3b
+- Verilator: Built from 25.264 MB sources in 76 modules, into 1.679 MB in 5 C++ files needing 0.000 MB
+- Verilator: Walltime 0.247 s (elab=0.042, cvt=0.141, bld=0.000); cpu 0.247 s on 1 threads; allocated 55.523 MB

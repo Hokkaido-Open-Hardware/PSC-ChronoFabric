@@ -337,6 +337,9 @@ class Model:
 def compile_model(path, top, params, mode='RV32IM', stage='D'):
     with tempfile.TemporaryDirectory() as tmp:
         module = elaborate(path, top, params, Path(tmp))
+        if mode == 'PLE':
+            from ple.compiler.backend import PleModel
+            return PleModel(module)
         if mode == 'RV32IM':
             return Model(module)
         if mode != 'RV32_V1_ACCEL' or stage not in ('A','B','C','D','PACK','PA'):
@@ -350,7 +353,7 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('--top', required=True)
     parser.add_argument('-P', action='append', default=[], metavar='NAME=INT')
-    parser.add_argument('--mode', choices=['RV32IM','RV32_V1_ACCEL'], default='RV32IM')
+    parser.add_argument('--mode', choices=['RV32IM','RV32_V1_ACCEL','PLE'], default='RV32IM')
     parser.add_argument('--stage', choices=['A','B','C','D','PACK','PA'], default='D')
     parser.add_argument('-o', required=True, type=Path)
     args = parser.parse_args()

@@ -1,0 +1,23 @@
+// The generated Circuit owns exclusive access to this peripheral.
+#[inline(always)]
+fn write(reg: usize, value: u32) {
+    unsafe { core::ptr::write_volatile((0x1000_b000 + reg) as *mut u32, value) }
+}
+#[inline(always)]
+fn read(reg: usize) -> u32 {
+    unsafe { core::ptr::read_volatile((0x1000_b000 + reg) as *const u32) }
+}
+pub fn counters() -> [u32; 4] { [read(56), read(60), read(64), read(68)] }
+pub fn error_code() -> u32 { read(72) }
+pub fn processing_elements() -> u32 { read(8) }
+fn install(code: &[u64], state_words: usize, seeds: &[u32]) {
+    assert!(read(0) == 0x504c4531 && read(4) == 1);
+    write(12, 1);
+    write(40, 0);
+    for &op in code { write(44, op as u32); write(44, (op >> 32) as u32); }
+    write(48, 0);
+    for _ in 0..state_words { write(52, 0); }
+    write(48, 0);
+    for &seed in seeds { write(80, seed); }
+    assert!(error_code() == 0);
+}

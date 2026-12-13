@@ -1,0 +1,16 @@
+88 RV32IM 1 3399 0.0
+88 RV32_V1_ACCEL 1 414 0.0
+88 PLE 1 91 49.0
+uart RV32IM 1 734.15625 0.0
+uart RV32_V1_ACCEL 1 734.15625 0.0
+PLE -> RV32IM: bidirectional signed shift
+uart PLE 1 734.15625 0.0
+spi RV32IM 1 442.9375 0.0
+spi RV32_V1_ACCEL 1 442.9375 0.0
+PLE -> RV32IM: bidirectional signed shift
+spi PLE 1 442.9375 0.0
+Warning: Replacing memory \pc_mem with list of registers. See design.v:69
+Warning: Replacing memory \mem with list of registers. See design.v:68
+fifo RV32IM 1 626.15625 0.0
+fifo RV32_V1_ACCEL 1 626.15625 0.0
+fifo PLE 1 1000 894.0
