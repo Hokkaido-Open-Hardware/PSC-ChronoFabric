@@ -1,0 +1,52 @@
+# Python
+myenv/
+__pycache__/
+*.pyc
+
+# VSCode
+.vscode/
+
+# Log
+log_gowin/
+
+# Build
+build/
+sim_build/
+results.xml
+
+# Paralell
+parallel_run/
+
+# FPGA
+*.vvp
+*.vcd
+*.fst
+
+# Compiler
+*.o
+*.elf
+*.bin
+*.mem
+*.S
+
+# RUST
+*.dump
+
+# yosys
+hardware/sim/log/test_result_*.log
+
+# nextpnr / synthesis generated files
+**/build_nextpnr*/
+
+# codex
+**/tests/
+
+# Vosk models
+vosk-model*/
+
+# Audio samples
+*.wav
+
+# Simulation logs and RISC-V test build outputs
+hardware/sim/log/
+hardware/sim/riscv_build/

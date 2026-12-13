@@ -1,0 +1,144 @@
+# ============================================================
+# Usage
+# ============================================================
+
+#make -f Makefile.cache simulate_CACHE 
+#make -f Makefile.cache simulate_CACHE TEST=1
+
+# ============================================================
+#  D-Cache test selection
+#
+#  TEST=1 : cache_data_hit_test
+#  TEST=2 : cache_data_test
+#  TEST=3 : cache_program_test
+#  TEST=4 : cache_data_wb_test
+#  TEST=5 : cache_data_clear_test
+#  TEST=6 : cache_data_byte_test
+#
+#  TEST未指定 : 全テスト実行
+# ============================================================
+
+TEST ?=
+
+# Cocotb filters match module-qualified names; anchor only the function suffix.
+ifeq ($(TEST),1)
+DCACHE_TEST_FILTER := cache_data_hit_test$$
+else ifeq ($(TEST),2)
+DCACHE_TEST_FILTER := cache_data_test$$
+else ifeq ($(TEST),3)
+DCACHE_TEST_FILTER := cache_program_test$$
+else ifeq ($(TEST),4)
+DCACHE_TEST_FILTER := cache_data_wb_test$$
+else ifeq ($(TEST),5)
+DCACHE_TEST_FILTER := cache_data_clear_test$$
+else ifeq ($(TEST),6)
+DCACHE_TEST_FILTER := cache_data_byte_test$$
+else
+DCACHE_TEST_FILTER :=
+endif
+
+# ============================================================
+#  SIMULATOR 切り替え (MODE=icarus / verilator)
+# ============================================================
+MODE  = icarus
+#MODE  = verilator
+SIM  := $(MODE)
+
+# ------------------------------------------------------------
+#  Verilator / Icarus ごとの設定
+# ------------------------------------------------------------
+ifeq ($(MODE),verilator)
+# verilator
+GW2AR_SDRAM_MODEL 	= ../rtl/model/SDRAM_model/GW2AR_sdram_verilator.v
+
+EXTRA_ARGS = \
+	--trace --trace-fst --Wno-ASCRANGE --Wno-INITIALDLY --Wno-COMBDLY \
+	--Wno-WIDTHEXPAND --Wno-WIDTHTRUNC --Wno-REALCVT
+else ifeq ($(MODE),icarus)
+# icarus
+GW2AR_SDRAM_MODEL 	= ../rtl/model/SDRAM_model/GW2AR_sdram.v
+
+EXTRA_ARGS  =
+VCD_COMPILE_ARGS = -DDUMP_VCD
+else
+$(error MODE=$(MODE) は不正です。MODE=icarus または MODE=verilator を指定してください)
+endif
+
+# ============================================================
+#  Cocotb / コンパイル共通設定
+# ============================================================
+DEFS += COCOTB_SIM=1
+ifeq ($(READ_MEM),1)
+DEFS += READ_MEM
+endif
+
+# -D マクロ & SystemVerilog 有効化（Icarus / Verilator 両対応）
+VLOG_ARGS = -g2012 $(addprefix -D,$(DEFS))
+
+COCOTB_MAKEFILE  := $(shell cocotb-config --makefiles)/Makefile.sim
+
+# ============================================================
+#  ソース一覧
+# ============================================================
+SRC_SIMTOP = \
+	../rtl/soc/cache/src/sim_cache_dma_controller.v
+SRC_CASHE = \
+	../rtl/soc/cache/src/cache_dma_controller.sv \
+	../rtl/soc/cache/src/cache_dma_controller_io.sv \
+	../rtl/soc/cache/src/dm_cache_data.v \
+	../rtl/soc/cache/src/dm_cache_tag.v
+SRC_BRIDGE = \
+	../rtl/soc/axi/PSC_RV32_CacheAXI.v
+SRC_AXI_SDRAM_CNT = \
+	../rtl/tang20k/sdram_controller/sdram_axi_controller.v \
+	../rtl/tang20k/sdram_controller/sdram_controller.sv
+
+SIM_SRC = $(SRC_SIMTOP) $(SRC_CASHE) $(SRC_BRIDGE) $(SRC_AXI_SDRAM_CNT) $(GW2AR_SDRAM_MODEL)
+	
+# ============================================================
+#  Cocotb simulation targets
+# ============================================================
+CACHE_BUILD_ROOT ?= $(CURDIR)/build/cache-regression
+
+.PHONY: simulate_CACHE simulate_IDCACHE simulate_ICACHE
+
+simulate_CACHE: simulate_IDCACHE simulate_ICACHE
+
+# cache test
+simulate_IDCACHE:
+	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_DM_CACHE test)"
+	@echo "[SIM] TEST=$(TEST)"
+	@echo "[SIM] FILTER=$(DCACHE_TEST_FILTER)"
+	@echo EXTRA_ARGS=$(EXTRA_ARGS)
+	@mkdir -p ./wave
+	SIM_BUILD="$(CACHE_BUILD_ROOT)/dcache" COCOTB_RESULTS_FILE="$(CACHE_BUILD_ROOT)/dcache-results.xml" \
+	COCOTB_TEST_MODULES=cocotb_tb.cache.dm_cache_test \
+	COCOTB_TEST_FILTER="$(DCACHE_TEST_FILTER)" \
+	TOPLEVEL=sim_cache_dma_controller TOPLEVEL_LANG=verilog \
+	SIM=$(SIM) \
+	VERILOG_SOURCES="$(SIM_SRC)" \
+	COMPILE_ARGS="-DCOCOTB_SIM $(VCD_COMPILE_ARGS)" \
+	VLOG_ARGS="$(VLOG_ARGS)" \
+	EXTRA_ARGS="$(EXTRA_ARGS)" \
+	make -f $(COCOTB_MAKEFILE)
+
+# I-cache test
+# burstt mode
+simulate_ICACHE:
+	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_DM_CACHE test)"
+	@echo EXTRA_ARGS=$(EXTRA_ARGS)
+	@mkdir -p ./wave
+	SIM_BUILD="$(CACHE_BUILD_ROOT)/icache" COCOTB_RESULTS_FILE="$(CACHE_BUILD_ROOT)/icache-results.xml" \
+	COCOTB_TEST_MODULES=cocotb_tb.cache.I_cache_test \
+	TOPLEVEL=sim_cache_dma_controller TOPLEVEL_LANG=verilog \
+	SIM=$(SIM) \
+	VERILOG_SOURCES="$(SIM_SRC)" \
+	COMPILE_ARGS="-DCOCOTB_SIM $(VCD_COMPILE_ARGS)" \
+	VLOG_ARGS="$(VLOG_ARGS)" \
+	EXTRA_ARGS="$(EXTRA_ARGS)" \
+	make -f $(COCOTB_MAKEFILE)
+
+# Python test
+cache_regression:
+	python ../rtl/soc/cache/tests/run_cache_regression.py
+	python ../rtl/soc/cache/tests/run_cache_io_regression.py

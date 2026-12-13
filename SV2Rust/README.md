@@ -1,0 +1,88 @@
+# SV2Rust
+
+## 既存環境と実装方針
+
+既存の [V1コア](../hardware/rtl/soc/cpu_v1/src/PSC_RV32_core.sv) はRV32Iと整数乗除算に対応する。[CPU単体シミュレータ](../hardware/sim/Makefile.cpu.core) はV1を選択でき、[CoreMarkのコア単体テスト](../hardware/sim/cocotb_tb/coremark/coremark_cpucore_test.py) は命令バーストとデータポートにメモリを接続する。[Rust OSのボード設定](../software/os_rust/src/board/psc_one/board.mk) と同じ `riscv32im-unknown-none-elf` を採用した。性能測定ではV1本体とコミット信号を直接使用し、ベアメタルの小さいファームウェアをRAMにロードする。
+
+| 段階 | 採用した方法と理由 |
+| --- | --- |
+| パラメータ展開・型解決 | YosysのSVフロントエンドと `proc -norom` を使用する。独自パーサーで文脈依存の幅・符号や代入優先順位を再実装する負担を避け、JSONのワード演算セルとDFFを利用できる。 |
+| コード生成 | Python標準ライブラリでJSONを読み、組み合わせ依存関係をトポロジカル順に並べる。連続したビットを同じ整数のスライスとしてまとめ、各メソッドの出力に必要な演算だけを出力する。 |
+| 検証 | Icarus Verilogで元のSVを実行し、Rustと同じ入力のもとで立ち上がり前後の出力を比較する。性能評価ではRV32の実行出力も元RTLと比較する。 |
+
+## 変換とAPI
+
+Python 3.9以降、YosysとRustが必要。以下のコマンドはリポジトリのルートから実行する。
+
+```sh
+python3 SV2Rust/sv2rust.py user_rtl/counter/counter.sv --top counter -P WIDTH=16 -o /tmp/circuit.rs
+rustc --crate-type=rlib --target=riscv32im-unknown-none-elf -O /tmp/circuit.rs -o /tmp/libcircuit.rlib
+```
+
+生成物は依存クレート、ヒープ、浮動小数点を使わない。外部入出力は `Inputs` と `Outputs` にポート名の `p_` 接頭辞付きフィールドとして公開する。符号付きポートもビット列で受け渡す。
+
+```rust
+use circuit::{Circuit, Inputs};
+
+let mut circuit = Circuit::default();
+circuit.reset();
+circuit.set_inputs(Inputs { p_rst: 0, p_en: 1 });
+assert_eq!(circuit.eval_comb().p_count, 0);
+circuit.tick();
+assert_eq!(circuit.get_outputs().p_count, 1);
+```
+
+- `reset()` はシミュレータの初期状態としてレジスタと入力をゼロにする。RTL自身が定める同期リセット値を得るには、対応する入力をアサートして `tick()` を実行する。
+- `set_inputs()` は各値をポート幅に切り詰める。入力は次の呼び出しまで保持される。
+- `eval_comb()` と `get_outputs()` は現在の入力と状態から出力スナップショットを返す。
+- `tick()` はクロックの立ち上がり1回に相当する。全D入力を旧状態からローカル変数に計算してから全Qを更新する。純粋な組み合わせ回路では状態更新は空になる。
+
+## 対応範囲
+
+1ファイル1モジュール、単一の立ち上がり入力クロック、2値の同期回路を対象とする。宣言、parameter/localparam、assign、always_comb、always_ff、always @(posedge clk)、if/else、case、ノンブロッキング代入、算術・比較・論理・ビット演算、シフト、選択、連結に対応する。ベンチマークのgenerate-forはYosysで定数展開する。
+
+ポート、レジスタ、個々の演算結果の幅は1〜64ビット。32ビットまではu32、それ以上はu64を使う。符号拡張後に比較・算術右シフトを行い、演算結果をSVの幅に切り詰める。加減乗算はラップする。シフト量がワード幅以上の場合はゼロまたは符号ビットで埋める。
+
+合成可能な2値入力と定義済みの出力が比較対象になる。電源投入時のX伝播、Z、範囲外の動的選択に伴うX、ゼロ除算時のXは再現しない。ランタイムのゼロ除算・剰余は0を返す。明示的なX/Zリテラル、遅延、シミュレーション用タスク、非同期リセット、ラッチ、複数クロック、未対応セルは変換エラーになる。組み合わせループと未駆動・多重駆動はYosysの `check -assert` と依存関係検査で診断する。
+
+## GPIOシミュレーション
+
+GPIOアダプターは32ビットのピン状態を受ける。`clock` は外部クロックのピン番号、各ポート値は最下位ビットのピン番号で、上位ビットは続くピンを使用する。全入出力を指定し、ピンの重複や範囲超過はエラーにする。[8ビットカウンターの設定例](counter_gpio.json)
+
+```sh
+python3 SV2Rust/sv2rust.py user_rtl/counter/counter.sv --top counter -o /tmp/circuit.rs
+python3 SV2Rust/gpio.py user_rtl/counter/counter.sv --top counter --config SV2Rust/counter_gpio.json -o /tmp/gpio.rs
+```
+
+生成した回路を `circuit` クレート、アダプターを呼び出し側の `mod gpio` として使用する。`Gpio::default()` で生成したインスタンスは、初期クロックレベルをLowとして前回のレベルを保持する。`sample(pins)` は立ち上がりで入力を取得し、1 tick実行して出力ピンの値を返す。他のサンプルでは直前の出力を返す。実ピンのポーリングはPhase 1の測定には含めていない。
+
+## 性能と照合結果
+
+PSC-RV32 V1上で32段（3,632ゲート、512 FF）は983クロック/tick、33段（3,746ゲート、528 FF）は1,007クロック/tickだった。1 GHz仮定でそれぞれ1.0173 MHzと0.9930 MHzに相当する。ホスト比較の8,628時点、V1の6構成198出力が元のRTLと一致した。[全構成の性能・合成規模・メモリ使用量](../README.md#測定結果)
+
+## 再現と測定条件
+
+検証時の環境はYosys 0.52（ABC同梱）、Icarus Verilog 12.0、Verilator 5.050、rustc 1.97.1、GNU RISC-V binutils。VerilatorのビルドにC++コンパイラとmakeが必要。ターゲットの有無は `rustup target list --installed` で確認できる。
+
+```sh
+python3 SV2Rust/test.py
+python3 SV2Rust/benchmark.py --build /tmp/psc-fpga-phase1
+```
+
+比較テストは固定シードの360ベクトルで12構成を検証する。初回の同期リセット以前を除き、各構成719時点で照合する。8ビットカウンターの桁あふれ、FSMの遷移、幅の異なる符号付き演算、シフト境界、caseの全分岐、GPIOの立ち上がり保持、未対応入力の拒否を含む。
+
+性能評価は16ビットの各段に状態を保持し、ローテートした旧状態に前段の旧状態を加算する。全段のXORを外部出力に接続し、合成後に各規模で `FF == 16 × LANES` を確認する。
+
+| 結果の列 | 定義 |
+| --- | --- |
+| target / lanes | 目標ゲート規模と展開した段数 |
+| gates | Yosys `synth` のABC汎用セルマッピング後、FFを除いた組み合わせセルの個数。XORや複合ゲートも各1個と数え、同期リセット付きFFはFFに含める。 |
+| LUT4 / FF | 同じRTLの独立した `synth -lut 4` による4入力以下のLUT数と、汎用マッピングでの1ビットFF数。LUTマッピングは規模の算出に使用する。 |
+| state_B / circuit_B | この16ビット回路の内部レジスタを保持するバイト数（1段1 u32）と、RV32側の `size_of::<Circuit>()` による入力込みの常駐バイト数。スタックは対象外。 |
+| image_B | スタートアップ、計測呼び出し、刺激生成を含むロード可能なファームウェアイメージのバイト数 |
+| inst_avg / cycles_min, avg, max | 1 tick当たりのコミット済み命令数の平均とCPUクロック数の最小・平均・最大 |
+| virtual_Hz | 仮定したCPU周波数1,000,000,000 Hzを平均CPUクロック数で割り、整数Hzに丸めた推定値 |
+
+RV32IMファームウェアを最適化レベル3、fat LTOでビルドする。V1コアの命令・データポートに1 MiBの共有RAMを接続し、命令バーストは連続8ワード、データは要求後の次の立ち上がりで応答する。OS、実GPIO、外部キャッシュ、SDRAMの待ち時間は含まない。1 GHzは換算用の仮定である。
+
+計測窓は `step` 呼び出しのJALがコミットした時点から、戻り先の命令がコミットする直前まで。入力設定・状態更新・出力取得と呼び戻しを含み、刺激生成とログ書き込みは窓外に置く。同期リセット1回を除く32 tickを集計する。目標4規模と1 MHz境界の追加2構成で、それぞれ33個のRV32出力をIcarusの元RTLと照合してから[CSV](results/benchmark.csv)と[Markdown](results/benchmark.md)を更新する。指定したビルド先の各規模のディレクトリには生成Rust、ELF、RAMイメージ、各tickのクロック・命令数と出力を記録した `trace.log` が残る。

@@ -1,0 +1,86 @@
+// CPU-only memory model. Fetch and data ports share 1 MiB little-endian RAM.
+module v1_tb;
+    bit clock, reset_n;
+    always #5 clock = !clock;
+    logic preq, burst, rv, wv;
+    bit prdy, drdy, wrdy;
+    logic [31:0] pa, pd, ra, rd, wa, wd;
+    logic [2:0] sel;
+    logic [31:0] ram [0:262143];
+    int unsigned remaining, word_index, cycle, retired, begin_pc, end_pc;
+    int unsigned first_cycle, first_inst;
+    bit measuring;
+    string image;
+    PSC_RV32_core dut (
+        .clock, .reset_n, .cpu_stop(1'b0), .timer_irq_ext(1'b0),
+        .program_mem_burst_mode(burst), .program_mem_read_valid(preq),
+        .program_mem_read_ready(prdy), .program_mem_read_address(pa),
+        .program_mem_read_data(pd), .program_mem_req_ready(remaining == 0),
+        .data_mem_read_valid(rv), .data_mem_read_ready(drdy), .data_mem_read_address(ra),
+        .data_mem_read_data(rd), .data_mem_req_ready(1'b1),
+        .data_mem_write_valid(wv), .data_mem_write_ready(wrdy),
+        .mem_write_address(wa), .mem_write_data(wd), .mem_write_sel(sel),
+        .mmu_data_mem_read_ready(1'b0), .mmu_data_mem_read_data('0), .mmu_data_req_ready(1'b1),
+        .csr_DMA_STATUS('0), .csr_SA_STATUS('0), .csr_CPU_MON_CYCLE('0)
+    );
+    initial begin
+        if (!$value$plusargs("IMAGE=%s", image) || !$value$plusargs("BEGIN=%h", begin_pc)
+            || !$value$plusargs("END=%h", end_pc)) $fatal;
+        $readmemh(image, ram);
+        repeat (5) @(posedge clock);
+        #1 reset_n = 1;
+    end
+    always @(negedge clock) if (reset_n) begin
+        prdy = 0;
+        if (preq && remaining == 0) begin
+            remaining = burst ? 8 : 1;
+            word_index = pa >> 2;
+        end
+        if (remaining != 0) begin
+            if (word_index >= $size(ram)) $fatal;
+            pd = ram[word_index++];
+            remaining--;
+            prdy = 1;
+        end
+        drdy = rv;
+        if (rv) begin
+            if (ra >= 'h100000) $fatal;
+            rd = ram[ra >> 2];
+        end
+        wrdy = wv;
+        if (wv) begin
+            case (wa)
+                'h100000: $display("OUT %08x", wd);
+                'h100004: $finish;
+                'h100008: $display("SIZE %0d", wd);
+                default: begin
+                    if (wa >= 'h100000) $fatal;
+                    case (sel)
+                        0: ram[wa >> 2][wa[1:0]*8+:8] = wd[7:0];
+                        1: ram[wa >> 2][wa[1]*16+:16] = wd[15:0];
+                        2: ram[wa >> 2] = wd;
+                        default: $fatal;
+                    endcase
+                end
+            endcase
+        end
+    end
+    always @(posedge clock) if (reset_n) begin
+        cycle++;
+        if (cycle > 20000000 || dut.illegal_instruction || dut.d_pf_event) $fatal;
+        if (dut.u_inst_engine.u_inst_unit.commit.valid) begin
+            if (dut.u_inst_engine.u_inst_unit.commit.pc == begin_pc) begin
+                if (measuring) $fatal;
+                measuring = 1;
+                first_cycle = cycle;
+                first_inst = retired;
+            end
+            if (dut.u_inst_engine.u_inst_unit.commit.pc == end_pc) begin
+                if (!measuring) $fatal;
+                measuring = 0;
+                $display("TICK %0d %0d", cycle-first_cycle, retired-first_inst);
+            end
+            retired++;
+        end
+    end
+endmodule

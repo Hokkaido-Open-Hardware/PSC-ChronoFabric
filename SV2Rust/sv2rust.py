@@ -1,0 +1,277 @@
+"""Compile a two-state SystemVerilog module into a freestanding Rust library."""
+import argparse
+import json
+import re
+import subprocess
+import tempfile
+from graphlib import TopologicalSorter
+from pathlib import Path
+
+IDENT = r'[A-Za-z_][A-Za-z_0-9]*'
+
+
+def validate_source(source):
+    # Reject simulation constructs before synthesis can erase them (even in dead logic).
+    comments = re.findall(r'/\*.*?\*/|//[^\n]*', source, re.S)
+    if any(re.search(r'\b(translate_off|translate_on|full_case|parallel_case)\b', c, re.I) for c in comments):
+        raise ValueError('unsupported synthesis directive')
+    code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', source, flags=re.S)
+    if len(re.findall(r'\bmodule\b', code)) != 1:
+        raise ValueError('expected one module per source file')
+    if len(set(re.findall(r'\bposedge\s+('+IDENT+r')', code))) > 1:
+        raise ValueError('multiple clock domains')
+    forbidden = (r'`|"|\(\*|\\|\b(initial|final|task|function|assert|assume|cover|'
+                 r'casex|casez|unique|priority|always_latch|force|release|wait|'
+                 r'fork|specify|real|time|realtime|shortreal|specparam|tri|inout|event|'
+                 r'alias|bind|defparam|primitive|property|sequence)\b|'
+                 r"'(?:s?[bodh][0-9a-f_xz?]*[xz?]|[xz])|"
+                 r'\b\d[0-9_]*\.[0-9]|\b\d[0-9_]*e[+-]?[0-9]|'
+                 r'\$(?!(?:signed|unsigned|clog2)\b)\w+')
+    match = re.search(forbidden, code, re.I)
+    if match:
+        raise ValueError(f'unsupported source construct {match.group()!r}')
+    code = re.sub(r'\bmodule\s+' + IDENT + r'\s*#\s*\(', 'module (', code)
+    code = re.sub(r'\b(?:always_ff|always)\s*@\s*\(\s*posedge\s+' + IDENT + r'\s*\)', '', code)
+    if re.search(r'[@#]|\balways(?:_ff)?\b', code):
+        raise ValueError('unsupported timing or event control')
+
+
+def elaborate(path, top, params, work):
+    if not re.fullmatch(IDENT, top) or any(not re.fullmatch(IDENT, k) for k in params):
+        raise ValueError('invalid top or parameter name')
+    source = Path(path).read_text()
+    validate_source(source)
+    (work / 'source.sv').write_text(source)
+    overrides = ' '.join(f'-chparam {k} {int(v)}' for k, v in params.items())
+    script = (f'read_verilog -sv -noautowire source.sv; hierarchy -check -top {top} {overrides}; '
+              'proc -norom; check -assert; write_json model.json')
+    run = subprocess.run(['yosys', '-Qq', '-p', script], cwd=work, capture_output=True, text=True)
+    if run.returncode or run.stderr.strip():
+        raise ValueError(run.stderr.strip() or 'Yosys failed')
+    return json.loads((work / 'model.json').read_text())['modules'][top]
+
+
+def word(width):
+    if not 1 <= width <= 64:
+        raise ValueError(f'unsupported word width {width} (supported 1..64)')
+    return 'u32' if width <= 32 else 'u64'
+
+
+def mask(width):
+    return hex((1 << width) - 1)
+
+
+OPS = set('add sub mul div mod and or xor xnor not pos neg logic_not logic_and logic_or '
+          'lt le gt ge eq ne shl shr sshl sshr shift shiftx mux pmux reduce_bool reduce_and '
+          'reduce_or reduce_xor reduce_xnor'.split())
+
+
+class Model:
+    def __init__(self, module):
+        self.inputs, self.outputs, self.regs = {}, {}, {}
+        self.cells, self.drivers = {}, {}
+        self.clock = None
+        if any('init' in n['attributes'] for n in module['netnames'].values()):
+            raise ValueError('register initializers are unsupported')
+        for name, p in module['ports'].items():
+            if not re.fullmatch(IDENT, name) or p['direction'] not in ('input', 'output'):
+                raise ValueError(f'unsupported port {name}')
+            word(len(p['bits']))
+            (self.inputs if p['direction'] == 'input' else self.outputs)[name] = p['bits']
+        for i, cell in enumerate(module['cells'].values()):
+            op, pins = cell['type'], cell['connections']
+            if op == '$dff':
+                clk = pins['CLK']
+                if self.clock is None:
+                    self.clock = next((n for n, b in self.inputs.items() if b == clk), None)
+                if self.clock is None or clk != self.inputs[self.clock] or int(cell['parameters']['CLK_POLARITY'], 2) != 1:
+                    raise ValueError('expected a single positive-edge input clock')
+                self.regs[f'r{i}'] = (pins['Q'], pins['D'])
+                self.drive(pins['Q'], f'self.r{i}')
+            elif op.removeprefix('$') in OPS and op.startswith('$'):
+                name = f'v{i}'
+                self.cells[name] = cell
+                self.drive(pins['Y'], name)
+            else:
+                raise ValueError(f'unsupported cell {op} at {cell["attributes"].get("src")}')
+        self.inputs.pop(self.clock, None)
+        for n, b in self.inputs.items():
+            self.drive(b, f'self.inputs.p_{n}')
+        # Resolve dependency order once, independently of Yosys object order.
+        deps = {n: {self.driver(b)[0] for k, bits in c['connections'].items()
+                    if k != 'Y' for b in bits if isinstance(b, int)} & self.cells.keys()
+                for n, c in self.cells.items()}
+        self.order = list(TopologicalSorter({n: sorted(d) for n, d in deps.items()}).static_order())
+
+    def drive(self, bits, name):
+        width = len(bits)
+        word(width)
+        for i, bit in enumerate(bits):
+            if bit in self.drivers:
+                raise ValueError('multiple drivers')
+            self.drivers[bit] = (name, i, width)
+
+    def driver(self, bit):
+        if bit not in self.drivers:
+            raise ValueError(f'undriven bit, or clock used as data: {bit}')
+        return self.drivers[bit]
+
+    def signal(self, bits, ty=None):
+        """Group adjacent slices from the same producer into native word operations."""
+        ty = ty or word(len(bits))
+        parts = []
+        i = 0
+        while i < len(bits):
+            start = i
+            if isinstance(bits[i], str):
+                val = 0
+                while i < len(bits) and isinstance(bits[i], str):
+                    if bits[i] not in ('0', '1'):
+                        raise ValueError('undefined value in two-state design')
+                    val |= int(bits[i]) << (i-start)
+                    i += 1
+                if not val:
+                    continue
+                expr = hex(val) + ty
+            else:
+                name, offset, width = self.driver(bits[i])
+                i += 1
+                while i < len(bits) and self.drivers.get(bits[i]) == (name, offset+i-start, width):
+                    i += 1
+                expr = name
+                if offset:
+                    expr = f'({expr} >> {offset})'
+                if i-start < width-offset:
+                    expr = f'({expr} & {mask(i-start)})'
+                if word(width) != ty:
+                    expr = f'({expr} as {ty})'
+            parts.append(f'({expr} << {start})' if start else expr)
+        return '(' + ' | '.join(parts) + ')' if parts else '0'+ty
+
+    def expression(self, cell):
+        op = cell['type'][1:]
+        p = cell['connections']
+        flags = cell['parameters']
+        width = len(p['Y'])
+        if op in ('mux', 'pmux'):
+            # pmux B is an array of words, not a single machine integer.
+            default = p['A']
+            if 'full_case' in cell['attributes']:
+                # proc marks the unused fallback of an exhaustive case with X.
+                default = ['0' if b == 'x' else b for b in default]
+            out = self.signal(default)
+            for i, select in enumerate(p['S']):
+                val = self.signal(p['B'][i*width:(i+1)*width])
+                out = f'if {self.signal([select])} != 0 {{ {val} }} else {{ {out} }}'
+            return out
+        ty = word(max(len(v) for v in p.values()))
+        size = int(ty[1:])
+        signed = 'i'+str(size)
+
+        def operand(k):
+            bits = p[k]
+            expr = self.signal(bits, ty)
+            if int(flags.get(k+'_SIGNED', '0'), 2):
+                shift = size-len(bits)
+                if shift == 0:
+                    return expr
+                return f'((({expr} << {shift}) as {signed} >> {shift}) as {ty})'
+            return expr
+
+        a = operand('A')
+        b = operand('B') if 'B' in p else None
+        sign = int(flags.get('A_SIGNED', '0'), 2)
+        if op in ('lt', 'le', 'gt', 'ge', 'div', 'mod') and sign:
+            a, b = f'({a} as {signed})', f'({b} as {signed})'
+        binary = dict(and_='&', or_='|', xor='^', xnor='^', eq='==', ne='!=',
+                      lt='<', le='<=', gt='>', ge='>=')
+        if op in ('add', 'sub', 'mul', 'div', 'mod'):
+            method = 'rem' if op == 'mod' else op
+            expr = f'{a}.wrapping_{method}({b})'
+            if op in ('div', 'mod'):
+                expr = f'(if {b} == 0 {{ 0 }} else {{ {expr} }})'
+        elif op in ('and', 'or', 'xor', 'xnor', 'eq', 'ne', 'lt', 'le', 'gt', 'ge'):
+            symbol = binary.get(op) or binary[op+'_']
+            expr = ('!' if op == 'xnor' else '') + f'({a} {symbol} {b})'
+        elif op in ('shl', 'sshl', 'shr', 'sshr', 'shift', 'shiftx'):
+            arithmetic = op == 'sshr' and sign
+            source = f'({a} as {signed})' if arithmetic else a
+            # SV sizes the shifted operand using A and Y. The shift count
+            # and the rounded-up Rust carrier cannot widen a logical shift.
+            logical_width = len(p['A']) if op == 'shiftx' else max(width, len(p['A']))
+            if sign and not arithmetic and logical_width < size:
+                source = f'({a} & {mask(logical_width)})'
+            symbol = '<<' if op in ('shl', 'sshl') else '>>'
+            fill = f'{source} >> {size-1}' if arithmetic else '0'
+            expr = f'(if {b} >= {size} {{ {fill} }} else {{ {source} {symbol} {b} }})'
+            if op in ('shift', 'shiftx') and int(flags['B_SIGNED'], 2):
+                distance = f'{b}.wrapping_neg()'
+                left = f'if {distance} >= {size} {{ 0 }} else {{ {source} << {distance} }}'
+                expr = f'(if ({b} as {signed}) < 0 {{ {left} }} else {{ {expr} }})'
+        elif op == 'reduce_and':
+            expr = f'({self.signal(p["A"])} == {mask(len(p["A"]))})'
+        elif op in ('reduce_xor', 'reduce_xnor'):
+            expr = f'(({self.signal(p["A"])}.count_ones() & 1) ^ {int(op == "reduce_xnor")})'
+        elif op in ('logic_and', 'logic_or'):
+            symbol = '&&' if op == 'logic_and' else '||'
+            expr = f'({a} != 0 {symbol} {b} != 0)'
+        else:
+            expr = {'pos': a, 'neg': f'{a}.wrapping_neg()', 'not': f'!{a}',
+                    'logic_not': f'({a} == 0)', 'reduce_or': f'({a} != 0)',
+                    'reduce_bool': f'({a} != 0)'}[op]
+        return f'(({expr}) as {word(width)} & {mask(width)})'
+
+    def body(self, targets):
+        needed = set()
+        def collect(bits):
+            needed.update(self.driver(b)[0] for b in bits if isinstance(b, int))
+        for bits in targets:
+            collect(bits)
+        lines = []
+        for name in reversed(self.order):
+            if name in needed:
+                cell = self.cells[name]
+                lines.append(f'        let {name} = {self.expression(cell)};')
+                for k, bits in cell['connections'].items():
+                    if k != 'Y':
+                        collect(bits)
+        return list(reversed(lines))
+
+    def rust(self):
+        lines = ['#![no_std]', '#![allow(unused_parens, non_snake_case)]', '']
+        for name, ports in [('Inputs', self.inputs), ('Outputs', self.outputs)]:
+            lines += ['#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]', f'pub struct {name} {{']
+            lines += [f'    pub p_{k}: {word(len(v))},' for k, v in ports.items()]
+            lines += ['}', '']
+        lines += ['#[derive(Default)]', 'pub struct Circuit {', '    inputs: Inputs,']
+        lines += [f'    {k}: {word(len(q))},' for k, (q, _) in self.regs.items()]
+        lines += ['}', 'impl Circuit {', '    pub fn reset(&mut self) { *self = Self::default(); }',
+                  '    pub fn set_inputs(&mut self, inputs: Inputs) {', '        self.inputs = Inputs {']
+        lines += [f'            p_{k}: inputs.p_{k} & {mask(len(v))},' for k, v in self.inputs.items()]
+        lines += ['        };', '    }', '    pub fn tick(&mut self) {']
+        lines += self.body(d for _, d in self.regs.values())
+        lines += [f'        let next_{k} = {self.signal(d)};' for k, (_, d) in self.regs.items()]
+        lines += [f'        self.{k} = next_{k};' for k in self.regs]
+        lines += ['    }', '    pub fn eval_comb(&self) -> Outputs {']
+        lines += self.body(self.outputs.values())
+        lines += ['        Outputs {'] + [f'            p_{k}: {self.signal(bits)},' for k, bits in self.outputs.items()]
+        lines += ['        }', '    }', '    pub fn get_outputs(&self) -> Outputs { self.eval_comb() }', '}']
+        return '\n'.join(lines)+'\n'
+
+
+def compile_model(path, top, params):
+    with tempfile.TemporaryDirectory() as tmp:
+        return Model(elaborate(path, top, params, Path(tmp)))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--top', required=True)
+    parser.add_argument('-P', action='append', default=[], metavar='NAME=INT')
+    parser.add_argument('-o', required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        args.o.write_text(compile_model(args.source, args.top, dict(x.split('=') for x in args.P)).rust())
+    except ValueError as e:
+        parser.exit(1, f'sv2rust: {e}\n')
