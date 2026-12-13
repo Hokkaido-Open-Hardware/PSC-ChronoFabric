@@ -25,6 +25,12 @@ always @(posedge clock) if (reset_n) begin
         foreach (lane_cycles[i]) lane_cycles[i]=0;
     end
     if (end_window) begin
+`ifdef PSC_PIPE_COUNTERS
+        $display("PIPE %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",
+            engine.core.fetch_cycles,engine.core.exec_cycles,engine.core.issued,engine.core.retired,
+            engine.core.stalls,engine.core.raw_stalls,engine.core.memory_stalls,
+            engine.core.vector_cycles,engine.core.flushes,engine.core.active);
+`endif
         observing=0;
         drain=last_publication ? stamp-last_publication : 0;
         $write("PROFILE %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d", code_span,

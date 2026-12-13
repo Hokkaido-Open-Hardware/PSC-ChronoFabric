@@ -12,9 +12,11 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
     reg busy,queued,bank;
     reg [31:0] cursor,previous,reduction,vector_address;
     localparam FETCH=0, PREFETCH=1, EXEC=2;
-    reg [1:0] stage;
-    reg [63:0] insn;
-    always @(posedge clock) insn<=code[pc[$clog2(CODE_DEPTH)-1:0]];
+    reg pre_valid, exec_valid;
+    reg [31:0] fetch_pc, pre_pc;
+    reg [63:0] pre_insn, insn;
+    // Compatibility view for the passive retirement monitor.
+    wire [1:0] stage=exec_valid ? EXEC : pre_valid ? PREFETCH : FETCH;
     wire [5:0] op=insn[63:58], dest=insn[52:47];
     wire [4:0] width_m1=insn[57:53];
     wire [31:0] imm=insn[31:0];
@@ -25,12 +27,20 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
     wire pair_op=op==PAIR;
     wire bad_pair=insn[57:52]>18 || insn[28:23]>18 ||
                   insn[46:41]>=48 || insn[17:12]>=48;
-    wire [5:0] a_index=insn[46:41];
-    wire [31:0] a=a_index>=48 ? inputs[a_index[3:0]] : temps[a_index];
-    wire [5:0] b_index=insn[40:35];
-    wire [31:0] b=b_index>=48 ? inputs[b_index[3:0]] : temps[b_index];
-    wire [5:0] c_index=insn[34:29];
-    wire [31:0] c=c_index>=48 ? inputs[c_index[3:0]] : temps[c_index];
+    // Last write bypass covers immediate RAWs on all scalar and PAIR ports.
+    reg bypass_valid;
+    reg [5:0] bypass_dest;
+    reg [31:0] bypass_data;
+    wire [31:0] operands[0:63];
+    for(genvar r=0;r<48;r=r+1) begin: temp_read
+        assign operands[r]=bypass_valid && bypass_dest==r ? bypass_data : temps[r];
+    end
+    for(genvar r=48;r<64;r=r+1) begin: input_read
+        assign operands[r]=inputs[r-48];
+    end
+    wire [31:0] a=operands[insn[46:41]];
+    wire [31:0] b=operands[insn[40:35]];
+    wire [31:0] c=operands[insn[34:29]];
     wire [31:0] results[0:PE_COUNT-1], old[0:PE_COUNT-1], host_word[0:PE_COUNT-1];
     wire [31:0] next_word[0:PE_COUNT-1];
     wire [31:0] lane_word[0:PE_COUNT-1];
@@ -41,7 +51,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
     wire bad=(op>LD_NEXT) || (pair_op && bad_pair) || ((op==LD || op==ST || op==LD_NEXT) && imm>=STATE_DEPTH) ||
              ((op<=LD || op==LD_NEXT || op==MUL16) && dest>=48) || (op==OUT && dest>=16) ||
              (vector_op && bad_vector);
-    wire host_state=valid && ready && wr && (addr==52 || addr==80) && state_addr<STATE_DEPTH;
+    wire host_state=reset_n && valid && ready && wr && (addr==52 || addr==80) && state_addr<STATE_DEPTH;
     wire [31:0] scalar_result=results[0] & (32'hffffffff>>(31-width_m1));
     reg [31:0] group_xor;
     integer k;
@@ -50,13 +60,37 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
         for(k=0;k<PE_COUNT;k=k+1) group_xor=group_xor^lane_word[k];
     end
     wire [31:0] stored=(insn[34] && !b) ? old[imm%PE_COUNT] : a;
+    wire fault=bad || (pc==CODE_DEPTH-1 && op!=END_OP);
+    wire execute=busy && exec_valid && !fault;
+    wire repeat_group=execute && vector_op && cursor+PE_COUNT<count;
+    wire repeat_pair=execute && pair_op && PE_COUNT==1 && !second_half;
+    wire hold_exec=repeat_group || repeat_pair;
+    wire flush=busy && exec_valid && (fault || op==END_OP);
+    // Simultaneous next-bank read/write of one row has undefined RAM semantics.
+    // Retire the writer, hold F/P and insert one bubble before the reload.
+    wire [31:0] reload=pre_insn[31:0];
+    wire collision=execute && pre_valid && pre_insn[63:58]==LD_NEXT &&
+        ((op==ST && imm==reload) ||
+         (vector_op && !repeat_group && reload>=vector_address &&
+          reload-vector_address<count-cursor));
+    wire advance=busy && !flush && !hold_exec && !collision;
+    wire fetch_valid=advance && fetch_pc<CODE_DEPTH &&
+                     !(pre_valid && pre_insn[63:58]==END_OP);
+    wire [31:0] pre_address=pre_insn[63:58]==VECTOR ? 0 : pre_insn[31:0];
+    always @(posedge clock) if(fetch_valid)
+        pre_insn<=code[fetch_pc[$clog2(CODE_DEPTH)-1:0]];
+
+    reg [31:0] fetch_cycles,exec_cycles,issued,retired,stalls,memory_stalls,vector_cycles,flushes;
+    // Register sources are consumed in EXEC after the prior write edge.
+    // Every producer completes before a dependent instruction enters EXEC.
+    wire [31:0] raw_stalls=0;
     genvar g;
     generate for(g=0;g<PE_COUNT;g=g+1) begin: lane
         reg [31:0] ram_a[0:ROWS-1],ram_b[0:ROWS-1],seeds[0:ROWS-1];
         wire [31:0] row=(busy ? address_base : state_addr)/PE_COUNT;
         wire [$clog2(ROWS)-1:0] idx=row;
-        wire [$clog2(ROWS)-1:0] read_idx=busy && stage==EXEC && vector_op
-            ? (vector_address+PE_COUNT*stride)/PE_COUNT : idx;
+        wire [$clog2(ROWS)-1:0] read_idx=!busy ? idx : repeat_group
+            ? (vector_address+PE_COUNT*stride)/PE_COUNT : pre_address/PE_COUNT;
         reg [31:0] q_a,q_b,q_seed;
         always @(posedge clock) begin
             q_a<=ram_a[read_idx];
@@ -71,8 +105,8 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
         else assign feed=old[g-1];
         wire [28:0] half_insn=(g==0 && !second_half) ? insn[57:29] : insn[28:0];
         wire [5:0] pa=half_insn[11:6], pb=half_insn[5:0];
-        wire [31:0] va=pa>=48 ? inputs[pa[3:0]] : temps[pa];
-        wire [31:0] vb=pb>=48 ? inputs[pb[3:0]] : temps[pb];
+        wire [31:0] va=operands[pa];
+        wire [31:0] vb=operands[pb];
         ple_pe alu(vector_op ? insn[46:41] : pair_op ? half_insn[28:23] : op,
                    vector_op ? old[g] : pair_op ? va : a,
                    vector_op ? feed : pair_op ? vb : b,c,results[g]);
@@ -88,7 +122,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
                     if(bank) ram_b[idx]<=wdata; else ram_a[idx]<=wdata;
                 end
                 seeds[idx]<=wdata;
-            end else if(reset_n && busy && stage==EXEC && !bad && (store_scalar || store_vector)) begin
+            end else if(reset_n && execute && (store_scalar || store_vector)) begin
                 if(bank) ram_a[idx]<=store_vector ? lane_word[g] : stored;
                 else ram_b[idx]<=store_vector ? lane_word[g] : stored;
             end
@@ -115,12 +149,24 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
             84:rdata=CODE_DEPTH;
             88:rdata=STATE_DEPTH;
             92:rdata=1; // MUL16 and next-bank spill reload
+            96:rdata=fetch_cycles;
+            100:rdata=exec_cycles;
+            104:rdata=issued;
+            108:rdata=retired;
+            112:rdata=stalls;
+            116:rdata=raw_stalls;
+            120:rdata=memory_stalls;
+            124:rdata=vector_cycles;
+            128:rdata=flushes;
             default:rdata=0;
         endcase
     end
     always @(posedge clock) begin
         if(!reset_n || (valid && ready && wr && addr==12)) begin
-            stage<=FETCH;second_half<=0;vector_address<=0;busy<=0; queued<=0; bank<=0; ticks<=0;cycles<=0;active<=0;
+            pre_valid<=0;exec_valid<=0;fetch_pc<=0;bypass_valid<=0;
+            fetch_cycles<=0;exec_cycles<=0;issued<=0;retired<=0;
+            stalls<=0;memory_stalls<=0;vector_cycles<=0;flushes<=0;
+            second_half<=0;vector_address<=0;busy<=0; queued<=0; bank<=0; ticks<=0;cycles<=0;active<=0;
             accesses<=0;error<=0;pc<=0;cursor<=0;previous<=0;reduction<=0;
             outputs[0]<=0;input_addr<=0;output_addr<=0;state_addr<=0;code_addr<=0;code_low<=0;
         end else begin
@@ -140,16 +186,47 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
                 default:error<=5;
             endcase
             if(queued && !busy) begin
-                pc<=queued_pc;
-                stage<=FETCH;vector_address<=0;busy<=1;queued<=0;cursor<=0;reduction<=0;previous<=0;
+                fetch_pc<=queued_pc;
+                pre_valid<=0;exec_valid<=0;second_half<=0;vector_address<=0;busy<=1;queued<=0;cursor<=0;reduction<=0;previous<=0;
             end
+            bypass_valid<=execute && (op<=LD || op==LD_NEXT || op==MUL16);
             if(busy) begin
                 cycles<=cycles+1;
-                if(stage==FETCH) stage<=PREFETCH;
-                else if(stage==PREFETCH) stage<=EXEC;
-                else if(bad || (pc==CODE_DEPTH-1 && op!=END_OP)) begin busy<=0;error<=6;end
-                else begin
-                    stage<=FETCH;pc<=pc+1;
+                if(fetch_valid) begin
+                    pre_pc<=fetch_pc;
+                    fetch_pc<=fetch_pc+1;
+                    fetch_cycles<=fetch_cycles+1;
+                end
+                if(flush) begin
+                    pre_valid<=0;
+                    exec_valid<=0;
+                    busy<=0;
+                    flushes<=flushes+1;
+                    if(fault) error<=6;
+                end else if(collision) begin
+                    exec_valid<=0;
+                    memory_stalls<=memory_stalls+1;
+                end else if(advance) begin
+                    pre_valid<=fetch_valid;
+                    exec_valid<=pre_valid;
+                    if(pre_valid) begin
+                        insn<=pre_insn;
+                        pc<=pre_pc;
+                        issued<=issued+1;
+                    end
+                end
+                if(hold_exec || collision) stalls<=stalls+1;
+                if(execute) begin
+                    exec_cycles<=exec_cycles+1;
+                    if(!hold_exec) retired<=retired+1;
+                    if(vector_op) vector_cycles<=vector_cycles+1;
+                    bypass_dest<=dest;
+                    case(op)
+                        IMM: bypass_data<=imm;
+                        LD: bypass_data<=old[imm%PE_COUNT];
+                        LD_NEXT: bypass_data<=next_word[imm%PE_COUNT];
+                        default: bypass_data<=scalar_result;
+                    endcase
                     case(op)
                         IMM: temps[dest]<=imm;
                         LD: begin temps[dest]<=old[imm%PE_COUNT];accesses<=accesses+1;end
@@ -165,7 +242,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
                             if(!second_half)
                                 temps[insn[46:41]]<=results[0] & (32'hffffffff>>(31-insn[51:47]));
                             if(PE_COUNT==1 && !second_half) begin
-                                pc<=pc;stage<=EXEC;second_half<=1;
+                                second_half<=1;
                             end else begin
                                 temps[insn[17:12]]<=results[PE_COUNT==1 ? 0 : 1] &
                                     (32'hffffffff>>(31-insn[22:18]));
@@ -180,7 +257,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
                             if(cursor+PE_COUNT>=count) begin
                                 outputs[0]<=((reduction^group_xor)^((reduction^group_xor)>>16))&32'hffff;
                                 cursor<=0;vector_address<=0;reduction<=0;
-                            end else begin stage<=EXEC;vector_address<=vector_address+PE_COUNT*stride;cursor<=cursor+PE_COUNT;pc<=pc;reduction<=reduction^group_xor;end
+                            end else begin vector_address<=vector_address+PE_COUNT*stride;cursor<=cursor+PE_COUNT;reduction<=reduction^group_xor;end
                         end
                         default:begin temps[dest]<=scalar_result;active<=active+1;end
                     endcase

@@ -30,7 +30,14 @@ def check(base, case, pes):
         prepare='clk=0;rst=i%4096==0;stimulus=stimulus*1664525+1013904223;#1;'
         edge='clk=1;'
     else:
-        if case=='wide_arithmetic':
+        if case=='image':
+            from image_processor import RTL, WRAPPER, vectors
+            top='image_ports'
+            (d/'ports.v').write_text(WRAPPER)
+            original=[RTL,d/'ports.v']
+            with (d/'design.v').open('w') as out:
+                sp.run(['sv2v','--top=image_ports',*original],stdout=out,check=True)
+        elif case=='wide_arithmetic':
             top=case
             source=Path(__file__).with_name('wide_arithmetic.sv')
             original=[source]
@@ -39,7 +46,7 @@ def check(base, case, pes):
             top,_,original=sources(case,d)
         convert(d,top)
         module=json.loads((d/'net.json').read_text())['modules'][top]
-        m=PleModel(module,code_depth=8192 if case=='cpu' else 512)
+        m=PleModel(module,code_depth=8192 if case=='cpu' else 1024 if case=='image' else 512)
         assert not m.fallback
         names=module['netnames']
         public={k:v for k,v in names.items() if '$' not in k}
@@ -50,14 +57,28 @@ def check(base, case, pes):
                 select=offset+(len(v['bits'])-1-idx if v.get('upto',0) else idx)
                 bit_names.setdefault(bit, f'ref_dut.{k}' + (f'[{select}]' if len(v['bits'])>1 else ''))
         decl=f"bit clock, reset_n; reg [31:0] stim, vector[0:4095]; wire [31:0] {','.join(m.outputs)}; {top} ref_dut(.*);\n"
+        if case=='image':
+            decl="bit clk; reg [319:0] vector[0:4095];\n"
+            for name,port in module['ports'].items():
+                if name!='clk':
+                    kind='reg' if port['direction']=='input' else 'wire'
+                    decl+=f"{kind} [{len(port['bits'])-1}:0] {name};\n"
+            decl+="image_ports ref_dut(.*);\n"
         for j,(q,_) in enumerate(m.regs.values()):
             exact=next((k for k,v in public.items() if v['bits']==q),None)
             bits='ref_dut.'+exact if exact else '{'+','.join(bit_names[b] for b in reversed(q))+'}'
             decl+=f'assign expected[{j}]={bits};\n'
-        (d/'stim.hex').write_text(''.join(f'{v:08x}\n' for v in pr['stimuli'](case)))
-        initial='$readmemh("stim.hex",vector); reset_n=1;'
-        prepare='clock=0;reset_n=i%4096!=0;stim=vector[i%4096];#1;'
-        edge='clock=1;'
+        if case=='image':
+            from image_processor import PORTS
+            (d/'stim.hex').write_text(''.join(''.join(f'{v:08x}' for v in reversed(row))+'\n' for row in vectors()))
+            initial='$readmemh("stim.hex",vector);'
+            prepare='clk=0;'+''.join(f'{name}=vector[i%4096][{32*k}+:32];' for k,name in enumerate(PORTS))+'#1;'
+            edge='clk=1;'
+        else:
+            (d/'stim.hex').write_text(''.join(f'{v:08x}\n' for v in pr['stimuli'](case)))
+            initial='$readmemh("stim.hex",vector); reset_n=1;'
+            prepare='clock=0;reset_n=i%4096!=0;stim=vector[i%4096];#1;'
+            edge='clock=1;'
     assert not m.fallback
     inputs=' '.join(f'write_reg(28,{v});' for v in m.input_order)
     async_cmd='' if m.async_pc is None else f'if(!reset_n) write_reg(20,{m.async_pc});'
@@ -68,7 +89,7 @@ def check(base, case, pes):
     sv=f"""module wave;
     bit pclk, preset, valid,wr; always #1 pclk=!pclk;
     reg [7:0] addr; reg [31:0] wdata; wire ready; wire [31:0] rdata;
-    ple #(.PE_COUNT({pes}),.CODE_DEPTH({8192 if case=="cpu" else 512})) engine(.clock(pclk),.reset_n(preset),.*);
+    ple #(.PE_COUNT({pes}),.CODE_DEPTH({8192 if case=="cpu" else 1024 if case=="image" else 512})) engine(.clock(pclk),.reset_n(preset),.*);
     wire [31:0] expected[0:{m.words-1}];
     {decl}
     reg [63:0] code[0:{len(m.code)-1}]; reg [31:0] seeds[0:{m.words-1}];
@@ -119,7 +140,7 @@ def check(base, case, pes):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work',type=Path)
-    parser.add_argument('--case',action='append',choices=[*CASES,'wide_arithmetic'])
+    parser.add_argument('--case',action='append',choices=[*CASES,'wide_arithmetic','image'])
     args=parser.parse_args()
     with ThreadPoolExecutor(6) as pool:
         jobs=[pool.submit(check,args.work.resolve(),case,p) for case in args.case or CASES for p in (1,2,4,8)]
