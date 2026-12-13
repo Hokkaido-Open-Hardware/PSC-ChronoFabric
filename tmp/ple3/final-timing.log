@@ -1,4 +1,0 @@
-{'PE': 1, 'LUT1_4': 7255, 'FF': 841, 'BRAM': 0, 'RAM16SDP4': 133, 'ALU': 873, 'Fmax_MHz': 94.81369018554688, 'placed': 'yes'}
-{'PE': 2, 'LUT1_4': 19380, 'FF': 2508, 'BRAM': 0, 'RAM16SDP4': 77, 'ALU': 1179, 'Fmax_MHz': '', 'placed': 'no'}
-{'PE': 4, 'LUT1_4': 26975, 'FF': 2774, 'BRAM': 0, 'RAM16SDP4': 77, 'ALU': 1808, 'Fmax_MHz': '', 'placed': 'no'}
-{'PE': 8, 'LUT1_4': 39491, 'FF': 3308, 'BRAM': 0, 'RAM16SDP4': 77, 'ALU': 2969, 'Fmax_MHz': '', 'placed': 'no'}
