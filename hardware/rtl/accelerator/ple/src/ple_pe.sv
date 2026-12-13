@@ -11,6 +11,7 @@ module ple_pe(input wire [5:0] op, input wire [31:0] a,b,c,
         half_lane = 0;
         y = 0;
         case (op)
+            41: y=a[15:0]*b[15:0];
             0: y=a;
             1: y=a&b;
             2: y=a|b;

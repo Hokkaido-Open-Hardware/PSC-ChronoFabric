@@ -1,5 +1,5 @@
 """CPU_V1 and reference RTL, same retirement window for all six configurations."""
-import argparse,csv,json,re,runpy,statistics,subprocess as sp
+import argparse,csv,json,os,re,runpy,statistics,subprocess as sp
 from sim import ROOT, SV, BENCH, simulator
 import sys
 sys.path.insert(0,str(SV/'practical'))
@@ -11,15 +11,24 @@ from v1_accel import AcceleratedModel
 from ple.compiler.backend import PleModel
 practical=runpy.run_path(str(SV/'practical/run.py'))
 
-def fixture(d,case):
+def fixture(d,case,ticks=33,code_depth=512):
     if case.isdigit():
         n=int(case)
         src=ROOT/'user_rtl/benchmark/benchmark.sv'
-        sp.run(['iverilog','-g2012','-s','reference',f'-Preference.LANES={n}','-o','ref',src,BENCH/'reference.sv'],cwd=d,check=True)
-        ref=[int(x,16) for x in sp.check_output(['vvp','ref'],cwd=d,text=True).splitlines()]
+        reference=BENCH/'reference.sv'
+        if ticks > 33 and n >= 176:
+            with (d/'reference-build.log').open('w') as log:
+                sp.run(['verilator','--binary','--timing','-Wno-fatal','-j','2',
+                        '--top-module','reference',f'-GLANES={n}',f'-GTICKS={ticks}',src,reference],
+                       env=dict(os.environ,CCACHE_DIR=str(d/'ccache')),cwd=d,stdout=log,stderr=sp.STDOUT,check=True)
+            out=sp.check_output([d/'obj_dir/Vreference'],cwd=d,text=True)
+            ref=[int(s,16) for s in out.splitlines() if re.fullmatch(r'[0-9a-fA-F]{4}',s)]
+        else:
+            sp.run(['iverilog','-g2012','-s','reference',f'-Preference.LANES={n}',f'-Preference.TICKS={ticks}','-o','ref',src,reference],cwd=d,check=True)
+            ref=[int(x,16) for x in sp.check_output(['vvp','ref'],cwd=d,text=True).splitlines()]
         def model(mode):
             return compile_model(src,'benchmark',{'LANES':n},mode,'D')
-        return model,(BENCH/'firmware.rs').read_text(),ref
+        return model,(BENCH/'firmware.rs').read_text().replace('0..33',f'0..{ticks}'),ref
     top,_,_=sources(case,d)
     scalar=convert(d,top)
     module=json.loads((d/'net.json').read_text())['modules'][top]
@@ -27,25 +36,30 @@ def fixture(d,case):
     practical['drivers'](d,top,ports)
     (d/'ref.v').write_text((d/'driver.v').read_text().replace('$wall_time()','0.0'))
     sp.run(['iverilog','-g2012','-s','tb','-o','ref','design.v','ref.v'],cwd=d,check=True)
-    rows=sp.check_output(['vvp','ref','+cycles=33','+trace'],cwd=d,text=True)
-    rows=[s for s in rows.splitlines() if re.fullmatch(r'[\da-fA-F]+(?: [\da-fA-F]+)*',s)][::2]
+    rows=sp.check_output(['vvp','ref',f'+cycles={ticks}','+trace'],cwd=d,text=True)
+    snapshots=[s for s in rows.splitlines() if re.fullmatch(r'[\da-fA-F]+(?: [\da-fA-F]+)*',s)]
+    if len(snapshots)!=2*ticks-1 or any(len(s.split())!=len(ports) for s in snapshots):
+        raise ValueError(f'{case}: incomplete or undefined reference trace')
+    rows=snapshots[::2]
+    (d/'expected-ports.hex').write_text('\n'.join(rows)+'\n')
     ref=[]
     for row in rows:
         h=0
         for v in row.split():
-            h=((((h<<5)|(h>>27))+int(v,16))&0xffffffff)^0x9e3779b9
+            rotated=((h<<5)|(h>>27)) & 0xffffffff
+            h=((rotated+int(v,16)) & 0xffffffff)^0x9e3779b9
         ref.append(h)
     fw=(BENCH/'firmware.rs').read_text().replace('p_stimulus: stimulus, p_rst: rst','p_stim:stimulus,p_reset_n:1-rst')
     fw=fw.replace('circuit.get_outputs().p_result','let o=circuit.get_outputs();let mut h=0u32;\n'+'\n'.join(
         f'h=h.rotate_left(5).wrapping_add(o.p_{p})^0x9e3779b9;' for p in ports)+'\nh')
-    stim=list(practical['stimuli'](top))[:33]
-    fw=fw.replace('let mut stimulus = 1u32;', '').replace('stimulus = stimulus.wrapping_mul(1664525).wrapping_add(1013904223);',f'let stimulus={stim}[i];')
+    stim=list(practical['stimuli'](top))[:ticks]
+    fw=fw.replace('let mut stimulus = 1u32;', '').replace('stimulus = stimulus.wrapping_mul(1664525).wrapping_add(1013904223);',f'const VECTORS:[u32;{ticks}]={stim}; let stimulus=VECTORS[i];')
     fw=fw.replace('for i in 0..33','circuit.set_inputs(Inputs {p_reset_n:1,p_stim:0}); for i in 0..33')
     def model(mode):
         if mode=='PLE':
-            return PleModel(module)
+            return PleModel(module,code_depth=code_depth)
         return scalar if mode=='RV32IM' else AcceleratedModel(module,'D')
-    return model,fw,ref
+    return model,fw.replace('0..33',f'0..{ticks}'),ref
 
 def measure(sim,d,m,fw,ref,case,mode,pes):
     ple=mode=='PLE' and not m.fallback

@@ -3,7 +3,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
     input wire clock, reset_n, valid, wr, input wire [7:0] addr,
     input wire [31:0] wdata, output wire ready, output reg [31:0] rdata
 );
-    localparam IMM=34, LD=35, ST=36, OUT=37, END_OP=38, VECTOR=39, PAIR=40;
+    localparam IMM=34, LD=35, ST=36, OUT=37, END_OP=38, VECTOR=39, PAIR=40, MUL16=41, LD_NEXT=42;
     localparam ROWS=STATE_DEPTH/PE_COUNT;
     reg [63:0] code[0:CODE_DEPTH-1];
     reg [31:0] temps[0:47], inputs[0:15], outputs[0:15];
@@ -32,13 +32,14 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
     wire [5:0] c_index=insn[34:29];
     wire [31:0] c=c_index>=48 ? inputs[c_index[3:0]] : temps[c_index];
     wire [31:0] results[0:PE_COUNT-1], old[0:PE_COUNT-1], host_word[0:PE_COUNT-1];
+    wire [31:0] next_word[0:PE_COUNT-1];
     wire [31:0] lane_word[0:PE_COUNT-1];
     wire [31:0] address_base=vector_op ? vector_address : imm;
     wire [31:0] last_word=(count-1)*stride;
     wire bad_vector=count==0 || stride==0 || last_word>=STATE_DEPTH ||
                     (PE_COUNT>1 && stride!=1) || insn[46:41]>33;
-    wire bad=(op>PAIR) || (pair_op && bad_pair) || ((op==LD || op==ST) && imm>=STATE_DEPTH) ||
-             (op<=LD && dest>=48) || (op==OUT && dest>=16) ||
+    wire bad=(op>LD_NEXT) || (pair_op && bad_pair) || ((op==LD || op==ST || op==LD_NEXT) && imm>=STATE_DEPTH) ||
+             ((op<=LD || op==LD_NEXT || op==MUL16) && dest>=48) || (op==OUT && dest>=16) ||
              (vector_op && bad_vector);
     wire host_state=valid && ready && wr && (addr==52 || addr==80) && state_addr<STATE_DEPTH;
     wire [31:0] scalar_result=results[0] & (32'hffffffff>>(31-width_m1));
@@ -64,6 +65,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
         end
         assign old[g]=bank ? q_b : q_a;
         assign host_word[g]=old[g];
+        assign next_word[g]=bank ? q_a : q_b;
         wire [31:0] feed;
         if(g==0) assign feed=cursor==0 ? inputs[0]<<16 : previous;
         else assign feed=old[g-1];
@@ -110,6 +112,9 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
             68:rdata=0; // statically conflict-free issue
             72:rdata=error;
             76:rdata=accesses;
+            84:rdata=CODE_DEPTH;
+            88:rdata=STATE_DEPTH;
+            92:rdata=1; // MUL16 and next-bank spill reload
             default:rdata=0;
         endcase
     end
@@ -148,6 +153,7 @@ module ple #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
                     case(op)
                         IMM: temps[dest]<=imm;
                         LD: begin temps[dest]<=old[imm%PE_COUNT];accesses<=accesses+1;end
+                        LD_NEXT: begin temps[dest]<=next_word[imm%PE_COUNT];accesses<=accesses+1;end
                         ST: accesses<=accesses+1;
                         OUT: outputs[dest]<=a;
                         END_OP: begin

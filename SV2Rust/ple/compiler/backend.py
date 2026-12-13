@@ -3,11 +3,12 @@ from collections import Counter
 from pathlib import Path
 import sys
 from sv2rust import Model
+from .words import lower_words
 from v1_accel import AcceleratedModel, recurrence
 
 OPS = ('mov and or xor not andn orn xnor add sub shl shr sshr rol ror eq ne lt ltu '
        'mux select lut4 extract insert add8 sub8 add16 sub16 rol8 rol16 pack unpack '
-       'chain parity imm ld st out end vector pair').split()
+       'chain parity imm ld st out end vector pair mul16 ldnext').split()
 OP = {name:i for i,name in enumerate(OPS)}
 RUNTIME = Path(__file__).resolve().parents[1]/'runtime/mmio.rs'
 
@@ -114,6 +115,8 @@ class Graph:
             return v
         a=operand('A')
         b=operand('B') if 'B' in p else None
+        if op=='mul' and len(p['A'])<=16 and len(p['B'])<=16:
+            return self.emit('mul16',(a,b),w)
         if op in ('and','or','xor','xnor','eq','ne','sub','add','shl','sshl','shr','sshr','shift','shiftx'):
             if op in ('shr','shift','shiftx','sshr') and signed('A') and op!='sshr':
                 a=self.emit('mov',(a,),len(p['A']) if op=='shiftx' else max(w,len(p['A'])))
@@ -182,7 +185,6 @@ class Graph:
         return self.allocate()
 
     def allocate(self):
-        uses=Counter(a for _,args,*_ in self.ops for a in args if a>=0)
         free=list(range(47,-1,-1))
         slots={}
         code=[]
@@ -200,21 +202,54 @@ class Graph:
         for i,(op,*_) in enumerate(self.ops):
             if op in ('st','out','end'):
                 visit(i)
+        # Spill live values to unused rows of the next-state bank. Ordinary LD
+        # continues to see the old Q, including during asynchronous reset code.
+        uses=Counter(a for i in order for a in self.ops[i][1] if a>=0)
+        spilled={}
+        recycled=[]
+        next_row=len(self.m.regs)
+        future={}
+        for pos,i in enumerate(order):
+            for a in self.ops[i][1]:
+                future.setdefault(a,[]).append(pos)
+        def take_slot(protected):
+            nonlocal next_row
+            if not free:
+                victim=max((a for a in slots if a not in protected),
+                           key=lambda a:future[a][-1])
+                if victim not in spilled:
+                    if recycled:
+                        row=recycled.pop()
+                    else:
+                        row=next_row
+                        next_row+=1
+                    spilled[victim]=row
+                    code.append(encode('st',args=(slots[victim],),imm=row))
+                free.append(slots.pop(victim))
+            return free.pop()
+        for positions in future.values():
+            positions.reverse()
         for i in order:
             op,args,w,imm,dest=self.ops[i]
+            for a in args:
+                if a>=0 and a not in slots:
+                    slots[a]=take_slot(args)
+                    code.append(encode('ldnext',dest=slots[a],imm=spilled[a]))
             regs=[48+(-a-1) if a<0 else slots[a] for a in args]
             for a in args:
+                future[a].pop()
                 if a>=0:
                     uses[a]-=1
                     if not uses[a]:
                         free.append(slots.pop(a))
+                        if a in spilled:
+                            recycled.append(spilled.pop(a))
             if op not in ('st','out','end'):
-                if not free:
-                    raise CapacityError('more than 48 live temporaries')
-                dest=slots[i]=free.pop()
+                dest=slots[i]=take_slot(())
             code.append(encode(op,w,dest,regs,imm))
             if i in slots and not uses[i]:
                 free.append(slots.pop(i))
+        self.m.ram_words=max(self.m.ram_words,next_row)
         return pair_issue(code)
 
 def pair_issue(code):
@@ -238,8 +273,10 @@ def pair_issue(code):
     return packed
 
 class PleModel(Model):
-    def __init__(self,module):
-        super().__init__(module)
+    def __init__(self,module,code_depth=512,state_depth=512):
+        self.original_module=module
+        super().__init__(lower_words(module))
+        self.ram_words=len(self.regs)
         self.fallback=''
         self.code=[]
         self.seeds=[]
@@ -268,23 +305,30 @@ class PleModel(Model):
                 if self.async_resets:
                     self.async_pc=len(self.code)
                     self.code+=Graph(self).lower('async')
-            if len(self.code)>512 or self.words>512:
+            if len(self.code)>code_depth or (self.words if self.seeds else self.ram_words)>state_depth:
                 raise CapacityError('program/state capacity exceeded')
         except CapacityError as exc:
             self.fallback=str(exc)
             self.code=[]
             print('PLE -> RV32IM: '+self.fallback,file=sys.stderr)
 
+    def capacity_guard(self):
+        extra=any(word>>58 in (OP['ldnext'],OP['mul16']) for word in self.code)
+        words=max(self.words,self.ram_words) if not self.seeds else self.words
+        if extra or len(self.code)>512 or words>512:
+            return f'assert!(read(84)>={len(self.code)} && read(88)>={words} && read(92)&1==1);'
+        return ''
+
     def rust(self):
         if self.fallback:
-            return super().rust()+'\nimpl Circuit { pub unsafe fn attach() -> Self { Self::default() } }\n'
+            return Model(self.original_module).rust()+'\nimpl Circuit { pub unsafe fn attach() -> Self { Self::default() } }\n'
         lines=[*self.port_declarations(),RUNTIME.read_text(),
                f'const CODE:[u64;{len(self.code)}]={self.code};',
                f'const SEEDS:[u32;{len(self.seeds)}]={self.seeds};',
                'pub struct Circuit { _private: core::marker::PhantomData<*mut ()> }','impl Circuit {',
                '/// Caller must exclusively own the PLE MMIO device until this handle is dropped.',
                'pub unsafe fn attach() -> Self { let mut s=Self{_private:core::marker::PhantomData}; s.reset(); s }',
-               f'pub fn reset(&mut self) {{ install(&CODE,{self.words},&SEEDS); self.set_inputs(Inputs::default()); }}',
+               f'pub fn reset(&mut self) {{ {self.capacity_guard()} install(&CODE,{self.words},&SEEDS); self.set_inputs(Inputs::default()); }}',
                'pub fn set_inputs(&mut self, v:Inputs) {write(24,0);']
         for n in self.input_order:
             lines.append(f'write(28,v.p_{n} & {2**len(self.inputs[n])-1});')

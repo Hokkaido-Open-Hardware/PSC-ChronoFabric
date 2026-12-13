@@ -1,5 +1,5 @@
 // PSC MMIO emits a one-cycle request and waits for a completion pulse.
-module ple_bus #(parameter PE_COUNT=1)(
+module ple_bus #(parameter PE_COUNT=1, CODE_DEPTH=512, STATE_DEPTH=512)(
     input wire clock,reset_n,valid,wr,input wire [7:0] addr,input wire [31:0] wdata,
     output wire ready,output wire [31:0] rdata,output wire response_write
 );
@@ -7,7 +7,7 @@ module ple_bus #(parameter PE_COUNT=1)(
     reg [7:0] saved_addr;
     reg [31:0] saved_data;
     assign response_write=pending ? saved_wr : wr;
-    ple #(.PE_COUNT(PE_COUNT)) core(.clock,.reset_n,.valid(valid||pending),
+    ple #(.PE_COUNT(PE_COUNT),.CODE_DEPTH(CODE_DEPTH),.STATE_DEPTH(STATE_DEPTH)) core(.clock,.reset_n,.valid(valid||pending),
         .wr(response_write),.addr(pending ? saved_addr : addr),
         .wdata(pending ? saved_data : wdata),.ready,.rdata);
     always @(posedge clock) begin

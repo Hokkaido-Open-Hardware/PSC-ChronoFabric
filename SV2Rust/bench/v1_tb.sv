@@ -10,6 +10,8 @@ module v1_tb;
     int unsigned remaining, word_index, cycle, retired, begin_pc, end_pc;
     int unsigned first_cycle, first_inst;
     bit measuring;
+    int unsigned max_cycles;
+    initial if (!$value$plusargs("MAX_CYCLES=%d",max_cycles)) max_cycles=20000000;
     string image;
     PSC_RV32_core dut (
         .clock, .reset_n, .cpu_stop(1'b0), .timer_irq_ext(1'b0),
@@ -33,9 +35,16 @@ module v1_tb;
     wire ple_read=rv && ra[31:8]==24'h1000b0;
     wire ple_ready, response_write;
     wire [31:0] ple_data;
-    ple_bus #(.PE_COUNT(`PSC_PLE_BENCH)) engine(
+    ple_bus #(.PE_COUNT(`PSC_PLE_BENCH)
+`ifdef PSC_PLE_CODE_DEPTH
+        ,.CODE_DEPTH(`PSC_PLE_CODE_DEPTH)
+`endif
+    ) engine(
         .clock,.reset_n,.valid(ple_write||ple_read),.wr(ple_write),
         .addr(ple_write ? wa[7:0] : ra[7:0]),.wdata(wd),.ready(ple_ready),.rdata(ple_data),.response_write);
+`ifdef PSC_PLE_PROFILE
+    `include "profile.svh"
+`endif
     int unsigned command_count, blocked_cycles, group_count, max_interval, last_group;
     bit in_group, saw_command;
     int unsigned first_command, window_start;
@@ -122,7 +131,7 @@ module v1_tb;
 `ifdef PSC_PHASE2_OBSERVE
         observe_cycle();
 `endif
-        if (cycle > 20000000 || dut.illegal_instruction || unexpected_data_fault) $fatal;
+        if (cycle > max_cycles || dut.illegal_instruction || unexpected_data_fault) $fatal;
         if (dut.u_inst_engine.u_inst_unit.commit.valid) begin
             if (dut.u_inst_engine.u_inst_unit.commit.pc == begin_pc) begin
                 if (measuring) $fatal;

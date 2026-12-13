@@ -334,12 +334,12 @@ class Model:
         return '\n'.join(lines)+'\n'
 
 
-def compile_model(path, top, params, mode='RV32IM', stage='D'):
+def compile_model(path, top, params, mode='RV32IM', stage='D', *, ple_code_depth=512, ple_state_depth=512):
     with tempfile.TemporaryDirectory() as tmp:
         module = elaborate(path, top, params, Path(tmp))
         if mode == 'PLE':
             from ple.compiler.backend import PleModel
-            return PleModel(module)
+            return PleModel(module,code_depth=ple_code_depth,state_depth=ple_state_depth)
         if mode == 'RV32IM':
             return Model(module)
         if mode != 'RV32_V1_ACCEL' or stage not in ('A','B','C','D','PACK','PA'):
@@ -355,9 +355,12 @@ if __name__ == '__main__':
     parser.add_argument('-P', action='append', default=[], metavar='NAME=INT')
     parser.add_argument('--mode', choices=['RV32IM','RV32_V1_ACCEL','PLE'], default='RV32IM')
     parser.add_argument('--stage', choices=['A','B','C','D','PACK','PA'], default='D')
+    parser.add_argument('--ple-code-depth', type=int, default=512, help='64-bit instruction words in target PLE')
+    parser.add_argument('--ple-state-depth', type=int, default=512, help='32-bit words per target PLE state bank')
     parser.add_argument('-o', required=True, type=Path)
     args = parser.parse_args()
     try:
-        args.o.write_text(compile_model(args.source, args.top, dict(x.split('=') for x in args.P), args.mode, args.stage).rust())
+        args.o.write_text(compile_model(args.source, args.top, dict(x.split('=') for x in args.P), args.mode, args.stage,
+                                        ple_code_depth=args.ple_code_depth, ple_state_depth=args.ple_state_depth).rust())
     except ValueError as e:
         parser.exit(1, f'sv2rust: {e}\n')
