@@ -3,12 +3,13 @@ from collections import Counter
 from pathlib import Path
 import sys
 from sv2rust import Model
+from .schedule import schedule, Pressure, NOP
 from .words import lower_words
 from v1_accel import AcceleratedModel, recurrence
 
 OPS = ('mov and or xor not andn orn xnor add sub shl shr sshr rol ror eq ne lt ltu '
        'mux select lut4 extract insert add8 sub8 add16 sub16 rol8 rol16 pack unpack '
-       'chain parity imm ld st out end vector pair mul16 ldnext').split()
+       'chain parity imm ld st out end vector pair mul16 ldnext inport').split()
 OP = {name:i for i,name in enumerate(OPS)}
 RUNTIME = Path(__file__).resolve().parents[1]/'runtime/mmio.rs'
 
@@ -28,6 +29,10 @@ class Graph:
         self.ops=[]
         self.cache={}
         self.values={f'self.inputs.p_{n}':-(i+1) for i,n in enumerate(model.inputs)}
+        if not model.lanes:
+            for i,n in enumerate(model.inputs):
+                if i>=16:
+                    self.values[f'self.inputs.p_{n}']=self.emit('inport',imm=i)
         self.states={f'self.{n}':i for i,n in enumerate(model.regs)}
 
     def emit(self,op,args=(),width=32,imm=0,dest=0):
@@ -73,6 +78,14 @@ class Graph:
                 v=self.emit('shr',(v,self.const(offset)),i-start)
             elif i-start<width:
                 v=self.emit('mov',(v,),i-start)
+            # Repeated high bits are sign extension. Keep the result
+            # masked to this slice before concatenating further pieces.
+            if self.m.lanes and i+1<len(bits) and bits[i-1]==bits[i]==bits[i+1]:
+                shift=self.const(32-(i-start))
+                v=self.emit('shl',(v,shift))
+                while i<len(bits) and bits[i]==bits[i-1]:
+                    i+=1
+                v=self.emit('sshr',(v,shift),i-start)
             if start:
                 v=self.emit('shl',(v,self.const(start)))
             parts.append(v)
@@ -146,7 +159,11 @@ class Graph:
             return self.emit('eq' if op=='logic_not' else 'ne',(raw,self.const(0)))
         if op in ('logic_and','logic_or'):
             zero=self.const(0)
-            return self.emit(op[6:],(self.emit('ne',(a,zero)),self.emit('ne',(b,zero))),w)
+            def truth(value,key):
+                if self.m.lanes and len(p[key])==1 and not signed(key):
+                    return value
+                return self.emit('ne',(value,zero))
+            return self.emit(op[6:],(truth(a,'A'),truth(b,'B')),w)
         raise CapacityError('unsupported PE operation '+op)
 
     def lower(self,mode):
@@ -202,6 +219,20 @@ class Graph:
         for i,(op,*_) in enumerate(self.ops):
             if op in ('st','out','end'):
                 visit(i)
+        if self.m.lanes:
+            assert self.ops[order[-1]][0]=='end'
+            for window in (256,64,32):
+                try:
+                    words,height,peak,spills,high=schedule(
+                        self.ops,order[:-1],self.m.lanes,OP,window,len(self.m.regs))
+                    self.m.spills+=spills
+                    self.m.ram_words=max(self.m.ram_words,high)
+                    self.m.critical_path+=height
+                    self.m.peak_regs=max(self.m.peak_regs,peak)
+                    return words+[encode('end',imm=self.ops[order[-1]][3])]+[NOP]*(self.m.lanes-1)
+                except Pressure:
+                    continue
+            raise Pressure
         # Spill live values to unused rows of the next-state bank. Ordinary LD
         # continues to see the old Q, including during asynchronous reset code.
         uses=Counter(a for i in order for a in self.ops[i][1] if a>=0)
@@ -224,6 +255,7 @@ class Graph:
                         row=next_row
                         next_row+=1
                     spilled[victim]=row
+                    self.m.spills+=1
                     code.append(encode('st',args=(slots[victim],),imm=row))
                 free.append(slots.pop(victim))
             return free.pop()
@@ -273,7 +305,12 @@ def pair_issue(code):
     return packed
 
 class PleModel(Model):
-    def __init__(self,module,code_depth=512,state_depth=512):
+    def __init__(self,module,code_depth=512,state_depth=512,lanes=0):
+        if lanes not in (0,1,2,4,8):
+            raise ValueError("invalid issue width")
+        self.lanes=lanes
+        self.critical_path=self.peak_regs=self.spills=0
+        self.scalar_reason=""
         self.original_module=module
         super().__init__(lower_words(module))
         self.ram_words=len(self.regs)
@@ -286,6 +323,7 @@ class PleModel(Model):
                 raise CapacityError('port exceeds 32 bits')
             match=recurrence(self)
             if match:
+                self.lanes=0
                 rst,stim,out,initial=match
                 self.input_order=[stim,rst]
                 self.seeds=[a|(b<<16) for a,b in zip(initial[::2],initial[1::2]+[0])]
@@ -297,22 +335,32 @@ class PleModel(Model):
                 self.packed_adds=AcceleratedModel.find_packed_adds(self)
                 self.words=len(self.regs)
                 self.input_order=list(self.inputs)
-                if max(len(self.inputs),len(self.outputs))>16:
-                    raise CapacityError('more than 16 ports')
+                if max(len(self.inputs),len(self.outputs))>64:
+                    raise CapacityError('more than 64 ports')
                 self.code=Graph(self).lower('tick')
-                self.eval_pc=len(self.code)
+                self.eval_pc=len(self.code)//(self.lanes or 1)
                 self.code+=Graph(self).lower('eval')
                 if self.async_resets:
-                    self.async_pc=len(self.code)
+                    self.async_pc=len(self.code)//(self.lanes or 1)
                     self.code+=Graph(self).lower('async')
-            if len(self.code)>code_depth or (self.words if self.seeds else self.ram_words)>state_depth:
+            if len(self.code)>code_depth*(self.lanes or 1) or (self.words if self.seeds else self.ram_words)>state_depth:
                 raise CapacityError('program/state capacity exceeded')
+        except Pressure:
+            self.__init__(module,code_depth,state_depth)
+            self.scalar_reason='register pressure'
         except CapacityError as exc:
+            if self.lanes:
+                self.__init__(module,code_depth,state_depth)
+                self.scalar_reason=str(exc)
+                return
             self.fallback=str(exc)
             self.code=[]
             print('PLE -> RV32IM: '+self.fallback,file=sys.stderr)
 
     def capacity_guard(self):
+        if self.lanes:
+            return (f'assert!(read(132)==1 && read(8)=={self.lanes} && '
+                    f'read(84)>={len(self.code)//self.lanes} && read(88)>={self.ram_words});')
         extra=any(word>>58 in (OP['ldnext'],OP['mul16']) for word in self.code)
         words=max(self.words,self.ram_words) if not self.seeds else self.words
         if extra or len(self.code)>512 or words>512:
@@ -322,7 +370,8 @@ class PleModel(Model):
     def rust(self):
         if self.fallback:
             return Model(self.original_module).rust()+'\nimpl Circuit { pub unsafe fn attach() -> Self { Self::default() } }\n'
-        lines=[*self.port_declarations(),RUNTIME.read_text(),
+        lines=[*self.port_declarations(),RUNTIME.read_text().replace('write(40, 0);','write(40, 0x80000000);')
+               if self.lanes else RUNTIME.read_text(),
                f'const CODE:[u64;{len(self.code)}]={self.code};',
                f'const SEEDS:[u32;{len(self.seeds)}]={self.seeds};',
                'pub struct Circuit { _private: core::marker::PhantomData<*mut ()> }','impl Circuit {',

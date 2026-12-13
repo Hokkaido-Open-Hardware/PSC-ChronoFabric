@@ -21,12 +21,12 @@ def samples(log, name):
     return [list(map(int, line.split())) for line in re.findall('^'+name+' (.+)$',log,re.M)]
 
 
-def simulate(sim,d):
+def simulate(sim,d,extra=()):
     nm = sp.check_output(['riscv64-unknown-elf-nm','fw'],cwd=d,text=True)
     def symbol(name):
         return re.search(r'^(\w+) T '+name+'$',nm,re.M)[1]
     cmd = [sim,'+IMAGE=fw.mem','+BEGIN='+symbol('tick_begin'),'+END='+symbol('tick_end'),
-           '+MAX_CYCLES=1000000000']
+           '+MAX_CYCLES=1000000000',*extra]
     return sp.check_output(cmd,cwd=d,text=True)
 
 

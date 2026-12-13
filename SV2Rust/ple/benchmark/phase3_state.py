@@ -11,7 +11,7 @@ from sv2rust import compile_model
 CASES = '1 9 32 33 88 176 440 880 uart spi fifo cpu'.split()
 
 
-def check(base, case, pes):
+def check(base, case, pes, vliw=False):
     d=base/f'wave_{case}_{pes}'
     d.mkdir(parents=True,exist_ok=True)
     if case.isdigit():
@@ -46,7 +46,7 @@ def check(base, case, pes):
             top,_,original=sources(case,d)
         convert(d,top)
         module=json.loads((d/'net.json').read_text())['modules'][top]
-        m=PleModel(module,code_depth=8192 if case=='cpu' else 1024 if case=='image' else 512)
+        m=PleModel(module,lanes=pes if vliw else 0,code_depth=16384 if vliw else 8192 if case=='cpu' else 1024 if case=='image' else 512)
         assert not m.fallback
         names=module['netnames']
         public={k:v for k,v in names.items() if '$' not in k}
@@ -89,7 +89,7 @@ def check(base, case, pes):
     sv=f"""module wave;
     bit pclk, preset, valid,wr; always #1 pclk=!pclk;
     reg [7:0] addr; reg [31:0] wdata; wire ready; wire [31:0] rdata;
-    ple #(.PE_COUNT({pes}),.CODE_DEPTH({8192 if case=="cpu" else 1024 if case=="image" else 512})) engine(.clock(pclk),.reset_n(preset),.*);
+    ple #(.PE_COUNT({pes}),.CODE_DEPTH({16384 if vliw else 8192 if case=="cpu" else 1024 if case=="image" else 512})) engine(.clock(pclk),.reset_n(preset),.*);
     wire [31:0] expected[0:{m.words-1}];
     {decl}
     reg [63:0] code[0:{len(m.code)-1}]; reg [31:0] seeds[0:{m.words-1}];
@@ -113,7 +113,7 @@ def check(base, case, pes):
         {initial}
         $readmemh("program.hex",code);$readmemh("seed.hex",seeds);
         repeat(2) @(negedge pclk);preset=1;
-        write_reg(12,1);write_reg(40,0);
+        write_reg(12,1);write_reg(40,{2147483648 if m.lanes else 0});
         for(int j=0;j<{len(m.code)};j++) begin write_reg(44,code[j][31:0]);write_reg(44,code[j][63:32]);end
         write_reg(48,0);for(int j=0;j<{m.words};j++) write_reg(52,0);
         write_reg(48,0);for(int j=0;j<{m.words};j++) write_reg(80,seeds[j]);
@@ -140,9 +140,10 @@ def check(base, case, pes):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work',type=Path)
+    parser.add_argument('--vliw',action='store_true')
     parser.add_argument('--case',action='append',choices=[*CASES,'wide_arithmetic','image'])
     args=parser.parse_args()
     with ThreadPoolExecutor(6) as pool:
-        jobs=[pool.submit(check,args.work.resolve(),case,p) for case in args.case or CASES for p in (1,2,4,8)]
+        jobs=[pool.submit(check,args.work.resolve(),case,p,args.vliw) for case in args.case or CASES for p in (1,2,4,8)]
         for job in jobs:
             job.result()

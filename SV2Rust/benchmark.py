@@ -40,11 +40,11 @@ def synthesis(work, lanes, lut):
     return (cells['$lut'] if lut else sum(cells.values())-ff), ff
 
 
-def build_image(work, firmware):
+def build_image(work, firmware, linker=BENCH/"link.ld"):
     flags = ['--edition=2021', '--target=riscv32im-unknown-none-elf', '-Copt-level=3',
              '-Cpanic=abort', '-Ccodegen-units=1']
     run(['rustc', *flags, '--crate-type=rlib', 'circuit.rs'], cwd=work)
-    run(['rustc', *flags, '-Clto=fat', '-Clink-arg=-T'+str(BENCH/'link.ld'),
+    run(['rustc', *flags, '-Clto=fat', '-Clink-arg=-T'+str(linker),
          '--extern', 'circuit=libcircuit.rlib', firmware, '-o', 'fw'], cwd=work)
     run(['riscv64-unknown-elf-objcopy', '-O', 'binary', 'fw', 'fw.bin'], cwd=work)
     binary = (work/'fw.bin').read_bytes()

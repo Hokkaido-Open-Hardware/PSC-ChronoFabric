@@ -63,7 +63,12 @@ always @(posedge clock) if (reset_n) begin
             if (engine.core.op==engine.core.END_OP) last_publication=stamp;
             lanes_now=0;
             foreach (lane_cycles[i]) begin
-                if ((engine.core.vector_op && engine.core.cursor+i<engine.core.count) ||
+                `ifdef PSC_VLIW
+                if (engine.core.bundle ? engine.core.alu_valid[i] :
+`else
+                if (
+`endif
+                    (engine.core.vector_op && engine.core.cursor+i<engine.core.count) ||
                     (engine.core.pair_op && i<2) || ((engine.core.op<engine.core.IMM || engine.core.op==engine.core.MUL16) && i==0)) begin
                     lane_cycles[i]++; lanes_now++;
                 end
@@ -74,3 +79,42 @@ always @(posedge clock) if (reset_n) begin
         prev_pc=engine.core.pc; prev_cursor=engine.core.cursor; prev_half=engine.core.second_half;
     end
 end
+
+`ifdef PSC_VLIW
+integer packets,filled,io_cycles;
+integer check_words,valid_ops,first_in,last_in,first_out,last_out;
+initial if(!$value$plusargs("STATE_WORDS=%d",check_words)) check_words=0;
+always @(posedge clock) if(reset_n) begin
+    if(start_window) begin
+        packets=0;filled=0;io_cycles=0;valid_ops=0;
+        first_in=0;last_in=0;first_out=0;last_out=0;
+    end
+    if(engine.core.valid && ple_ready) begin
+        if(engine.core.addr==24) first_in=cycle;
+        if(engine.core.addr==28) last_in=cycle;
+        if((engine.core.addr==32 || engine.core.addr==36) && !first_out) first_out=cycle;
+        if(engine.core.addr==36) last_out=cycle;
+    end
+    if(engine.core.valid && ple_ready && (engine.core.addr==24 || engine.core.addr==28 ||
+        engine.core.addr==32 || engine.core.addr==36)) io_cycles++;
+    if(engine.core.execute && engine.core.bundle) begin
+        if(!engine.core.partial) packets++;
+        filled+=$countones(engine.core.slot_valid);
+        valid_ops+=$countones(engine.core.slot_valid);
+    end else if(engine.core.execute && engine.core.op!=engine.core.END_OP) begin
+        if(engine.core.vector_op)
+            valid_ops+=(engine.core.count-engine.core.cursor<`PSC_PLE_BENCH ?
+                engine.core.count-engine.core.cursor : `PSC_PLE_BENCH);
+        else valid_ops+=(engine.core.pair_op && `PSC_PLE_BENCH>1 ? 2 : 1);
+    end
+    if(end_window) $display("PACK %0d %0d %0d %0d %0d %0d %0d",packets,filled,
+        io_cycles,engine.core.conflicts,valid_ops,last_in-first_in+1,last_out-first_out+1);
+end
+for(genvar j=0;j<`PSC_PLE_BENCH;j++) begin
+    // Observe the actual published bank after tick and eval, without MMIO traffic.
+    always @(posedge clock) if(end_window)
+        for(integer k=j;k<check_words;k+=`PSC_PLE_BENCH)
+            $display("STATE %0d %08x",k,engine.core.bank ?
+                engine.core.lane[j].ram_b[k/`PSC_PLE_BENCH] : engine.core.lane[j].ram_a[k/`PSC_PLE_BENCH]);
+end
+`endif
