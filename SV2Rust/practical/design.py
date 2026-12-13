@@ -83,10 +83,6 @@ def convert(work, top):
     source = (work/'design.v').read_text()
     code = re.sub(r'//[^\n]*|/\*.*?\*/', '', source, flags=re.S)
     code = code.replace('initial _sv2v_0 = 0;', '')
-    if re.search(r'\binitial\b|\b(?:force|release|wait|task|assert|assume|cover|casex|casez)\b|'
-                 r'\$(?!signed\b|unsigned\b|clog2\b)\w+|#\s*\d|'
-                 r"'(?:s?[bodh][0-9a-f_xz?]*[xz?]|[xz])", code, re.I):
-        raise ValueError('unsupported construct in elaborated benchmark')
     script = (f'read_verilog -noautowire design.v; hierarchy -check -top {top}; '
               'proc -norom; flatten; opt -nodffe -nosdff; memory_map; '
               'opt -nodffe -nosdff; wreduce t:$mul; opt_clean; check -assert; write_json net.json')

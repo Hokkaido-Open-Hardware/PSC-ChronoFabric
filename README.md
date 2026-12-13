@@ -1,73 +1,41 @@
 # PSC-FPGA
 
-単一クロックのSystemVerilog回路を、PSC-RV32 V1で実行できる `no_std` のRustライブラリに変換する。回路への入力、立ち上がり1回分の状態更新、出力の取得をRV32IMの整数命令で行う。
+PSC-FPGAは、カスタムRISC-Vプロセッサを中心としたFPGA向けSoCと、その上で動作するソフトウェアを開発するプロジェクトです。主要な開発対象はCPU_V1です。RTL、SoC周辺回路、OS、Rust実行環境、RTLからRustへの変換器を同じリポジトリで管理しています。
 
-## 実用RTLのホストベンチマーク
+## プロジェクトの構成
 
-UART TX/RX、SPI、同期FIFO、RV32I CPU、CPU＋RAM＋UARTをホストPC上で比較した。CPUの2構成には `hardware/rtl/soc/cpu_v1/src/PSC_RV32_core.sv` を使う。CPU_V1＋RAM＋UARTでは、RV32IプログラムがRAMに書いた値を読み戻し、UARTで送信する。
+| ディレクトリ | 内容 |
+| --- | --- |
+| [hardware](hardware/README.md) | CPU、SoC、メモリ管理、周辺回路、FPGA向け設計、RTLシミュレーション環境 |
+| [software](software/README.md) | PSC-OS、アプリケーション、MicroPython、ソフトウェアテスト |
+| [software/os_rust](software/os_rust/) | PSC-ONE向けRust OS、ボード設定、Rustアプリケーション環境 |
+| [SV2Rust](SV2Rust/README.md) | SystemVerilog回路を`no_std` Rustへ変換するツール、GPIOアダプター、検証・性能評価 |
+| [user_rtl](user_rtl/) | カウンター、ALU、FSM、シフトレジスターなどの回路例とベンチマーク用RTL |
+| [report](report/) | 日付付きの測定・検証レポート |
 
-Core i9-13900HXで262,144クロックを3回測定した中央値は、システム構成でVerilatorが625万cycles/sec、Rust releaseが172万cycles/sec、Rust nativeが191万cycles/secだった。[測定条件と再実行方法](SV2Rust/practical/README.md) · [全20構成のCSV](SV2Rust/practical/results.csv)
+## CPUとSoC
 
-## 測定結果
+CPU_V1はPSC-ONEの主要なCPUコアです。RV32Iを基礎とし、整数乗算・除算、CSR、例外・割り込み、Sv32仮想メモリなどを扱います。SoCには命令・データメモリ経路、キャッシュ、UART、SDカード、ディスプレイなどの周辺回路とアクセラレータが含まれます。詳細は[ハードウェア概要](hardware/README.md)と[CPU_V1のRTL](hardware/rtl/soc/cpu_v1/)を参照してください。
 
-**CPUを1 GHzと仮定すると、32段（3,632ゲート、512 FF）の回路は983クロック/tickで、1 MHzの予算に17クロックの余裕があった。** 1段増やした33段（3,746ゲート）は1,007クロック/tickで、予算を7クロック超えた。この境界は、各段が16ビットのローテートと加算を行い、全段の状態をXORして出力する今回の回路で得られた値である。
+ソフトウェア側にはPSC-OS、Rust OS、ブートコード、ELFアプリケーション、MicroPython環境があります。ビルド方法と各機能の説明は[ソフトウェア概要](software/README.md)から辿れます。
 
-### V1コアでの実行性能
+## SV2Rust
 
-| 段数 | ゲート数 | 命令数/tick（平均） | CPUクロック/tick（最小・平均・最大） | 推定周波数 |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 98 | 17 | 82 / 82 / 82 | 12.1951 MHz |
-| 9 | 1,010 | 95 | 212 / 212 / 212 | 4.7170 MHz |
-| 32 | 3,632 | 416 | 983 / 983 / 983 | 1.0173 MHz |
-| 33 | 3,746 | 434 | 1,007 / 1,007 / 1,007 | 0.9930 MHz |
-| 88 | 10,016 | 1,314 | 3,399 / 3,399 / 3,399 | 0.2942 MHz |
-| 880 | 100,304 | 17,343 | 45,305 / 45,305 / 45,305 | 0.0221 MHz |
+SV2Rustは対応する単一クロックのSystemVerilog回路を解析し、状態更新と組み合わせ出力を計算するRustライブラリを生成します。生成コードは`no_std`で、ヒープや外部クレートを必要としません。現在の構文対応範囲、API、既知の制約、再現手順は[SV2Rustガイド](SV2Rust/README.md)に記載しています。
 
-PSC-RV32 V1のRTLシミュレーションで、同期リセット直後の32 tickを測定した。入力設定、状態更新、出力取得と関数呼び戻しを含む。各構成とも、この入力列では32回すべてが同じクロック数だった。推定周波数は1,000,000,000 Hzを平均CPUクロック数で割った値。CPUの物理動作周波数は測定対象外である。
+既存のカウンターベンチマークに加え、UART TX/RX、SPI、同期FIFO、CPU_V1、CPU_V1＋RAM＋UARTを使ったホスト測定を用意しています。対象RTL、照合方法、性能結果は[実用RTLベンチマーク](SV2Rust/practical/README.md)にあります。[CPU_V1のスカラー回路測定](SV2Rust/results/benchmark.md)も参照できます。
 
-### 合成規模とメモリ
+## RV32I RTLの測定例
 
-| 目標ゲート数 | 段数 | ゲート数 | LUT4 | FF | 内部状態 (B) | 入力込み (B) | プログラム (B) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 1 | 98 | 47 | 16 | 4 | 12 | 260 |
-| 1,000 | 9 | 1,010 | 471 | 144 | 36 | 44 | 788 |
-| 境界測定 | 32 | 3,632 | 1,584 | 512 | 128 | 136 | 2,188 |
-| 境界測定 | 33 | 3,746 | 1,628 | 528 | 132 | 140 | 2,268 |
-| 10,000 | 88 | 10,016 | 4,336 | 1,408 | 352 | 360 | 6,232 |
-| 100,000 | 880 | 100,304 | 43,408 | 14,080 | 3,520 | 3,528 | 81,548 |
+[user_rtl/RV32I](user_rtl/RV32I/)には小規模RV32Iコアと測定用プログラム、テストベンチがあります。Icarus VerilogとVerilatorを同じ入力で比較した結果は[日付付きレポート](report/20261213_RV32I_benchmark.md)に保存しています。測定条件と、Rust変換器で未対応のメモリ構文もレポートに記載しています。
 
-ゲート数はYosysの汎用セルマッピング後、FFを除く組み合わせセルを各1個として集計した。LUT4は同じRTLを4入力LUT向けに別途合成した個数。内部状態はレジスタを保持する領域、入力込みはRV32上の回路構造体全体、プログラムは起動・計測コードを含むロードイメージのサイズである。測定ではV1の命令・データポートに1 MiBのRAMを接続した。実GPIO、OS、外部キャッシュ、SDRAMの待ち時間は含まない。
+## 開発と検証
 
-### 動作検証
-
-- ホストではカウンター3幅、エッジ検出、シフトレジスタ、論理ゲート、ALU、FSM、性能評価回路、符号・幅・caseの検証を含む12構成を比較した。各719時点、計8,628時点で元のSystemVerilogと生成Rustの出力が一致した。
-- V1では上表の6構成それぞれでリセットを含む33 tick、計198出力がIcarus Verilogの結果と一致した。
-- 未対応入力11件が変換エラーになること、GPIOシミュレーションでクロックをHighに保持しても二重にカウントしないことを確認した。
-
-[合成・性能測定結果（Markdown）](SV2Rust/results/benchmark.md) · [CSV](SV2Rust/results/benchmark.csv) · [測定条件と再現手順](SV2Rust/README.md)
-
-## 構成と実行方法
-
-- [SV2Rust](SV2Rust/README.md) に変換器、GPIO設定、比較テスト、V1性能測定手順を収録。
-- [user_rtl](user_rtl/) にパラメータ付きカウンター、エッジ検出、シフトレジスタ、論理ゲート、ALU、FSM、性能評価回路を収録。[生成済みRust](SV2Rust/generated/) には各回路とカウンターの3つの幅を収録。
-- [hardware](hardware/README.md) にCPU、SoC、RTLシミュレーション環境、[software](software/README.md) にOSとRust実行環境がある。
-
-リポジトリのルートで以下を実行する。
+リポジトリルートでSV2Rustの回帰検証と既存カウンターベンチマークを実行できます。
 
 ```sh
 python3 SV2Rust/test.py
-python3 SV2Rust/benchmark.py --build /tmp/psc-fpga-phase1
+python3 SV2Rust/benchmark.py --build /tmp/psc-fpga-benchmark
 ```
 
-## CPU_V1の基礎性能と命令プロファイル
-
-Phase 2でCPU_V1上のスカラー生成と16ビット状態のパッキングを測定した。下表はスカラー生成時の内訳である。[性能表](SV2Rust/phase2/results/performance.md) · [命令別回数](SV2Rust/phase2/results/opcodes.md) · [頻出命令列](SV2Rust/phase2/results/patterns.md)
-
-### V1のボトルネック
-
-| ゲート数 | 算術 | 論理 | シフト | ロード | ストア | 分岐・ジャンプ | その他 | 発行ストール | RAW依存待ち | データメモリ完了待ち |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10,016 | 95 | 265 | 176 | 386 | 388 | 3 | 1 | 2,045 | 1,712 | 775 |
-| 100,304 | 2,661 | 2,640 | 1,762 | 4,703 | 3,821 | 6 | 1,750 | 27,879 | 25,485 | 8,525 |
-
-リセット後の最初のtickでコミットPCと逆アセンブルを照合した。待ち時間はクロック単位で重複し得る。10,016ゲートでは連続する `srli, slli, or` が78回出現し、100,304ゲートでは `sw, lui, add` が981回出現した。前者は回転の分解、後者には大きなフレームのアドレス生成が含まれる。
+実用RTLのホスト比較には、Linux上のYosys、Icarus Verilog、Verilator、Rust toolchain、sv2vとRISC-V GNU toolchainが必要です。具体的な依存ツールとコマンドは各ディレクトリのガイドを参照してください。

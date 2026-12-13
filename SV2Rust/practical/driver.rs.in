@@ -26,4 +26,5 @@ fn main() {
     }
     let elapsed = start.elapsed();
     println!("R {digest:08x} {:.9}", elapsed.as_secs_f64());
+    dut.finish();
 }

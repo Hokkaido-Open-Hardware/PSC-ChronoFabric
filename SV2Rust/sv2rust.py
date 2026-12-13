@@ -98,6 +98,8 @@ def word_cells(cells):
 
 
 class Model:
+    operations = OPS
+
     def __init__(self, module):
         self.inputs, self.outputs, self.regs = {}, {}, {}
         self.cells, self.drivers = {}, {}
@@ -127,7 +129,7 @@ class Model:
                     raise ValueError('expected a single positive-edge input clock')
                 self.regs[f'r{i}'] = (pins['Q'], pins['D'])
                 self.drive(pins['Q'], f'self.r{i}')
-            elif op.removeprefix('$') in OPS and op.startswith('$'):
+            elif op.removeprefix('$') in self.operations and op.startswith('$'):
                 name = f'v{i}'
                 self.cells[name] = cell
                 self.drive(pins['Y'], name)
@@ -291,7 +293,15 @@ class Model:
             lines += ['}', '']
         return lines
 
+    def final(self):
+        return []
+
+    def memory_code(self):
+        """Extra state fields, write operands, staged writes, and their commits."""
+        return [], [], [], []
+
     def rust(self):
+        fields, operands, prepare, commit = self.memory_code()
         lines = self.port_declarations()
         lines += ['#[derive(Default)]', 'pub struct Circuit {', '    inputs: Inputs,']
         lines += [f'    {k}: {word(len(q))},' for k, (q, _) in self.regs.items()]
@@ -314,6 +324,9 @@ class Model:
                 rst, active, value = reset_values[reg]
                 result = f'if self.inputs.p_{rst} == {active} {{ {value} }} else {{ {result} }}'
             lines.append(f'        self.{reg} = {result};')
+        lines += commit
+        lines += ['    }', '    pub fn finish(&mut self) {']
+        lines += self.final()
         lines += ['    }', '    pub fn eval_comb(&self) -> Outputs {']
         lines += self.body(self.outputs.values())
         lines += ['        Outputs {'] + [f'            p_{k}: {self.signal(bits)},' for k, bits in self.outputs.items()]
