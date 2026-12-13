@@ -1,0 +1,27 @@
+module tb;
+    reg clock, reset_n;
+    reg [31:0] stim, stimulus [0:4095];
+    PORTS
+    TOP dut(.*);
+    reg [31:0] digest = 0;
+    integer i, cycles;
+    bit trace;
+    real start_time, elapsed;
+    initial begin
+        if (!$value$plusargs("cycles=%d", cycles)) $fatal;
+        trace = $test$plusargs("trace");
+        $readmemh("stim.hex", stimulus);
+        clock = 0; reset_n = 1; stim = 0; #1;
+        start_time = $wall_time();
+        for (i = 0; i < cycles; i = i + 1) begin
+            clock = 0; reset_n = (i & 4095) != 0;
+            stim = stimulus[i & 4095]; #1;
+            if (trace && i != 0) PRINT
+            clock = 1; #1;
+            if (trace) PRINT
+        MIX
+        end
+        elapsed = $wall_time() - start_time;
+        $display("R %08x %.9f", digest, elapsed);
+    end
+endmodule

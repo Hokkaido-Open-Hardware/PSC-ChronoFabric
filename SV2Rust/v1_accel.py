@@ -28,7 +28,7 @@ def recurrence(m):
     """Match an entire feed-forward chain with a common reset and observable XOR.
     Keys are exact bit vectors. No signal names, parameter values or source paths are assumed.
     """
-    if len(m.inputs)!=2 or len(m.outputs)!=1 or not m.regs:
+    if m.async_resets or len(m.inputs)!=2 or len(m.outputs)!=1 or not m.regs:
         return
     ports = {len(bits): (name,tuple(bits)) for name,bits in m.inputs.items()}
     if set(ports)!={1,16}:

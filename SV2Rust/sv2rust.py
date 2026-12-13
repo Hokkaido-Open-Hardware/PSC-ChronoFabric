@@ -18,7 +18,9 @@ def validate_source(source):
     code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', source, flags=re.S)
     if len(re.findall(r'\bmodule\b', code)) != 1:
         raise ValueError('expected one module per source file')
-    if len(set(re.findall(r'\bposedge\s+('+IDENT+r')', code))) > 1:
+    edge = (r'\b(?:always_ff|always)\s*@\s*\(\s*posedge\s+(' + IDENT + r')'
+            r'(?:\s+or\s+(?:pos|neg)edge\s+' + IDENT + r')?\s*\)')
+    if len(set(re.findall(edge, code))) > 1:
         raise ValueError('multiple clock domains')
     forbidden = (r'`|"|\(\*|\\|\b(initial|final|task|function|assert|assume|cover|'
                  r'casex|casez|unique|priority|always_latch|force|release|wait|'
@@ -31,7 +33,7 @@ def validate_source(source):
     if match:
         raise ValueError(f'unsupported source construct {match.group()!r}')
     code = re.sub(r'\bmodule\s+' + IDENT + r'\s*#\s*\(', 'module (', code)
-    code = re.sub(r'\b(?:always_ff|always)\s*@\s*\(\s*posedge\s+' + IDENT + r'\s*\)', '', code)
+    code = re.sub(edge, '', code)
     if re.search(r'[@#]|\balways(?:_ff)?\b', code):
         raise ValueError('unsupported timing or event control')
 
@@ -66,11 +68,41 @@ OPS = set('add sub mul div mod and or xor xnor not pos neg logic_not logic_and l
           'reduce_or reduce_xor reduce_xnor'.split())
 
 
+def word_cells(cells):
+    """Split wide packed registers and multiplexers along independent bit lanes."""
+    for cell in cells:
+        op, pins = cell['type'], cell['connections']
+        if op == '$scopeinfo':
+            continue
+        if op not in ('$dff', '$adff', '$mux', '$pmux'):
+            yield cell
+            continue
+        width = len(pins['Q'] if 'Q' in pins else pins['Y'])
+        if width <= 64:
+            yield cell
+            continue
+        for offset in range(0, width, 32):
+            end = min(offset + 32, width)
+            part = dict(pins)
+            for key in ('Q', 'D', 'A', 'Y'):
+                if key in pins:
+                    part[key] = pins[key][offset:end]
+            if 'B' in pins:
+                part['B'] = [bit for base in range(0, len(pins['B']), width)
+                             for bit in pins['B'][base+offset:base+end]]
+            params = dict(cell['parameters'])
+            if 'ARST_VALUE' in params:
+                value = int(params['ARST_VALUE'], 2) >> offset
+                params['ARST_VALUE'] = bin(value & ((1 << (end-offset))-1))[2:]
+            yield dict(cell, parameters=params, connections=part)
+
+
 class Model:
     def __init__(self, module):
         self.inputs, self.outputs, self.regs = {}, {}, {}
         self.cells, self.drivers = {}, {}
         self.clock = None
+        self.async_resets = {}
         if any('init' in n['attributes'] for n in module['netnames'].values()):
             raise ValueError('register initializers are unsupported')
         for name, p in module['ports'].items():
@@ -78,9 +110,16 @@ class Model:
                 raise ValueError(f'unsupported port {name}')
             word(len(p['bits']))
             (self.inputs if p['direction'] == 'input' else self.outputs)[name] = p['bits']
-        for i, cell in enumerate(module['cells'].values()):
+        for i, cell in enumerate(word_cells(module['cells'].values())):
             op, pins = cell['type'], cell['connections']
-            if op == '$dff':
+            if op in ('$dff', '$adff'):
+                if op == '$adff':
+                    reset = next((n for n, b in self.inputs.items() if b == pins['ARST']), None)
+                    if reset is None:
+                        raise ValueError('expected direct asynchronous reset input')
+                    active = int(cell['parameters']['ARST_POLARITY'], 2)
+                    value = int(cell['parameters']['ARST_VALUE'], 2)
+                    self.async_resets.setdefault((reset, active), {})[f'r{i}'] = value
                 clk = pins['CLK']
                 if self.clock is None:
                     self.clock = next((n for n, b in self.inputs.items() if b == clk), None)
@@ -101,7 +140,14 @@ class Model:
         deps = {n: {self.driver(b)[0] for k, bits in c['connections'].items()
                     if k != 'Y' for b in bits if isinstance(b, int)} & self.cells.keys()
                 for n, c in self.cells.items()}
-        self.order = list(TopologicalSorter({n: sorted(d) for n, d in deps.items()}).static_order())
+        graph = TopologicalSorter({n: sorted(d) for n, d in deps.items()})
+        graph.prepare()
+        self.layers = []
+        while graph.is_active():
+            ready = graph.get_ready()
+            self.layers.append(ready)
+            graph.done(*ready)
+        self.order = [name for layer in self.layers for name in layer]
 
     def drive(self, bits, name):
         width = len(bits)
@@ -252,10 +298,22 @@ class Model:
         lines += ['}', 'impl Circuit {', '    pub fn reset(&mut self) { *self = Self::default(); }',
                   '    pub fn set_inputs(&mut self, inputs: Inputs) {', '        self.inputs = Inputs {']
         lines += [f'            p_{k}: inputs.p_{k} & {mask(len(v))},' for k, v in self.inputs.items()]
-        lines += ['        };', '    }', '    pub fn tick(&mut self) {']
+        lines += ['        };']
+        for (reset, active), registers in self.async_resets.items():
+            lines.append(f'        if self.inputs.p_{reset} == {active} {{')
+            lines.extend(f'            self.{reg} = {val};' for reg, val in registers.items())
+            lines.append('        }')
+        lines += ['    }', '    pub fn tick(&mut self) {']
         lines += self.body(d for _, d in self.regs.values())
         lines += [f'        let next_{k} = {self.signal(d)};' for k, (_, d) in self.regs.items()]
-        lines += [f'        self.{k} = next_{k};' for k in self.regs]
+        reset_values = {reg: (rst, active, val) for (rst, active), group in self.async_resets.items()
+                        for reg, val in group.items()}
+        for reg in self.regs:
+            result = f'next_{reg}'
+            if reg in reset_values:
+                rst, active, value = reset_values[reg]
+                result = f'if self.inputs.p_{rst} == {active} {{ {value} }} else {{ {result} }}'
+            lines.append(f'        self.{reg} = {result};')
         lines += ['    }', '    pub fn eval_comb(&self) -> Outputs {']
         lines += self.body(self.outputs.values())
         lines += ['        Outputs {'] + [f'            p_{k}: {self.signal(bits)},' for k, bits in self.outputs.items()]

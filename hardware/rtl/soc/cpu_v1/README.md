@@ -1,6 +1,6 @@
-# PSC-RV32 FPGA V2 命令仕様
+# PSC-RV32 CPU_V1 専用命令仕様
 
-V1の整数レジスタファイル（x0〜x31）、命令フェッチ、ISSUE/EX、EX/MEM、MEM/WB、コミット、例外、メモリインターフェースを使用する。V2の差分は同名の [Decoder](src/Decoder.sv) と [Execute](src/Execute.sv)。既存のCPU用Makefileからは `CPU_VERSION=fpga_v2` で選択する。従来の `CPU_VERSION=v2` は別系統の実験コアを指す。
+V1の整数レジスタファイル（x0〜x31）、命令フェッチ、ISSUE/EX、EX/MEM、MEM/WB、コミット、例外、メモリインターフェースを使用する。専用命令はデコーダと実行段に実装する。CPU単体シミュレーションでは `CPU_VERSION=v1` で選択する。[Decoder](src/Decoder.sv) · [Execute](src/Execute.sv)
 
 ## エンコーディングと動作
 

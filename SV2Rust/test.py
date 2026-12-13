@@ -99,6 +99,11 @@ def main(work):
         output reg [7:0] y); always_comb case (op)
         0: y=a; 1: y=b; 2: y=a|b; 3: y=a&b; endcase endmodule""")
     compare(work, work/'case.sv', 'cases', {})
+    # An asynchronous reset changes observable Q before the next rising edge.
+    (work/'async.sv').write_text('module async_pair(input clk, rst, input [7:0] d, '
+        'output reg [7:0] a,b); always @(posedge clk or posedge rst) '
+        "if (rst) begin a<=8'h5a; b<=0; end else begin a<=d; b<=a; end endmodule")
+    compare(work, work/'async.sv', 'async_pair', {})
     bad = ['// synthesis translate_off\ninitial q=0;\n// synthesis translate_on\n',
            'assign q = 1.7;', 'always @(negedge c) q <= d;', 'always @(posedge c or posedge d) q <= 0;',
            'always_comb if (c) q = d;', 'initial q = 1;', 'assign #1 q = d;',
