@@ -52,6 +52,10 @@ module PSC_ONE_RV32_core #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ            = 32'h1000_9010,
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL            = 32'h1000_A000,
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS             = 32'h1000_A004,
+    parameter PLE_SDRAM_LANES = 0,
+    parameter PLE_LOCAL_LANES = 0,
+    parameter PLE_BANKED_RF = 0,
+    parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
     parameter [ADDR_WIDTH-1:0]  PLE_BASE                = 32'h1000_B000,
     parameter integer PSC_CACHE_2WAY                    = 0,
     parameter integer PSC_CACHE_IO_2WAY                 = 0,
@@ -404,6 +408,59 @@ module PSC_ONE_RV32_core #(
     wire    cpu_cache_clear = csr_DCACHE_CTRL[0];
     wire    cpu_cache_wb    = csr_DCACHE_CTRL[1];
 
+    // PLE専用の制御ポートと、共有データキャッシュへのメモリ要求
+    wire        ple_valid, ple_rw, ple_ready;
+    wire [31:0] ple_addr, ple_wdata, ple_rdata;
+    wire        ple_mem_valid, ple_mem_rw, ple_mem_ready;
+    wire [31:0] ple_mem_addr, ple_mem_wdata, ple_mem_rdata;
+
+    if (PLE_SDRAM_LANES != 0) begin : sdram_ple
+        ple_sdram #(
+            .PE_COUNT (PLE_SDRAM_LANES),
+            .BASE     (PLE_RAM_BASE)
+        ) u_ple (
+            .clock     (clock),
+            .reset_n   (reset_n),
+            .valid     (ple_valid),
+            .wr        (ple_rw),
+            .addr      (ple_addr[7:0]),
+            .wdata     (ple_wdata),
+            .ready     (ple_ready),
+            .rdata     (ple_rdata),
+            .mem_valid (ple_mem_valid),
+            .mem_write (ple_mem_rw),
+            .mem_addr  (ple_mem_addr),
+            .mem_wdata (ple_mem_wdata),
+            .mem_done  (ple_mem_ready),
+            .mem_rdata (ple_mem_rdata)
+        );
+    end else begin : local_ple
+        assign ple_mem_valid = 0;
+        assign ple_mem_rw    = 0;
+        assign ple_mem_addr  = 0;
+        assign ple_mem_wdata = 0;
+
+        if (PLE_LOCAL_LANES != 0) begin : enabled
+            ple_bus #(
+                .PE_COUNT  (PLE_LOCAL_LANES),
+                .BANKED_RF (PLE_BANKED_RF)
+            ) u_ple (
+                .clock          (clock),
+                .reset_n        (reset_n),
+                .valid          (ple_valid),
+                .wr             (ple_rw),
+                .addr           (ple_addr[7:0]),
+                .wdata          (ple_wdata),
+                .ready          (ple_ready),
+                .rdata          (ple_rdata),
+                .response_write ()
+            );
+        end else begin : disabled
+            assign ple_ready = 0;
+            assign ple_rdata = 0;
+        end
+    end
+
     cache_dma_controller_io #(
         .PSC_CACHE_IO_2WAY   (PSC_CACHE_IO_2WAY),
         .PROTECT_MODE        (PROTECT_MODE),
@@ -444,6 +501,9 @@ module PSC_ONE_RV32_core #(
         .I2C_ADDR_SEQ        (I2C_ADDR_SEQ),
         .RGBZ_CONTROL        (RGBZ_CONTROL),
         .RGBZ_STATUS         (RGBZ_STATUS),
+        .ENABLE_PLE          (PLE_SDRAM_LANES != 0 || PLE_LOCAL_LANES != 0),
+        .PLE_SDRAM_LANES     (PLE_SDRAM_LANES),
+        .PLE_RAM_BASE        (PLE_RAM_BASE),
         .PLE_BASE            (PLE_BASE)
     ) u_data_dma_ctrl (
         .clock              (clock),
@@ -483,6 +543,19 @@ module PSC_ONE_RV32_core #(
         .mmio_rdata         (mmio_rdata),
         .mmio_ready         (mmio_ready),
         .mmio_wdata         (mmio_wdata),
+        // PLE
+        .ple_valid          (ple_valid),
+        .ple_rw             (ple_rw),
+        .ple_addr           (ple_addr),
+        .ple_wdata          (ple_wdata),
+        .ple_ready          (ple_ready),
+        .ple_rdata          (ple_rdata),
+        .ple_mem_valid      (ple_mem_valid),
+        .ple_mem_rw         (ple_mem_rw),
+        .ple_mem_addr       (ple_mem_addr),
+        .ple_mem_wdata      (ple_mem_wdata),
+        .ple_mem_ready      (ple_mem_ready),
+        .ple_mem_rdata      (ple_mem_rdata),
         // 256b 側
         .mem_req_ready      (1'b1),             // 1'b1 fix
         .mem_valid          (d_mem_valid256),

@@ -54,7 +54,10 @@ module cache_dma_controller_io #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = {ADDR_WIDTH{1'b0}},
-    parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000
+    parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000,
+    parameter int PLE_SDRAM_LANES = 0,
+    parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
+    parameter bit ENABLE_PLE = (PLE_SDRAM_LANES != 0)
 )(
     input  wire                             clock,
     input  wire                             reset_n,
@@ -101,6 +104,22 @@ module cache_dma_controller_io #(
     input wire                              mmio_ready,
     input wire  [CPU_DATA_WIDTH-1:0]        mmio_rdata,
 
+    // --------- CPU → PLE（readyまで要求を保持） ---------
+    output logic                            ple_valid,
+    output logic                            ple_rw,          // 1:W, 0:R
+    output logic [ADDR_WIDTH-1:0]           ple_addr,        // byte address
+    output logic [CPU_DATA_WIDTH-1:0]       ple_wdata,
+    input wire                              ple_ready,
+    input wire  [CPU_DATA_WIDTH-1:0]        ple_rdata,
+
+    // --------- PLE → データキャッシュ（32bit SDRAMアクセス） ---------
+    input  wire                             ple_mem_valid,
+    input  wire                             ple_mem_rw,
+    input  wire [ADDR_WIDTH-1:0]            ple_mem_addr,
+    input  wire [31:0]                      ple_mem_wdata,
+    output logic                            ple_mem_ready,
+    output logic [31:0]                     ple_mem_rdata,
+
     // --------- 外部メモリ（ライン転送） ---------
     input  wire                             mem_ready,       // 1ライン応答
     input  wire [MAIN_MEM_DATA_WIDTH-1:0]   mem_data_in,
@@ -133,10 +152,14 @@ module cache_dma_controller_io #(
     localparam integer ENTRY_WIDTH    = TAG_ENTRY_WIDTH + WAY_BITS;
     localparam integer DEPTH          = (1 << INDEX_WIDTH_BA);
 
+    // PLEのMMIO完了待ちとデータ転送を分離する。
+    // CPUの応答だけを保留し、キャッシュ本体は次の要求に戻す。
+    logic req_from_ple;
+
     // Req Ready
     assign  mmu_req_ready      = (state == S_IDLE);                 // I-MMU port.
     assign  sa_req_ready       = (state == S_IDLE);                 // SA port.
-    assign  cpu_req_ready      = (state == S_IDLE);                 // Data port(Main)
+    assign  cpu_req_ready      = (state == S_IDLE) && !ple_valid;                 // Data port(Main)
 
     // FSM ステート
     localparam [4:0]
@@ -248,6 +271,9 @@ module cache_dma_controller_io #(
     logic [CPU_DATA_WIDTH-1:0]      sa_data_latch;
     logic [2:0]                     sa_write_sel_latch;
 
+    // クリア時はPLE領域のダーティラインだけを退避してから無効化する。
+    logic clear_after_ple_wb;
+
     // WB関連
     logic [INDEX_WIDTH_BA-1:0]      cache_wb_index;
 
@@ -311,9 +337,6 @@ module cache_dma_controller_io #(
         begin
             addr_mmio_masked = addr_mmio & MMMIO_BASK_BITS;
             mmio_hit =
-`ifdef PSC_ENABLE_PLE
-                (addr_mmio[ADDR_WIDTH-1:8] == PLE_BASE[ADDR_WIDTH-1:8]) |
-`endif
                 (((UART_ADDRESS_TX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_TX      )) |
                  ((UART_ADDRESS_RX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_RX      )) |
                  ((UART_ADDRESS_ST      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_ST      )) |
@@ -351,31 +374,36 @@ module cache_dma_controller_io #(
     // and busy-time requests; an idle port can enter the registers directly.
     wire select_mmu = mmu_req_slot_valid || mmu_valid;
     wire select_sa = !select_mmu && (sa_req_slot_valid || sa_valid);
-    wire request_pending = select_mmu || select_sa || cpu_req_slot_valid ||
-        cpu_rvalid || cpu_wvalid;
+    wire cpu_waiting = !ple_valid && (cpu_req_slot_valid || cpu_rvalid || cpu_wvalid);
+    // 要求は完了パルスまで保持される。応答を返すサイクルには再発行しない。
+    wire select_ple = PLE_SDRAM_LANES != 0 && !select_mmu && !select_sa && !cpu_waiting &&
+                      ple_mem_valid && !ple_mem_ready && !cpu_cache_clear_latch && !cpu_cache_wb_latch;
+    wire request_pending = select_mmu || select_sa || select_ple || cpu_waiting;
     wire [ADDR_WIDTH-1:0] selected_cpu_addr = cpu_req_slot_valid
         ? cpu_byte_addr_slot : cpu_wvalid ? cpu_waddr : cpu_raddr;
     wire [ADDR_WIDTH-1:0] selected_addr = select_mmu
         ? (mmu_req_slot_valid ? mmu_addr_slot : mmu_addr)
         : select_sa ? (sa_req_slot_valid ? sa_byte_addr_slot : sa_addr)
-        : selected_cpu_addr;
+        : select_ple ? ple_mem_addr : selected_cpu_addr;
     wire selected_write = !select_mmu && (select_sa
         ? (sa_req_slot_valid ? sa_rw_latch : sa_rw)
-        : (cpu_req_slot_valid ? cpu_rw_latch : cpu_rw));
+        : select_ple ? ple_mem_rw : (cpu_req_slot_valid ? cpu_rw_latch : cpu_rw));
     // Sv39 instruction walkers require the entire 64-bit PTE, including its
     // high PPN/reserved bits. The RV32/Sv32 port remains a 32-bit access.
     wire selected_rw_double = select_mmu ? (CPU_DATA_WIDTH == 64) :
-        !select_sa && (cpu_req_slot_valid ? cpu_rw_double_latch : cpu_rw_double);
+        !select_sa && !select_ple && (cpu_req_slot_valid ? cpu_rw_double_latch : cpu_rw_double);
     wire [63:0] selected_wdata = select_sa
         ? (sa_req_slot_valid ? sa_data_latch : sa_data)
-        : (cpu_req_slot_valid ? cpu_data_latch : cpu_data);
-    wire [2:0] selected_write_sel = select_sa ? 3'b010
+        : select_ple ? {32'd0, ple_mem_wdata} : (cpu_req_slot_valid ? cpu_data_latch : cpu_data);
+    wire [2:0] selected_write_sel = (select_sa || select_ple) ? 3'b010
         : cpu_req_slot_valid ? cpu_write_sel_latch : cpu_write_sel;
 
     wire line_cache_maintenance = cpu_cache_clear || cpu_cache_wb ||
         cpu_cache_clear_latch || cpu_cache_wb_latch || (state == S_INIT) ||
         (state >= S_CACHE_WB_START);
-    wire req_mmio = !req_from_mmu && !req_from_sa && mmio_hit(req_addr_b);
+    wire ple_mmio = ENABLE_PLE && !req_from_mmu && !req_from_sa &&
+                    !req_from_ple && req_addr_b[ADDR_WIDTH-1:8] == PLE_BASE[ADDR_WIDTH-1:8];
+    wire req_mmio = !req_from_mmu && !req_from_sa && !req_from_ple && (ple_mmio || mmio_hit(req_addr_b));
     wire [1:0] line_cache_match = {
         line_cache_valid[1] && (line_cache_addr[1] == req_addr_b[ADDR_WIDTH-1:OFFSET_BITS]),
         line_cache_valid[0] && (line_cache_addr[0] == req_addr_b[ADDR_WIDTH-1:OFFSET_BITS])
@@ -393,10 +421,10 @@ module cache_dma_controller_io #(
         lookup_valid && (lookup_tag == cur_tag_r);
     wire read_fill          = (state == S_ALLOC_WAIT) && mem_ready && !req_is_write;
     wire read_response      = line_cache_hit || read_hit || read_fill;
-    wire cpu_read_response  = read_response && !req_from_mmu && !req_from_sa;
+    wire cpu_read_response  = read_response && !req_from_mmu && !req_from_sa && !req_from_ple;
     wire mmio_response      = (state == S_MMIO_WAIT) && mmio_ready;
     wire protected_response = (state == S_CASHE_START) &&
-        !req_from_mmu && !req_from_sa &&
+        !req_from_mmu && !req_from_sa && !req_from_ple &&
         PROTECT_MODE && req_is_write && (req_addr_b < PROTECT_ADDR);
     // State-disjoint data sources form one shared word mux. Output enables
     // depend only on the registered owner and the matching response condition.
@@ -413,11 +441,14 @@ module cache_dma_controller_io #(
 
     always_ff @(posedge clock or negedge reset_n) begin
         if (!reset_n) begin
+            ple_mem_rdata <= 0;
             cpu_data_out <= 64'b0;
             sa_data_out  <= {CPU_DATA_WIDTH{1'b0}};
             mmu_data_out <= {CPU_DATA_WIDTH{1'b0}};
         end else begin
-            if (cpu_read_response || mmio_response || protected_response)
+            if (read_response && req_from_ple) ple_mem_rdata <= response_word[31:0];
+            if (ple_valid && ple_ready) cpu_data_out <= 64'(ple_rdata);
+            else if (cpu_read_response || mmio_response || protected_response)
                 cpu_data_out <= cpu_response_data;
             if (read_response && !req_from_mmu && req_from_sa)
                 sa_data_out  <= response_word;
@@ -630,6 +661,13 @@ module cache_dma_controller_io #(
             tag_we        <= 1'b0;
 
             req_from_mmu  <= 1'b0;
+            clear_after_ple_wb <= 0;
+            ple_valid      <= 0;
+            ple_rw         <= 0;
+            ple_addr       <= 0;
+            ple_wdata      <= 0;
+            ple_mem_ready  <= 0;
+            req_from_ple  <= 0;
             req_from_sa   <= 1'b0;
             req_is_write  <= 1'b0;
             req_rw_double <= 1'b0;
@@ -649,7 +687,9 @@ module cache_dma_controller_io #(
 
         end else begin
             // 1clk パルスは毎サイクル LOW
-            cpu_ready <= 1'b0;
+            ple_mem_ready  <= 0;
+            cpu_ready <= ple_valid && ple_ready;
+            if (ple_valid && ple_ready) ple_valid <= 0;
             tag_we    <= 1'b0;
             sa_ready  <= 1'b0;
             mmu_ready <= 1'b0;
@@ -728,6 +768,7 @@ module cache_dma_controller_io #(
                     if (request_pending) begin
                         req_from_mmu    <= select_mmu;
                         req_from_sa     <= select_sa;
+                        req_from_ple    <= select_ple;
                         req_is_write    <= selected_write;
                         req_rw_double   <= selected_rw_double;
                         req_addr_b      <= selected_addr;
@@ -740,10 +781,11 @@ module cache_dma_controller_io #(
                         cur_tag_r       <= selected_addr[TAGMSB:TAG_LOW];
                         if (select_mmu) mmu_req_slot_valid <= 1'b0;
                         else if (select_sa) sa_req_slot_valid <= 1'b0;
-                        else cpu_req_slot_valid <= 1'b0;
+                        else if (!select_ple) cpu_req_slot_valid <= 1'b0;
                         state <= S_CASHE_START;
                     end else if (cpu_cache_clear_latch) begin
-                        state <= S_INIT;
+                        clear_after_ple_wb <= PLE_SDRAM_LANES != 0;
+                        state <= PLE_SDRAM_LANES != 0 ? S_CACHE_WB_START : S_INIT;
                         cpu_cache_clear_latch <= 1'b0;
                     end else if (cpu_cache_wb_latch) begin
                         state <= S_CACHE_WB_START;
@@ -756,6 +798,7 @@ module cache_dma_controller_io #(
                 S_CASHE_START: begin
                     if (line_cache_hit) begin
                         if (req_from_mmu) mmu_ready <= 1'b1;
+                        else if (req_from_ple) ple_mem_ready <= 1;
                         else if (req_from_sa) sa_ready <= 1'b1;
                         else cpu_ready <= 1'b1;
                         cache_hit_pulse <= 1'b1;
@@ -763,6 +806,12 @@ module cache_dma_controller_io #(
                     end else if (protected_response) begin
                         cpu_ready <= 1'b1;
                         state <= S_IDLE;
+                    end else if (ple_mmio) begin
+                        ple_valid      <= 1;
+                        ple_addr       <= req_addr_b;
+                        ple_rw         <= req_is_write;
+                        ple_wdata      <= req_wdata[CPU_DATA_WIDTH-1:0];
+                        state       <= S_IDLE;
                     end else if (req_mmio) begin
                         mmio_valid <= 1'b1;
                         mmio_rw <= req_is_write;
@@ -805,7 +854,8 @@ module cache_dma_controller_io #(
                             tag_write  <= {tag_read_tag, 1'b1, 1'b1};  // valid=1, dirty=1
                             tag_we     <= 1'b1;
                             if (req_from_sa) sa_req_slot_valid  <= 1'b0;
-                            if (req_from_sa) sa_ready   <= 1'b1;
+                            if (req_from_ple) ple_mem_ready <= 1;
+                            else if (req_from_sa) sa_ready   <= 1'b1;
                             else             cpu_ready  <= 1'b1;
                             cache_hit_pulse <= 1'b1;
                             state      <= S_IDLE;
@@ -814,6 +864,8 @@ module cache_dma_controller_io #(
                             if (req_from_mmu) begin
                                 mmu_req_slot_valid <= 1'b0;
                                 mmu_ready    <= 1'b1;
+                            end else if (req_from_ple) begin
+                                ple_mem_ready  <= 1;
                             end else if (req_from_sa) begin
                                 sa_req_slot_valid <= 1'b0;
                                 sa_ready    <= 1'b1;
@@ -830,7 +882,9 @@ module cache_dma_controller_io #(
                         // PROTECT領域への書込み要求はキャッシュを変更せず完了する
                         if (req_is_write && PROTECT_MODE &&
                             (req_addr_b < PROTECT_ADDR)) begin
-                            if (req_from_sa) begin
+                            if (req_from_ple) begin
+                                ple_mem_ready  <= 1;
+                            end else if (req_from_sa) begin
                                 sa_req_slot_valid <= 1'b0;
                                 sa_ready       <= 1'b1;
                             end else begin
@@ -881,7 +935,9 @@ module cache_dma_controller_io #(
                             tag_we    <= 1'b1;
 
                             // 処理した要求だけをクリアする
-                            if (req_from_sa) begin
+                            if (req_from_ple) begin
+                                ple_mem_ready  <= 1;
+                            end else if (req_from_sa) begin
                                 sa_req_slot_valid <= 1'b0;
                                 sa_ready       <= 1'b1;
                             end else begin
@@ -896,6 +952,8 @@ module cache_dma_controller_io #(
                             if (req_from_mmu) begin
                                 mmu_req_slot_valid  <= 1'b0;
                                 mmu_ready    <= 1'b1;
+                            end else if (req_from_ple) begin
+                                ple_mem_ready  <= 1;
                             end else if (req_from_sa) begin
                                 sa_req_slot_valid  <= 1'b0;
                                 sa_ready     <= 1'b1;
@@ -925,7 +983,9 @@ module cache_dma_controller_io #(
                 // -------- TAG CHECK --------
                 S_CACHE_WB_CHECK: begin
 
-                    if (tag_read_valid && tag_read_dirty) begin
+                    if (tag_read_valid && tag_read_dirty &&
+                        (!clear_after_ple_wb || (victim_addr_ba >= PLE_RAM_BASE &&
+                         victim_addr_ba < PLE_RAM_BASE + 32'ha400))) begin
                         state <= S_CACHE_WB_WRITE_REQ;
                     end
                     else begin
@@ -954,9 +1014,10 @@ module cache_dma_controller_io #(
                 S_CACHE_WB_NEXT: begin
 
                     if (cache_wb_index == DEPTH-1) begin
-                        cpu_ready <= 1'b1;
+                        if (!clear_after_ple_wb && !ple_valid) cpu_ready <= 1'b1;
                         cache_wb_index <= {INDEX_WIDTH_BA{1'b0}};
-                        state <= S_IDLE;
+                        state <= clear_after_ple_wb ? S_INIT : S_IDLE;
+                        clear_after_ple_wb <= 0;
                     end
                     else begin
                         cache_wb_index <= cache_wb_index + 1'b1;
