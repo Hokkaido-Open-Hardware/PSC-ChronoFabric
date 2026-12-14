@@ -51,7 +51,7 @@ module PSC_ONE_SOC #(
     parameter ENABLE_SV32_TLB                       = 1'b0,
     parameter ENABLE_RGBZ                           = 1'b0,
     parameter DECODE_RGBZ_MMIO                      = ENABLE_RGBZ,
-    parameter PLE_PE_COUNT = 1,     // PE = 1,2,4,8
+    parameter PLE_PE_COUNT = 2,     // PE = 1,2,4,8
     parameter PLE_BANKED_RF = 0,
     parameter PLE_SDRAM = 1,
     parameter [31:0] PLE_RAM_BASE = 32'h0008_0000
