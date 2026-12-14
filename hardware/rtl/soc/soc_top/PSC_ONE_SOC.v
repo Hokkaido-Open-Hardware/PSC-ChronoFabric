@@ -45,6 +45,7 @@ module PSC_ONE_SOC #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ        = 32'h1000_9010,
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL        = 32'h1000_A000,
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = 32'h1000_A004,
+    parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000,
     parameter integer PSC_CACHE_2WAY                = 0,
     parameter integer PSC_CACHE_IO_2WAY             = 0,
     parameter ENABLE_SV32_TLB                       = 1'b0,
@@ -290,7 +291,7 @@ module PSC_ONE_SOC #(
 `ifdef PSC_ENABLE_PLE
     ple_bus #(.PE_COUNT(PLE_PE_COUNT)) u_ple(
         .clock(clock), .reset_n(reset_n),
-        .valid(mmio_valid && mmio_addr[31:8]==24'h1000b0), .wr(mmio_rw),
+        .valid(mmio_valid && (mmio_addr[ADDR_WIDTH-1:8] == PLE_BASE[ADDR_WIDTH-1:8])), .wr(mmio_rw),
         .addr(mmio_addr[7:0]), .wdata(mmio_wdata), .ready(ple_ready), .rdata(ple_rdata),.response_write());
 `else
     assign ple_ready=0;
@@ -332,6 +333,9 @@ module PSC_ONE_SOC #(
 `else
     PSC_ONE_RV32_core #(
         .ENABLE_SV32_TLB     (ENABLE_SV32_TLB),
+`ifdef PSC_ENABLE_PLE
+        .PLE_BASE            (PLE_BASE),
+`endif
 `endif
         .PSC_CACHE_2WAY      (PSC_CACHE_2WAY),
         .PSC_CACHE_IO_2WAY   (PSC_CACHE_IO_2WAY),

@@ -53,7 +53,8 @@ module cache_dma_controller_io #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_CONTROL    = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL        = {ADDR_WIDTH{1'b0}},
-    parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = {ADDR_WIDTH{1'b0}}
+    parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = {ADDR_WIDTH{1'b0}},
+    parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000
 )(
     input  wire                             clock,
     input  wire                             reset_n,
@@ -311,7 +312,7 @@ module cache_dma_controller_io #(
             addr_mmio_masked = addr_mmio & MMMIO_BASK_BITS;
             mmio_hit =
 `ifdef PSC_ENABLE_PLE
-                (addr_mmio[ADDR_WIDTH-1:8] == (32'h1000_b000 >> 8)) |
+                (addr_mmio[ADDR_WIDTH-1:8] == PLE_BASE[ADDR_WIDTH-1:8]) |
 `endif
                 (((UART_ADDRESS_TX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_TX      )) |
                  ((UART_ADDRESS_RX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_RX      )) |
