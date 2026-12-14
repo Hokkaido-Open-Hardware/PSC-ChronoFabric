@@ -51,8 +51,10 @@ def inputs(kernel, user):
     return kernel.read_bytes(), user.read_bytes()
 
 
-def build(image, contents):
+def build(image, contents, names=NAMES):
     """One MBR partition, 512 bytes/cluster, two FATs, root cluster 2."""
+    require(len(names) == len(contents) <= 16 and all(len(n) == 11 for n in names),
+            "Expected one 11-byte FAT name per file, up to one root sector")
     partition_sectors = TOTAL_SECTORS - PART_LBA
     # F entries * 4 must cover (partition - reserved - 2*F) + 2 clusters.
     fat_sectors = (partition_sectors - RESERVED + 2 + 129) // 130
@@ -105,7 +107,7 @@ def build(image, contents):
     directory = bytearray(SECTOR)
     next_cluster = 3
     starts = []
-    for index, (name, data, count) in enumerate(zip(NAMES, contents, counts)):
+    for index, (name, data, count) in enumerate(zip(names, contents, counts)):
         start = next_cluster if count else 0
         starts.append(start)
         for cluster in range(next_cluster, next_cluster + count):
@@ -217,10 +219,10 @@ def read_files(image):
         return files
 
 
-def verify(image, contents):
+def verify(image, contents, names=NAMES):
     files = read_files(image)
-    require(set(files) == set(NAMES), "Expected kernel.mem and user.mem in root directory")
-    for name, expected in zip(NAMES, contents):
+    require(set(files) == set(names), "Unexpected FAT32 root directory contents")
+    for name, expected in zip(names, contents):
         require(files[name] == expected, f"Byte mismatch for {name.decode()}")
         print(f"PASS: {name.decode()} ({len(expected)} bytes), FAT32 readback matches input")
 

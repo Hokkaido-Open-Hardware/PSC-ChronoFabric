@@ -18,6 +18,14 @@ class ImageTests(unittest.TestCase):
     def setUpClass(cls):
         BUILD.mkdir(parents=True, exist_ok=True)
 
+    def test_fpga_application(self):
+        image = BUILD / "fpga.img"
+        files = (b"kernel", b"user", bytes(range(256)) * 7)
+        names = (*sd.NAMES, b"HOGEHOGEELF")
+        sd.build(image, files, names)
+        sd.verify(image, files, names)
+        self.assertEqual(sd.read_files(image)[b"HOGEHOGEELF"], files[2])
+
     def test_boundary_bytes_and_empty(self):
         # Preserve NUL, high-bit bytes, CRLF and .mem-like text literally.
         for index, sizes in enumerate(((0, 0), (1, 511), (512, 513), (65537, 70001))):
@@ -73,13 +81,13 @@ class ImageTests(unittest.TestCase):
         exe = BUILD / "sdcard-host-check"
         # common.h hardcodes RV32 size_t/uintptr_t and conflicts with host libc.
         # Replace only that include in a build copy; all FAT32 functions remain
-        # unchanged. Only its two console declarations are needed here.
+        # unchanged. Use the host memcpy declaration alongside the console declarations.
         boot_source = (os_src / "boot/boot_fat32.c").read_text()
         common_include = '#include "../lib/common.h"'
         self.assertEqual(boot_source.count(common_include), 1)
         boot_copy = BUILD / "boot_fat32_host.c"
         boot_copy.write_text(boot_source.replace(common_include,
-            'void s_printf(const char *fmt, ...);\nvoid s_print_int(int value);'))
+            '#include <string.h>\nvoid s_printf(const char *fmt, ...);\nvoid s_print_int(int value);'))
         cc = os.environ.get("CC", "cc")
         flags = ["-std=c11", "-O1", "-g", "-fno-builtin",
                  "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-fno-pie",

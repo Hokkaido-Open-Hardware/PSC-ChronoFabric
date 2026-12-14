@@ -90,3 +90,65 @@ RV32IMファームウェアを最適化レベル3、fat LTOでビルドする。
 ## 実用RTLのホストベンチマーク
 
 UART、SPI、同期FIFO、CPU_V1、CPU_V1＋RAM＋UARTについて、Icarus、Verilator、生成Rustのrelease／nativeビルドを同じ入力で比較する。使用するRTL、クロックごとの照合条件、ホスト実測値、再実行方法は[実用RTLの測定報告](practical/README.md)にまとめた。
+
+## hardware/sim から CPU_V1 で実行する
+
+Python 3.9以降、Yosys、Icarus Verilog、Verilator、C++ビルド環境、
+Rust の `riscv32im-unknown-none-elf` ターゲット、`riscv64-unknown-elf-objcopy` を使用する。
+
+```sh
+cd hardware/sim
+make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter
+make -f Makefile.psc_fpga simulate_FPGA SV_FILE=../../user_rtl/alu/alu.sv TICKS=64
+```
+
+`SV_FILE=hogehoge` はカレントディレクトリの `hogehoge.sv` や
+`user_rtl/*/hogehoge.sv`（一意の場合）を検索する。パスも指定できる。
+SV2Rust が対応する単一モジュールを対象とし、モジュール名は自動検出する。
+必要なら `TOP=モジュール名` で指定できる。
+
+既定は32 tick。最初の tick だけ `rst` / `reset` を1、`rst_n` / `reset_n` を0にする。
+その他のデータ入力には固定シード473の疑似乱数を与える。
+CPU_V1 コア単体の RTL 上で生成した Rust を実行し、各 tick の立ち上がり後
+（組み合わせ回路では入力反映後）の全出力を Icarus の元RTLと比較する。
+不一致や X/Z はエラーになる。生成コード `circuit.rs`、入力 `vectors.rs`、
+実行イメージ `fw.mem`、`trace.log`、`reference.log` はリポジトリ直下の
+`tmp/psc_fpga/designs/<モジュール名>/` に出力し、同名回路の再実行で上書きする。
+
+## PSC-OS（Rust）のSDカードから実行する
+
+CPU_V1 用の [Rust版PSC-OSのビルド環境](../software/os_rust/README.md) を用意し、
+`hardware/sim` で次を実行する。
+
+```sh
+make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=hogehoge
+```
+
+`SV_FILE=hogehoge` のモジュール名が `hogehoge` なら `APP_NAME` は省略できる。
+アプリ名は英数字、`_`、`-` の1〜8文字。長いモジュール名には短い `APP_NAME` を指定する。
+出力先はリポジトリ直下の `tmp/psc_fpga/sd/HOGEHOGE/`。
+MBRパーティション付きのFAT32 SDカードのルートへ、同じビルドの
+`KERNEL.MEM`、`USER.MEM`、`HOGEHOGE.ELF` をコピーする。
+同じ内容の `sdcard.img` とシミュレータ用 `sdcard.hex` も生成する。
+ビルド時にはイメージの読み戻しと、Rust版OSのFAT32リーダー・ELF検証処理を実行する。
+
+起動後のシェルで次を入力する。
+
+```text
+PSC_OS> run_psc_fpga hogehoge
+```
+
+大文字小文字を区別せず、末尾の `.ELF` は省略可能。
+アプリはホストで変換・コンパイルしたRV32IMのユーザーELFで、
+`simulate_FPGA` と同じ入力列を使い、各tickの出力をUARTに表示してシェルへ戻る。
+入力はビルド時に固定される。実機GPIOの読み書きは行わない。
+既定は32 tick。OSのELF上限は32 KiB、ロード領域は16ページ、スタックは16 KiB。
+
+このコマンドを含むOSへ更新済みなら、アプリだけを追加・更新できる。
+
+```sh
+make -f Makefile.psc_fpga elf_FPGA SV_FILE=counter APP_NAME=hogehoge TICKS=64
+```
+
+この場合は出力先の `HOGEHOGE.ELF` だけをSDカードにコピーする。
+`elf_FPGA` は既存のSDイメージを更新しない。

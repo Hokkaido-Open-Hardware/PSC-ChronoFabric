@@ -1,0 +1,193 @@
+"""Run a single SV2Rust design on CPU_V1 and compare each tick with Icarus."""
+import argparse
+import os
+import shutil
+from pathlib import Path
+import random
+import re
+import subprocess
+import tempfile
+
+from benchmark import BENCH, HERE, build_image, simulator
+from sv2rust import IDENT, compile_model
+
+ROOT = HERE.parent
+
+
+def source_file(name):
+    if not name:
+        raise ValueError("Specify SV_FILE=counter or SV_FILE=path/to/design.sv")
+    path = Path(name)
+    for candidate in (path, Path(name + '.sv'), ROOT / path, ROOT / (name + '.sv')):
+        if candidate.is_file():
+            return candidate.resolve()
+    if path.name == name:
+        matches = sorted((ROOT / 'user_rtl').glob('*/*.sv'))
+        matches = [p for p in matches if p.name == name or p.stem == name]
+        if len(matches) == 1:
+            return matches[0]
+    raise ValueError(f"Cannot resolve {name!r}, specify an explicit .sv path")
+
+
+def stimulus(model, ticks):
+    rng = random.Random(473)
+    for i in range(ticks):
+        row = {}
+        for name, bits in model.inputs.items():
+            value = rng.getrandbits(len(bits))
+            if name.lower() in ('rst', 'reset'):
+                value = int(i == 0)
+            elif name.lower() in ('rst_n', 'reset_n'):
+                value = int(i != 0)
+            row[name] = value
+        yield row
+
+
+def firmware(work, model, rows, mode):
+    (work / 'circuit.rs').write_text(model.rust())
+    (work / 'simulate.rs').write_text((BENCH / 'simulate.rs').read_text())
+    code = [f'static VECTORS: [Inputs; {len(rows)}] = [']
+    for row in rows:
+        fields = ', '.join(f'p_{n}: {v}' for n, v in row.items())
+        code.append('    Inputs { ' + fields + ' },')
+    code.append('];')
+    if mode:
+        (work / 'vectors.rs').write_text('\n'.join(code))
+        build_app(work, mode)
+        return
+    code.append('fn report(out: circuit::Outputs) {')
+    for name, bits in model.outputs.items():
+        code.append(f'    emit(out.p_{name} as u32);')
+        if len(bits) > 32:
+            code.append(f'    emit((out.p_{name} >> 32) as u32);')
+    (work / 'vectors.rs').write_text('\n'.join(code + ['}']))
+    build_image(work, 'simulate.rs')
+
+
+def build_app(work, mode):
+    name = os.getenv('APP_NAME') or work.name
+    if not re.fullmatch('[a-zA-Z0-9_-]{1,8}', name):
+        raise ValueError('Set APP_NAME to 1-8 ASCII letters, digits, _ or -')
+    name = name.upper()
+    os_dir = ROOT / 'software/os_rust'
+    board = os_dir / 'src/board/psc_one'
+    shutil.copyfile(os_dir / 'src/kernel/syscall.rs', work / 'syscall.rs')
+    shutil.copyfile(BENCH / 'pscos.rs', work / 'pscos.rs')
+    flags = ['rustc', '--edition=2021', '--target=riscv32im-unknown-none-elf',
+             '-Copt-level=s', '-Cpanic=abort', '-Ccodegen-units=1']
+    subprocess.run([*flags, '--crate-type=rlib', 'circuit.rs'], cwd=work, check=True)
+    subprocess.run([*flags, '-Clto=fat', '-Cstrip=symbols', '-Clink-arg=-L' + str(board),
+                    '-Clink-arg=-T' + str(BENCH / 'pscos.ld'), '--extern',
+                    'circuit=libcircuit.rlib', 'pscos.rs', '-o', 'app.elf'], cwd=work, check=True)
+    data = (work / 'app.elf').read_bytes()
+    if len(data) > 32768:
+        raise ValueError(f'PSC-OS ELF exceeds 32 KiB ({len(data)} bytes), reduce TICKS')
+    dest = work.parents[1] / 'sd' / name
+    dest.mkdir(parents=True, exist_ok=True)
+    app = dest / (name + '.ELF')
+    app.write_bytes(data)
+    print(f'PSC-OS ELF: {app}')
+    if mode == 'sd':
+        import make_sdcard
+        files = []
+        for filename in ('kernel.mem', 'user.mem'):
+            raw = (os_dir / 'build' / filename).read_bytes()
+            (dest / filename.upper()).write_bytes(raw)
+            files.append(raw)
+        files.append(data)
+        names = (*make_sdcard.NAMES, (name.ljust(8) + 'ELF').encode('ascii'))
+        image = dest / 'sdcard.img'
+        make_sdcard.build(image, files, names)
+        make_sdcard.verify(image, files, names)
+        subprocess.run(['cargo', 'run', '--offline', '--quiet', '--example', 'check_fpga_sd',
+                        '--', image, app.name], cwd=os_dir, check=True)
+        make_sdcard.export_hex(image)
+    print(f'PSC_OS> run_psc_fpga {name.lower()}')
+
+
+def reference(work, source, top, model, rows):
+    ports = {**model.inputs, **model.outputs}
+    tb = ['module sv2rust_tb;']
+    for name, bits in ports.items():
+        kind = 'reg' if name in model.inputs else 'wire'
+        tb.append(f'{kind} [{len(bits)-1}:0] {name};')
+    if model.clock:
+        tb.append(f'reg {model.clock} = 0;')
+    tb.extend([f'{top} dut(.*);', 'initial begin'])
+    fmt = ' '.join('%h' for _ in model.outputs)
+    for row in rows:
+        tb.extend(f"{n} = {len(ports[n])}'h{v:x};" for n, v in row.items())
+        tb.append('#1;')
+        if model.clock:
+            tb.append(f'{model.clock}=1; #1;')
+        tb.append(f'$display("REF {fmt}", {", ".join(model.outputs)});')
+        if model.clock:
+            tb.append(f'{model.clock}=0; #1;')
+    (work / 'reference.sv').write_text('\n'.join(tb + ['end', 'endmodule']))
+    subprocess.run(['iverilog', '-g2012', '-s', 'sv2rust_tb', '-o', 'ref',
+                    source, 'reference.sv'], cwd=work, check=True)
+    output = subprocess.check_output(['vvp', 'ref'], cwd=work, text=True)
+    (work / 'reference.log').write_text(output)
+    return [line.split()[1:] for line in output.splitlines() if line.startswith('REF ')]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--elf', dest='mode', action='store_const', const='elf')
+    modes.add_argument('--sd', dest='mode', action='store_const', const='sd')
+    mode = parser.parse_args().mode
+    source = source_file(os.getenv('SV_FILE', ''))
+    code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', source.read_text(), flags=re.S)
+    module = re.search(r'\bmodule\s+(' + IDENT + ')', code)
+    top = os.getenv('TOP') or (module[1] if module else source.stem)
+    ticks = int(os.getenv('TICKS', '32'))
+    if ticks < 1:
+        raise ValueError('TICKS must be positive')
+    base = ROOT / 'tmp/psc_fpga'
+    base.mkdir(parents=True, exist_ok=True)
+    tempfile.tempdir = str(base)
+    print(f'SV2Rust: {source} (top={top})')
+    model = compile_model(source, top, {})
+    if not model.outputs:
+        raise ValueError('No output ports to compare')
+    work = base / "designs" / top
+    work.mkdir(parents=True, exist_ok=True)
+    print(f'Build: {work}')
+    rows = list(stimulus(model, ticks))
+    firmware(work, model, rows, mode)
+    if mode:
+        return
+    expected = reference(work, source, top, model, rows)
+    print('Running CPU_V1 (Verilator)')
+    sim = simulator(base)
+    # Disable the benchmark PC markers outside the testbench RAM range.
+    with (work / 'trace.log').open('w') as log:
+        subprocess.run([sim, '+IMAGE=fw.mem', '+BEGIN=fffffffc', '+END=fffffff8'],
+                       cwd=work, stdout=log, check=True)
+    trace = (work / 'trace.log').read_text()
+    words = re.findall(r'^OUT ([0-9a-fA-F]+)$', trace, re.M)
+    stride = sum((len(bits)+31)//32 for bits in model.outputs.values())
+    if len(expected) != ticks or len(words) != ticks * stride:
+        raise ValueError('Incomplete trace, see reference.log and trace.log')
+    stream = iter(int(w, 16) for w in words)
+    for i, ref in enumerate(expected):
+        values = {}
+        for name, bits in model.outputs.items():
+            value = next(stream)
+            if len(bits) > 32:
+                value |= next(stream) << 32
+            values[name] = value
+        print(f'tick {i}: {rows[i]} -> {values}')
+        if any(re.search('[xz]', v, re.I) for v in ref):
+            raise ValueError(f'RTL output contains X/Z at tick {i}: {ref}')
+        if list(values.values()) != [int(v, 16) for v in ref]:
+            raise ValueError(f'Mismatch at tick {i}, RTL (hex): {ref}')
+    print(f'PASS: CPU_V1 Rust == SystemVerilog ({ticks} ticks)')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error))

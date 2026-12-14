@@ -12,6 +12,7 @@ macro_rules! out { ($($arg:tt)*) => { print(format_args!($($arg)*)) }; }
 const HELP: &str = concat!(
     "commands:\n",
     "hello | run FILE.ELF | dump [addr] [len] | primes [max]\n",
+    "run_psc_fpga NAME (SD: NAME.ELF)\n",
     "sa_start | robot_control | mic_read count | mic_write count\n",
     "sd_read sector | sd_write sector | fat32_info | fat32_ls\n",
     "fat32_cat FILE | fat32_read FILE | fat32_touch FILE\n",
@@ -224,6 +225,14 @@ fn dispatch(args: &[&str]) -> Result<(), i32> {
         "run" if args.len() == 2 => {
             out!("run: exit {}\n", super::elf_command::cmd_run_elf(args[1])?)
         }
+        "run_psc_fpga" if args.len() == 2 => {
+            let mut buf = [0; 12];
+            let name = super::elf_command::fpga_filename(args[1], &mut buf)?;
+            out!("run_psc_fpga: loading {name}\n");
+            let exit = super::elf_command::cmd_run_elf(name)?;
+            out!("run_psc_fpga: exit {exit}\n");
+        }
+        "run_psc_fpga" => out!("usage: run_psc_fpga NAME\n"),
         // Keep hexadecimal address/length defaults and the trusted-shell diagnostic ABI.
         "dump" => unsafe {
             call_dump_api(

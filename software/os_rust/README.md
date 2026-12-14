@@ -178,6 +178,11 @@ prints `KERNEL: reading USER.MEM from SD into process pages` and confirms the lo
 
 The normal `make` / `make verify` generates all four MEM files under the selected
 board output directory shown above.
+On CPU_V1, use `run_psc_fpga hogehoge` in the Rust shell to run
+`HOGEHOGE.ELF` from the FAT32 root directory. The command uses the foreground ELF
+loader and returns to the shell on exit. See the [SV2Rust SD build instructions](../../SV2Rust/README.md)
+for generating the matching OS images and application.
+
 For physical FPGA use, copy `kernel.mem` and `user.mem` to the FAT32 SD card.
 For RV32, the standard C OS `bootrom.mem` and `bootloader_fat32.mem` are reused unchanged;
 no Rust-specific user address or image size is compiled into the ROM.

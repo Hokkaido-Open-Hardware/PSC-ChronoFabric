@@ -29,3 +29,23 @@ pub fn cmd_run_elf(name: &str) -> Result<i32, i32> {
         Err(status as i32)
     }
 }
+
+/// Resolve a case-insensitive circuit name to a root-directory FAT short name.
+pub fn fpga_filename<'a>(arg: &str, buf: &'a mut [u8; 12]) -> Result<&'a str, i32> {
+    use crate::fs::fat32_stream::{short_name, NAME};
+    let base = match arg.split_once('.') {
+        Some((base, ext)) if ext.eq_ignore_ascii_case("elf") => base,
+        Some(_) => return Err(NAME),
+        None => arg,
+    };
+    let n = base.len();
+    if !(1..=8).contains(&n) || !base.is_ascii() {
+        return Err(NAME);
+    }
+    buf[..n].copy_from_slice(base.as_bytes());
+    buf[..n].make_ascii_uppercase();
+    buf[n..n + 4].copy_from_slice(b".ELF");
+    let name = core::str::from_utf8(&buf[..n + 4]).map_err(|_| NAME)?;
+    short_name(name)?;
+    Ok(name)
+}
