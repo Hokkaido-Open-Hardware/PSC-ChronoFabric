@@ -54,8 +54,8 @@ module cache_dma_controller_io #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = {ADDR_WIDTH{1'b0}},
-    parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS    = 0,
-    parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000,
+    parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS    = {ADDR_WIDTH{1'b0}},
+    parameter [ADDR_WIDTH-1:0]  PLE_BASE            = {ADDR_WIDTH{1'b0}},
     parameter int PLE_SDRAM_LANES = 0,
     parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
     parameter bit ENABLE_PLE = (PLE_SDRAM_LANES != 0)

@@ -1,4 +1,4 @@
-# PSC-FPGA
+# PSC-FPGA (PSC-ChronoFabric)
 
 PSC-FPGAは、カスタムRISC-Vプロセッサを中心としたFPGA向けSoCと、その上で動作するソフトウェアを開発するプロジェクトです。主要な開発対象はCPU_V1です。RTL、SoC周辺回路、OS、Rust実行環境、RTLからRustへの変換器を同じリポジトリで管理しています。
 
