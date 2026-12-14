@@ -35,8 +35,11 @@ module PSC_ONE_Chip_sim #(
     input wire          PSCONE_SW1,
     input wire          PSCONE_SW2,
 
-    // ==== LED ====
-    output wire [5:0]   led_out
+    // ---------------- LED ----------------
+    output wire [5:0]   led_out,
+
+    // ---------------- PSC-FPGA ----------------
+    inout wire [31:0]   PLE_GPIO
 );
 
     `ifdef PSC_ROBOT_SIM
@@ -148,7 +151,10 @@ module PSC_ONE_Chip_sim #(
         .PSCONE_LV4          (PSCONE_SDA),  // inout
 
         // ---- LED ----
-        .PSCONE_LED_OUT      (led_out)
+        .PSCONE_LED_OUT      (led_out),
+
+        // ---- PSC-FPGA ----
+        .PLE_GPIO            (PLE_GPIO)
     );
 
     // LCD信号

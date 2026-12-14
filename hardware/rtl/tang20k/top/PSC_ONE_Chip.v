@@ -110,7 +110,10 @@ module PSC_ONE_Chip #(
     inout  wire         PSCONE_LV4,
 
     // ------------------ LEDs ------------------
-    output wire [5:0]   PSCONE_LED_OUT
+    output wire [5:0]   PSCONE_LED_OUT,
+
+    // ---------------- PSC-FPGA ----------------
+    inout wire [31:0]   PLE_GPIO
 );
 
     // --------------------------------
