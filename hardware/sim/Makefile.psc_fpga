@@ -1,7 +1,9 @@
 # make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter
 PYTHON ?= python3
+SV_FILE ?= counter
 TICKS ?= 32
-export SV_FILE TOP TICKS
+PLE_CLK_PERIOD_NS ?= 20000
+export SV_FILE TOP TICKS OUTPUT_WORDS PLE_CLK_PERIOD_NS
 
 .PHONY: simulate_FPGA
 simulate_FPGA:
@@ -16,3 +18,15 @@ elf_FPGA:
 sd_FPGA:
 	$(MAKE) -C ../../software/os_rust CPU_VERSION=v1 BOARD=psc_one verify
 	@PYTHONPATH=python_tool $(PYTHON) -B -u ../../SV2Rust/simulate.py --sd
+
+ifeq ($(MAKECMDGOALS),run_chip)
+include Makefile.cpu
+.PHONY: run_chip
+run_chip:
+	@mkdir -p wave
+	FPGA_WORK="$(FPGA_WORK)" TOPLEVEL=$(PSCONE_TOP) TOPLEVEL_LANG=verilog SIM=verilator \
+	COCOTB_TEST_MODULES=cocotb_tb.cpu.sv2rust_chip VERILOG_SOURCES="$(INPUT_FILE_PSCONE)" \
+	COMPILE_ARGS="$(TOP_COMPILE_ARGS) -DDUMP_FST" EXTRA_ARGS="$(EXTRA_ARGS)" \
+	SIM_BUILD="$(abspath ../../tmp/psc_fpga/chip_build)" COCOTB_RESULTS_FILE="$(FPGA_WORK)/results.xml" \
+	$(MAKE) -f $(COCOTB_MAKEFILE)
+endif

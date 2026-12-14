@@ -11,6 +11,15 @@ module v1_tb;
     int unsigned first_cycle, first_inst;
     bit measuring;
     int unsigned max_cycles;
+`ifdef PSC_CAPTURE_WAVE
+    string dump_file;
+    initial begin
+        if ($value$plusargs("DUMP_FILE=%s", dump_file)) begin
+            $dumpfile(dump_file);
+            $dumpvars(0);
+        end
+    end
+`endif
     initial if (!$value$plusargs("MAX_CYCLES=%d",max_cycles)) max_cycles=20000000;
     string image;
     PSC_RV32_core dut (

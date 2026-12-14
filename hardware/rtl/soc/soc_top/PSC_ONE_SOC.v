@@ -46,6 +46,7 @@ module PSC_ONE_SOC #(
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL        = 32'h1000_A000,
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = 32'h1000_A004,
     parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000,
+    parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS    = 32'h1000_C000,
     parameter integer PSC_CACHE_2WAY                = 0,
     parameter integer PSC_CACHE_IO_2WAY             = 0,
     parameter ENABLE_SV32_TLB                       = 1'b0,
@@ -106,6 +107,10 @@ module PSC_ONE_SOC #(
 
     // ------------------ LEDs ------------------
     output wire [5:0]   PSCONE_LED_OUT,
+
+    // ------------------ PLE ------------------
+    input  wire         PLE_CLK,
+    inout  wire [31:0]  PLE_GPIO,
 
     // ---------------- Program AXI I/F ----------------
     output wire [ID_WIDTH-1:0]       p_axi_awid,
@@ -218,6 +223,8 @@ module PSC_ONE_SOC #(
     wire [31:0] mmio_wdata;
     reg [31:0]  mmio_rdata;
     wire [31:0] mmio_rdata_pio;
+    wire [31:0] mmio_rdata_ple_gpio;
+    reg [31:0] ple_clock_edges;
     wire [31:0] mmio_rdata_uart;
     wire [31:0] mmio_i2c_rdata;
     wire [31:0] mmio_rdata_timer;
@@ -232,6 +239,9 @@ module PSC_ONE_SOC #(
     always @(*) begin
         case(mmio_addr)    // byte address.
             PIO_ADDRESS:         mmio_rdata = mmio_rdata_pio;
+            PLE_GPIO_ADDRESS + 8: mmio_rdata = ple_clock_edges;
+            PLE_GPIO_ADDRESS,
+            PLE_GPIO_ADDRESS + 4: mmio_rdata = mmio_rdata_ple_gpio;
             UART_ADDRESS_TX:     mmio_rdata = mmio_rdata_uart;
             UART_ADDRESS_RX:     mmio_rdata = mmio_rdata_uart;
             UART_ADDRESS_ST:     mmio_rdata = mmio_rdata_uart;
@@ -268,6 +278,8 @@ module PSC_ONE_SOC #(
     wire    mmio_rw;
     wire    mmio_rready_pio;
     wire    mmio_wready_pio;
+    wire    mmio_rready_ple_gpio;
+    wire    mmio_wready_ple_gpio;
     wire    mmio_rready_uart;
     wire    mmio_wready_uart;
     wire    mmio_i2c_wready;
@@ -289,8 +301,9 @@ module PSC_ONE_SOC #(
                         mmio_addr == RGBZ_CONTROL && mmio_wdata[0];
     wire rgbz_ready = DECODE_RGBZ_MMIO && mmio_valid &&
                       (mmio_addr == RGBZ_CONTROL || mmio_addr == RGBZ_STATUS);
-    wire    mmio_ready = rgbz_ready |
+    wire    mmio_ready = (mmio_valid && !mmio_rw && mmio_addr == PLE_GPIO_ADDRESS + 8) | rgbz_ready |
                 mmio_rready_pio | mmio_wready_pio |
+                mmio_rready_ple_gpio | mmio_wready_ple_gpio |
                 mmio_rready_uart | mmio_wready_uart |
                 mmio_i2c_rready  | mmio_i2c_wready |
                 mmio_wready_timer | mmio_rready_timer |
@@ -326,6 +339,7 @@ module PSC_ONE_SOC #(
     PSC_ONE_RV32_core #(
         .ENABLE_SV32_TLB     (ENABLE_SV32_TLB),
 `ifdef PSC_ENABLE_PLE
+        .PLE_GPIO_ADDRESS    (PLE_GPIO_ADDRESS),
         .PLE_BASE            (PLE_BASE),
         .PLE_SDRAM_LANES     (PLE_SDRAM ? PLE_PE_COUNT : 0),
         .PLE_LOCAL_LANES     (PLE_SDRAM ? 0 : PLE_PE_COUNT),
@@ -817,6 +831,39 @@ module PSC_ONE_SOC #(
     // GPIO
     // ==============================================
     wire [7:0]  PIO_external_out;
+    wire [7:0]  PIO_oe_unused;
+    wire [31:0] ple_gpio_out;
+    wire [31:0] ple_gpio_oe;
+    genvar ple_gpio_pin;
+    generate
+        for (ple_gpio_pin = 0; ple_gpio_pin < 32; ple_gpio_pin = ple_gpio_pin + 1) begin : ple_gpio_pins
+            assign PLE_GPIO[ple_gpio_pin] = ple_gpio_oe[ple_gpio_pin] ? ple_gpio_out[ple_gpio_pin] : 1'bz;
+        end
+    endgenerate
+    // PLE_CLK is an asynchronous input sampled in the main clock domain.
+    reg ple_clk_meta, ple_clk_sync, ple_clk_sync_d;
+    reg [31:0] ple_gpio_input_sample;
+    wire ple_gpio_select = mmio_addr == PLE_GPIO_ADDRESS || mmio_addr == PLE_GPIO_ADDRESS + 4;
+    wire ple_gpio_rready_local, ple_gpio_wready_local;
+    always @(posedge clock or negedge reset_n) begin
+        if (!reset_n) begin
+            ple_clk_meta <= 1'b0;
+            ple_clk_sync <= 1'b0;
+            ple_clk_sync_d <= 1'b0;
+            ple_clock_edges <= 0;
+            ple_gpio_input_sample <= 32'd0;
+        end else begin
+            ple_clk_meta <= PLE_CLK;
+            ple_clk_sync <= ple_clk_meta;
+            ple_clk_sync_d <= ple_clk_sync;
+            if (ple_clk_sync && !ple_clk_sync_d) begin
+                ple_gpio_input_sample <= PLE_GPIO;
+                ple_clock_edges <= ple_clock_edges + 1'b1;
+            end
+        end
+    end
+    assign mmio_rready_ple_gpio = ple_gpio_rready_local;
+    assign mmio_wready_ple_gpio = ple_gpio_wready_local;
 
     // GPIO インスタンス
     PSC_RV32_GPIO #(
@@ -827,6 +874,7 @@ module PSC_ONE_SOC #(
         .reset_n        (reset_n),
 
         .PIO_out        (PIO_external_out), // 実際の外部へ出力   : 8bit bus
+        .PIO_oe         (PIO_oe_unused),
         `ifdef COCOTB_SIM
         .PIO_in         (8'h03),            // pio_test1.cpp 対応
         `else
@@ -842,6 +890,30 @@ module PSC_ONE_SOC #(
         .cpu_raddr      (mmio_addr),
         .cpu_rdata      (mmio_rdata_pio),
         .cpu_rready     (mmio_rready_pio)
+    );
+
+    // ==============================================
+    // PLE GPIO
+    // ==============================================
+    // PLE用32bit GPIO。directionはPLE_GPIO_ADDRESS+4で設定し、
+    // reset直後は全bitを入力として解放する。
+    PSC_RV32_GPIO #(
+        .PIO_DATA_WIDTH (32),
+        .PIO_ADDRESS    (PLE_GPIO_ADDRESS)
+    ) u_ple_gpio (
+        .clock          (clock),
+        .reset_n        (reset_n),
+        .PIO_out        (ple_gpio_out),
+        .PIO_oe         (ple_gpio_oe),
+        .PIO_in         (ple_gpio_input_sample),
+        .cpu_wvalid     (mmio_valid & mmio_rw & ple_gpio_select),
+        .cpu_waddr      (mmio_addr),
+        .cpu_wdata      (mmio_wdata),
+        .cpu_wready     (ple_gpio_wready_local),
+        .cpu_rvalid     (mmio_valid & ~mmio_rw & ple_gpio_select),
+        .cpu_raddr      (mmio_addr),
+        .cpu_rdata      (mmio_rdata_ple_gpio),
+        .cpu_rready     (ple_gpio_rready_local)
     );
 
 endmodule

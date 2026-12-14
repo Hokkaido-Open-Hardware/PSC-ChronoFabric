@@ -56,6 +56,7 @@ module PSC_ONE_RV32_core #(
     parameter PLE_LOCAL_LANES = 0,
     parameter PLE_BANKED_RF = 0,
     parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
+    parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS        = 32'h1000_C000,
     parameter [ADDR_WIDTH-1:0]  PLE_BASE                = 32'h1000_B000,
     parameter integer PSC_CACHE_2WAY                    = 0,
     parameter integer PSC_CACHE_IO_2WAY                 = 0,
@@ -504,6 +505,7 @@ module PSC_ONE_RV32_core #(
         .ENABLE_PLE          (PLE_SDRAM_LANES != 0 || PLE_LOCAL_LANES != 0),
         .PLE_SDRAM_LANES     (PLE_SDRAM_LANES),
         .PLE_RAM_BASE        (PLE_RAM_BASE),
+        .PLE_GPIO_ADDRESS    (PLE_GPIO_ADDRESS),
         .PLE_BASE            (PLE_BASE)
     ) u_data_dma_ctrl (
         .clock              (clock),

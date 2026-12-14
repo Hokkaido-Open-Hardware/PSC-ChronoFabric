@@ -39,8 +39,10 @@ module PSC_ONE_Chip_sim #(
     output wire [5:0]   led_out,
 
     // ---------------- PSC-FPGA ----------------
+    input wire          PLE_CLK,
     inout wire [31:0]   PLE_GPIO
 );
+
 
     `ifdef PSC_ROBOT_SIM
     // External pull-up and master open-drain driver, resolved with the chip.
@@ -62,14 +64,12 @@ module PSC_ONE_Chip_sim #(
         `ifdef DUMP_VCD
         $display("COCOTB_SIM TOP DUMP_VCD ENABLE");
         $dumpfile("./wave/PSC_ONE_Chip_test.vcd");
-        $dumpvars(1, u_chip);
-        $dumpvars(0, u_chip.u_soc);
+        $dumpvars(0);
         `endif
         `ifdef DUMP_FST
         $display("COCOTB_SIM TOP verilator FST ENABLE");
         $dumpfile("./wave/PSC_ONE_Chip_test.fst");
-        $dumpvars(1, u_chip);
-        $dumpvars(0, u_chip.u_soc);
+        $dumpvars(0);
         `endif
     end
     `endif
@@ -154,6 +154,7 @@ module PSC_ONE_Chip_sim #(
         .PSCONE_LED_OUT      (led_out),
 
         // ---- PSC-FPGA ----
+        .PLE_CLK             (PLE_CLK),
         .PLE_GPIO            (PLE_GPIO)
     );
 

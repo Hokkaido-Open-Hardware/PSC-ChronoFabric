@@ -790,6 +790,8 @@ module PSC_ONE_138K_Chip #(
     ) u_soc (
         // Clock / Reset
         .clock              (clk_x1),
+        .PLE_CLK            (clk_x1),
+        .PLE_GPIO           (),
         .reset_n            (reset_n),
         .cpu_stop           (cpu_stop),
         .sdram_init_fin     (sdram_init_fin),

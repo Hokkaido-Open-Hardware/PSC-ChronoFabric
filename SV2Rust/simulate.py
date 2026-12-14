@@ -8,7 +8,7 @@ import re
 import subprocess
 import tempfile
 
-from benchmark import BENCH, HERE, build_image, simulator
+from benchmark import BENCH, HERE, build_image
 from sv2rust import IDENT, compile_model
 
 ROOT = HERE.parent
@@ -29,7 +29,7 @@ def source_file(name):
     raise ValueError(f"Cannot resolve {name!r}, specify an explicit .sv path")
 
 
-def stimulus(model, ticks):
+def stimulus(model, ticks, *, continuous_count=False):
     rng = random.Random(473)
     for i in range(ticks):
         row = {}
@@ -39,13 +39,15 @@ def stimulus(model, ticks):
                 value = int(i == 0)
             elif name.lower() in ('rst_n', 'reset_n'):
                 value = int(i != 0)
+            elif continuous_count and name == 'en':
+                value = 1
             row[name] = value
         yield row
 
 
 def firmware(work, model, rows, mode):
     (work / 'circuit.rs').write_text(model.rust())
-    (work / 'simulate.rs').write_text((BENCH / 'simulate.rs').read_text())
+    shutil.copyfile(BENCH / 'simulate_soc.rs', work / 'simulate.rs')
     code = [f'static VECTORS: [Inputs; {len(rows)}] = [']
     for row in rows:
         fields = ', '.join(f'p_{n}: {v}' for n, v in row.items())
@@ -154,20 +156,18 @@ def main():
     work = base / "designs" / top
     work.mkdir(parents=True, exist_ok=True)
     print(f'Build: {work}')
-    rows = list(stimulus(model, ticks))
+    continuous_count = source == ROOT / "user_rtl/counter/counter.sv" and top == "counter"
+    rows = list(stimulus(model, ticks, continuous_count=continuous_count))
     firmware(work, model, rows, mode)
     if mode:
         return
     expected = reference(work, source, top, model, rows)
-    print('Running CPU_V1 (Verilator)')
-    sim = simulator(base)
-    # Disable the benchmark PC markers outside the testbench RAM range.
-    with (work / 'trace.log').open('w') as log:
-        subprocess.run([sim, '+IMAGE=fw.mem', '+BEGIN=fffffffc', '+END=fffffff8'],
-                       cwd=work, stdout=log, check=True)
-    trace = (work / 'trace.log').read_text()
-    words = re.findall(r'^OUT ([0-9a-fA-F]+)$', trace, re.M)
+    print('Running PSC_ONE_Chip_sim (CPU_V1, Verilator)')
     stride = sum((len(bits)+31)//32 for bits in model.outputs.values())
+    subprocess.run(['make', '-f', 'Makefile.psc_fpga', 'run_chip',
+                    f'TICKS={ticks}', f'OUTPUT_WORDS={stride}',
+                    f'FPGA_WORK={work}'], cwd=ROOT / 'hardware/sim', check=True)
+    words = (work / 'trace.log').read_text().splitlines()
     if len(expected) != ticks or len(words) != ticks * stride:
         raise ValueError('Incomplete trace, see reference.log and trace.log')
     stream = iter(int(w, 16) for w in words)

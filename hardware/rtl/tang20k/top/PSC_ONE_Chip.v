@@ -113,6 +113,7 @@ module PSC_ONE_Chip #(
     output wire [5:0]   PSCONE_LED_OUT,
 
     // ---------------- PSC-FPGA ----------------
+    input wire          PLE_CLK,
     inout wire [31:0]   PLE_GPIO
 );
 
@@ -596,6 +597,8 @@ module PSC_ONE_Chip #(
     ) u_soc (
         // Clock / Reset
         .clock              (clock_100MHz),
+        .PLE_CLK            (PLE_CLK),
+        .PLE_GPIO           (PLE_GPIO),
         .reset_n            (reset_n),
         .cpu_stop           (cpu_stop),
         .sdram_init_fin     (sdram_init_fin),

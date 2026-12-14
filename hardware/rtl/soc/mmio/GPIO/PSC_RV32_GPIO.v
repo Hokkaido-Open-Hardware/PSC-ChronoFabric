@@ -10,6 +10,7 @@ module PSC_RV32_GPIO #(
 
     /* IO */
     output wire [PIO_DATA_WIDTH-1:0]     PIO_out,
+    output wire [PIO_DATA_WIDTH-1:0]     PIO_oe,
     input wire  [PIO_DATA_WIDTH-1:0]     PIO_in,
 
     // CPU write IF (1clk パルス)
@@ -31,7 +32,9 @@ module PSC_RV32_GPIO #(
 
     // reg
     reg [31:0] PIO_out_reg;
+    reg [31:0] PIO_oe_reg;
     assign PIO_out = PIO_out_reg[PIO_DATA_WIDTH-1:0];
+    assign PIO_oe = PIO_oe_reg[PIO_DATA_WIDTH-1:0];
 
     // ---------------- cpu_valid latch ----------------
     reg     cpu_rvalid_latch;
@@ -51,6 +54,7 @@ module PSC_RV32_GPIO #(
     always @(posedge clock or negedge reset_n) begin
         if (!reset_n) begin
             PIO_out_reg    <= 8'd0;
+            PIO_oe_reg     <= 32'd0;
             cpu_wready <= 1'b0;
         end else begin
             cpu_wready <= 1'b0;
@@ -61,6 +65,10 @@ module PSC_RV32_GPIO #(
                         // enqueue は TX 制御 always が拾う
                         cpu_wready <= 1'b1;
                         PIO_out_reg  <= cpu_wdata[31:0];
+                    end
+                    PIO_ADDRESS + 4: begin
+                        cpu_wready <= 1'b1;
+                        PIO_oe_reg <= cpu_wdata;
                     end
                     default: begin
                         cpu_wready <= 1'b0;
@@ -82,6 +90,10 @@ module PSC_RV32_GPIO #(
                 case (cpu_byte_raddr)
                     PIO_ADDRESS: begin
                         cpu_rdata  <= {24'h0, PIO_in};
+                        cpu_rready <= 1'b1;
+                    end
+                    PIO_ADDRESS + 4: begin
+                        cpu_rdata  <= PIO_oe_reg;
                         cpu_rready <= 1'b1;
                     end
                     default: begin

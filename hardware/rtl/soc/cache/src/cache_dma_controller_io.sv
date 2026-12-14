@@ -54,6 +54,7 @@ module cache_dma_controller_io #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL        = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS         = {ADDR_WIDTH{1'b0}},
+    parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS    = 0,
     parameter [ADDR_WIDTH-1:0]  PLE_BASE            = 32'h1000_B000,
     parameter int PLE_SDRAM_LANES = 0,
     parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
@@ -341,6 +342,7 @@ module cache_dma_controller_io #(
                  ((UART_ADDRESS_RX      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_RX      )) |
                  ((UART_ADDRESS_ST      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_ST      )) |
                  ((UART_ADDRESS_CT      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == UART_ADDRESS_CT      )) |
+                 (PLE_GPIO_ADDRESS != 0 && (addr_mmio_masked == PLE_GPIO_ADDRESS || addr_mmio_masked == PLE_GPIO_ADDRESS + 4 || addr_mmio_masked == PLE_GPIO_ADDRESS + 8)) |
                  ((PIO_ADDRESS          != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == PIO_ADDRESS          )) |
                  ((TIMER_WRITE_ADDR     != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == TIMER_WRITE_ADDR     )) |
                  ((TIMER_READ_ADDR      != {ADDR_WIDTH{1'b0}}) && (addr_mmio_masked == TIMER_READ_ADDR      )) |

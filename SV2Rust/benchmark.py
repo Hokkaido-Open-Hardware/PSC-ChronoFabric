@@ -20,11 +20,12 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def simulator(work):
+def simulator(work, wave_file=None):
     src = HERE.parent / 'hardware/rtl/soc/cpu_v1/src'
     pkg = src / 'PSC_Types.sv'
+    trace_args = ['--trace-fst', '-DPSC_CAPTURE_WAVE'] if wave_file else []
     with (work / 'verilator.log').open('w') as log:
-        run(['verilator', '--binary', '--timing', '-Wno-fatal', '-j', '4', '--Mdir', work/'obj',
+        run(['verilator', '--binary', '--timing', '-Wno-fatal', '-j', '4', *trace_args, '--Mdir', work/'obj',
              '--top-module', 'v1_tb', pkg, *sorted(set(src.glob('*.sv'))-{pkg}), BENCH/'v1_tb.sv'],
             stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, CCACHE_DIR=str(work/'ccache')))
     return work/'obj/Vv1_tb'

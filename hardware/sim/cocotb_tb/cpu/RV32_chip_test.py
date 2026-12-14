@@ -112,6 +112,20 @@ async def generate_clock(dut, period_ns=CLK_PERIOD_NS):
         dut.clock.value = 1
         await Timer(period_ns // 2, unit="ns")
 
+async def generate_ple_gpio(dut, period_ns=CLK_PERIOD_NS):
+    """Drive changing external GPIO inputs and PLE_CLK for waveform visibility."""
+    patterns = (0x00000000, 0xAAAAAAAA, 0x55555555, 0xFFFFFFFF, 0x12345678)
+    dut.PLE_CLK.value = 0
+    dut.PLE_GPIO.value = patterns[0]
+    while True:
+        for value in patterns:
+            dut.PLE_GPIO.value = value
+            await Timer(period_ns * 2, unit="ns")
+            dut.PLE_CLK.value = 1
+            await Timer(period_ns * 2, unit="ns")
+            dut.PLE_CLK.value = 0
+            await Timer(period_ns * 2, unit="ns")
+
 # ------------------------------------------------
 # reset dut
 # ------------------------------------------------
@@ -202,6 +216,7 @@ async def RV32IS_chip_test1(dut):
     # ---- clock, rst ----
     cocotb.start_soon(generate_clock(dut, CLK_PERIOD_NS))
     await reset_dut(dut)
+    cocotb.start_soon(generate_ple_gpio(dut, CLK_PERIOD_NS))
 
     # ---- SDRAM init level wait (timeout 付き) ----
     ok_init = await wait_level(dut.u_chip.sdram_init_fin, 1, dut.clock, timeout_cycles=SDRAM_INIT_TIMEOUT)
