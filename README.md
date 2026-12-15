@@ -6,6 +6,8 @@
 
 その計算を担当するのが、RISC-V を採用した CPU_V1 です。専用アクセラレータ **PSC Logic Engine（PLE）** は、**VLIW（Very Long Instruction Word、超長命令語）** 方式で回路の演算を並列に処理します。VLIW は、同時に進められる複数の演算を一つの命令に束ねる方式です。PLE の評価構成では、**1 基の PLE に最大 8 基の演算器（PE）** を備え、最大 8 演算を同時に実行します。過去の図や資料では、旧名称の「PSC-FPGA」を使っています。
 
+[![Phase 4B の構成図。RISC-V CPU が PLE を制御し、最大 8 基の演算器が回路の次の状態を計算する。](docs/PSC-FPGA.png)](docs/PSC-FPGA.png)
+
 ## 2. 開発の背景と目的
 
 機器の制御では、「入力によってどんな結果が出るか」と「その結果がいつ出るか」の両方が重要です。たとえばセンサーの値を一定間隔で読み取るなら、次の読み取りまでに今回の処理を終える必要があります。
@@ -63,9 +65,7 @@ SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使�
 
 ### 図で追う、回路の 1 tick
 
-[![Phase 4B の構成図。CPU_V1 が MMIO で PLE を制御し、最大 8 基の演算器が次の状態を計算する。右側に対応演算、状態更新の手順、RTL シミュレーション結果を示す。](docs/PSC-FPGA.png)](docs/PSC-FPGA.png)
-
-[構成図の原画像を開く（3072 × 2048）](docs/PSC-FPGA.png) · [CPU_V1 の RTL](hardware/rtl/soc/cpu_v1/) · [PLE の RTL](hardware/rtl/accelerator/ple/src/)
+[概要の構成図](#1-プロジェクト概要) · [構成図の原画像を開く（3072 × 2048）](docs/PSC-FPGA.png) · [CPU_V1 の RTL](hardware/rtl/soc/cpu_v1/) · [PLE の RTL](hardware/rtl/accelerator/ple/src/)
 
 1. **左上｜CPU_V1 が入力を渡す**。32 ビットのメモリマップド I/O（MMIO）を通じて PLE に入力を書き込み、実行を指示します。
 2. **左中央｜VLIW 命令を各 PE に発行する**。PLE は命令の取得（F）、オペランドの準備（P）、演算と書き戻し（E）の 3 段階で処理します。8 PE 構成の図では、命令内の各スロットが PE 0〜7 に対応します。
