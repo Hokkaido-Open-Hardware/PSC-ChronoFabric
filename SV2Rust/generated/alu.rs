@@ -28,6 +28,8 @@ impl Circuit {
     }
     pub fn tick(&mut self) {
     }
+    pub fn finish(&mut self) {
+    }
     pub fn eval_comb(&self) -> Outputs {
         let v0 = (((self.inputs.p_a).wrapping_add((self.inputs.p_b))) as u32 & 0xffffffff);
         let v1 = ((((self.inputs.p_a) == (self.inputs.p_b))) as u32 & 0xffffffff);

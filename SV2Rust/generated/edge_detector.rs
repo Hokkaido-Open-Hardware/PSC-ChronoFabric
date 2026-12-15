@@ -36,6 +36,8 @@ impl Circuit {
         self.r2 = next_r2;
         self.r3 = next_r3;
     }
+    pub fn finish(&mut self) {
+    }
     pub fn eval_comb(&self) -> Outputs {
         Outputs {
             p_rise: (self.r2),

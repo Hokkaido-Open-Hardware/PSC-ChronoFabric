@@ -99,12 +99,28 @@ def main(work):
         output reg [7:0] y); always_comb case (op)
         0: y=a; 1: y=b; 2: y=a|b; 3: y=a&b; endcase endmodule""")
     compare(work, work/'case.sv', 'cases', {})
+    (work/'functions.sv').write_text("""module functions(input [7:0] a,b, output [8:0] y);
+        function [8:0] widen;
+            input [7:0] x;
+            widen = {1'b0, x};
+        endfunction
+        function automatic [8:0] add_pair(input [7:0] x, input [7:0] z);
+            return widen(x) + widen(z);
+        endfunction
+        assign y = add_pair(a,b) ^ add_pair(b,8'd1);
+        endmodule""")
+    compare(work, work/'functions.sv', 'functions', {})
+    for name in ('sequence_fsm', 'muldiv_pipe'):
+        compare(work, RTL/name/(name+'.sv'), name, {})
     # An asynchronous reset changes observable Q before the next rising edge.
     (work/'async.sv').write_text('module async_pair(input clk, rst, input [7:0] d, '
         'output reg [7:0] a,b); always @(posedge clk or posedge rst) '
         "if (rst) begin a<=8'h5a; b<=0; end else begin a<=d; b<=a; end endmodule")
     compare(work, work/'async.sv', 'async_pair', {})
     bad = ['// synthesis translate_off\ninitial q=0;\n// synthesis translate_on\n',
+           'function f(input x); #1 f=x; endfunction assign q=d;',
+           'function f(input x); if(x) return x; return 0; endfunction assign q=f(d);',
+           'function f(output x); x=1; f=0; endfunction assign q=d;',
            'assign q = 1.7;', 'always @(negedge c) q <= d;', 'always @(posedge c or posedge d) q <= 0;',
            'always_comb if (c) q = d;', 'initial q = 1;', 'assign #1 q = d;',
            'assign q = unknown;', "assign q = 1'bx;", 'always @(posedge c) $display("hi");',

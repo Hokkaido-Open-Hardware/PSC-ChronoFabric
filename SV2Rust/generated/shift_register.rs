@@ -30,6 +30,8 @@ impl Circuit {
         let next_r0 = (v1);
         self.r0 = next_r0;
     }
+    pub fn finish(&mut self) {
+    }
     pub fn eval_comb(&self) -> Outputs {
         Outputs {
             p_q: (self.r0),

@@ -32,6 +32,8 @@ impl Circuit {
         let next_r1 = (v3);
         self.r1 = next_r1;
     }
+    pub fn finish(&mut self) {
+    }
     pub fn eval_comb(&self) -> Outputs {
         Outputs {
             p_count: (self.r1),

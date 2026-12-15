@@ -16,13 +16,19 @@ def validate_source(source):
     if any(re.search(r'\b(translate_off|translate_on|full_case|parallel_case)\b', c, re.I) for c in comments):
         raise ValueError('unsupported synthesis directive')
     code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', source, flags=re.S)
+    uncommented = code
     if len(re.findall(r'\bmodule\b', code)) != 1:
         raise ValueError('expected one module per source file')
     edge = (r'\b(?:always_ff|always)\s*@\s*\(\s*posedge\s+(' + IDENT + r')'
             r'(?:\s+or\s+(?:pos|neg)edge\s+' + IDENT + r')?\s*\)')
     if len(set(re.findall(edge, code))) > 1:
         raise ValueError('multiple clock domains')
-    forbidden = (r'`|"|\(\*|\\|\b(initial|final|task|function|assert|assume|cover|'
+    # Yosys inlines value functions before word-cell lowering. Keep the
+    # entire body in the timing and simulation checks, even for unused calls.
+    for body in re.findall(r'\bfunction\b(.*?)\bendfunction\b', code, re.S):
+        if re.search(r'\b(?:static|void|output|ref|inout)\b', body):
+            raise ValueError('expected a value function with input arguments only')
+    forbidden = (r'`|"|\(\*|\\|\b(initial|final|task|assert|assume|cover|'
                  r'casex|casez|unique|priority|always_latch|force|release|wait|'
                  r'fork|specify|real|time|realtime|shortreal|specparam|tri|inout|event|'
                  r'alias|bind|defparam|primitive|property|sequence)\b|'
@@ -36,17 +42,41 @@ def validate_source(source):
     code = re.sub(edge, '', code)
     if re.search(r'[@#]|\balways(?:_ff)?\b', code):
         raise ValueError('unsupported timing or event control')
+    return uncommented
+
+
+def lower_returns(source):
+    """Lower a single trailing return for Yosys versions without SV return."""
+    def lower(match):
+        body = match.group()
+        if not re.search(r'\breturn\b', body):
+            return body
+        header = body.split(';', 1)[0].split('(', 1)[0]
+        name = re.search(r'\b(' + IDENT + r')\s*$', header)
+        tail = re.search(r'\breturn\s*([^;]+);\s*(?:end\s*)?endfunction$', body)
+        if not name or not tail or re.search(r'\breturn\b', body[:tail.start()]):
+            raise ValueError('expected a single trailing function return')
+        prefix = body[:tail.start()]
+        if not re.search(r'(?:;|\bbegin|\bend|\bendcase)\s*$', prefix):
+            raise ValueError('conditional function return is unsupported')
+        return prefix + name[1] + ' =' + body[tail.start()+len('return'):]
+    return re.sub(r'\bfunction\b.*?\bendfunction\b', lower, source, flags=re.S)
 
 
 def elaborate(path, top, params, work):
     if not re.fullmatch(IDENT, top) or any(not re.fullmatch(IDENT, k) for k in params):
         raise ValueError('invalid top or parameter name')
     source = Path(path).read_text()
-    validate_source(source)
+    code = validate_source(source)
+    if re.search(r'\breturn\b', code):
+        source = lower_returns(code)
     (work / 'source.sv').write_text(source)
     overrides = ' '.join(f'-chparam {k} {int(v)}' for k, v in params.items())
+    # Inlined function temporaries may have unused X-valued D inputs.
+    # Check drivers first, then discard dead cells before two-state lowering.
+    cleanup = 'opt_clean;' if re.search(r'\bfunction\b', code) else ''
     script = (f'read_verilog -sv -noautowire source.sv; hierarchy -check -top {top} {overrides}; '
-              'proc -norom; check -assert; write_json model.json')
+              f'proc -norom; check -assert; {cleanup} write_json model.json')
     run = subprocess.run(['yosys', '-Qq', '-p', script], cwd=work, capture_output=True, text=True)
     if run.returncode or run.stderr.strip():
         raise ValueError(run.stderr.strip() or 'Yosys failed')
