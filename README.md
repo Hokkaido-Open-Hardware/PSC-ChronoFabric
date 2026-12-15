@@ -1,81 +1,72 @@
-# PSC-FPGA (PSC-ChronoFabric)
+# PSC-FPGA（PSC-ChronoFabric）
 
-PSC-FPGAは、カスタムRISC-Vプロセッサを中心としたFPGA向けSoCと、その上で動作するソフトウェアを開発するプロジェクトです。主要な開発対象はCPU_V1です。RTL、SoC周辺回路、OS、Rust実行環境、RTLからRustへの変換器を同じリポジトリで管理しています。
+PSC-FPGA は、RISC-V プロセッサ **CPU_V1** と、論理回路の動作を並列に計算する **PSC Logic Engine（PLE）** を組み合わせた FPGA 向け SoC です。
 
-## プロジェクトの構成
+[![PSC-FPGA Phase 4B の構成図。CPU_V1 が MMIO で PLE を制御し、最大8基の演算器が次の状態を計算する。右側に対応演算、状態更新の手順、RTL シミュレーション結果を示す。](docs/PSC-FPGA.png)](docs/PSC-FPGA.png)
 
-| ディレクトリ | 内容 |
-| --- | --- |
-| [hardware](hardware/README.md) | CPU、SoC、メモリ管理、周辺回路、FPGA向け設計、RTLシミュレーション環境 |
-| [software](software/README.md) | PSC-OS、アプリケーション、MicroPython、ソフトウェアテスト |
-| [software/os_rust](software/os_rust/) | PSC-ONE向けRust OS、ボード設定、Rustアプリケーション環境 |
-| [SV2Rust](SV2Rust/README.md) | SystemVerilog回路を`no_std` Rustへ変換するツール、GPIOアダプター、検証・性能評価 |
-| [user_rtl](user_rtl/) | カウンター、ALU、FSM、シフトレジスターなどの回路例とベンチマーク用RTL |
-| [report](report/) | 日付付きの測定・検証レポート |
+[構成図の原画像を開く（3072 × 2048）](docs/PSC-FPGA.png) · [CPU_V1 の RTL](hardware/rtl/soc/cpu_v1/) · [PLE の RTL](hardware/rtl/accelerator/ple/src/) · [Phase 4B の評価レポート](report/20261214_PLE_VLIW_Phase4B.md)
 
-## CPUとSoC
+## 図で追う、回路の 1 tick
 
-CPU_V1はPSC-ONEの主要なCPUコアです。RV32Iを基礎とし、整数乗算・除算、CSR、例外・割り込み、Sv32仮想メモリなどを扱います。SoCには命令・データメモリ経路、キャッシュ、UART、SDカード、ディスプレイなどの周辺回路とアクセラレータが含まれます。詳細は[ハードウェア概要](hardware/README.md)と[CPU_V1のRTL](hardware/rtl/soc/cpu_v1/)を参照してください。
+**1 tick は、対象回路が入力と現在の状態から次の状態を計算し、更新を終えるまでの 1 ステップです。** 図の右下にある `clk/tick` は、この処理に必要なクロック数を表します。
 
-ソフトウェア側にはPSC-OS、Rust OS、ブートコード、ELFアプリケーション、MicroPython環境があります。ビルド方法と各機能の説明は[ソフトウェア概要](software/README.md)から辿れます。
+1. **左上｜CPU_V1 が入力を渡す**<br>
+   CPU_V1 は 32 ビットのメモリマップド I/O（MMIO）を通じて PLE に入力を書き込み、実行を指示します。
+2. **左中央｜複数の演算器が並列に計算する**<br>
+   コンパイラは同時に実行できる演算を 1 行の VLIW 命令にまとめます。PLE は命令の取得（F）、オペランドの準備（P）、演算と書き戻し（E）の 3 段階で処理します。図の PE 0〜7 がそれぞれの演算を担当します。
+3. **左下｜状態をまとめて更新する**<br>
+   現在の状態を State RAM A から読み、次の状態を State RAM B に書きます。すべての計算が終わったところで A と B の役割を入れ替えるため、同じ tick の途中で新旧の状態が混ざりません。
 
-## SV2Rust
+## 右下の性能表の読み方
 
-SV2Rustは対応する単一クロックのSystemVerilog回路を解析し、状態更新と組み合わせ出力を計算するRustライブラリを生成します。生成コードは`no_std`で、ヒープや外部クレートを必要としません。現在の構文対応範囲、API、既知の制約、再現手順は[SV2Rustガイド](SV2Rust/README.md)に記載しています。
+図の数値は **CPU_V1 と PLE の RTL シミュレーション結果** です。たとえば 32 軸モーター制御では、CPU 単独で約 18,988 クロックかかる 1 tick を、8 PE 構成では **1,589 クロック（11.95 倍の高速化）** で処理しました。
 
-既存のカウンターベンチマークに加え、UART TX/RX、SPI、同期FIFO、CPU_V1、CPU_V1＋RAM＋UARTを使ったホスト測定を用意しています。対象RTL、照合方法、性能結果は[実用RTLベンチマーク](SV2Rust/practical/README.md)にあります。[CPU_V1のスカラー回路測定](SV2Rust/results/benchmark.md)も参照できます。
+このうち PLE 内部の演算に 590 クロック、CPU 側の付帯処理に 999 クロックを使っています。4,096 tick にわたり、全出力と全論理状態の一致を確認しています。[1・2・4・8 PE の比較と再現手順](report/20261214_PLE_VLIW_Phase4B.md)も参照できます。
 
-## SystemVerilog回路をCPU_V1で実行する
+**Tang Nano 20K での実装状況**<br>
+図は最大 8 PE の評価構成を示しています。Tang Nano 20K では、内部メモリ版の 1 PE 構成で配置配線まで完了しました。静的タイミング解析の Fmax は 48.611 MHz で、目標の 81 MHz には届いていません。実機動作は未確認です。
 
-[Makefile.psc_fpga](hardware/sim/Makefile.psc_fpga) から、変換したRustの検証とPSC-OS用のアプリ生成を行えます。以下はカウンターの例です。
+[1 PE 版の配置配線結果](report/20261214_PLE_1PE_Tang20K.md) · [2 PE 版の容量と SDRAM 版の設計](report/20261214_PSC_FPGA_work.md) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+
+## 手元で試す
+
+### SystemVerilog のカウンターを CPU_V1 で動かす
+
+[SV2Rust](SV2Rust/README.md) は単一クロックの SystemVerilog 回路を `no_std` Rust に変換します。次の例では CPU_V1 が変換後のプログラムを実行します。図の PLE は使いません。
+
+[必要なツール](SV2Rust/README.md)を準備し、リポジトリ直下から実行します。
 
 ```sh
 cd hardware/sim
 make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter
+```
+
+CPU_V1 の RTL シミュレーションで、元の回路と変換後のプログラムの全出力を 1 tick ごとに比較します。既定は 32 tick です。`TICKS=64` を追加すると 64 tick まで比較できます。
+
+<details>
+<summary>SD カードから Rust 版 PSC-OS を起動して実行する</summary>
+
+同じ `hardware/sim` ディレクトリで、OS とアプリを含む SD イメージを生成・検証します。
+
+```sh
 make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=hogehoge
 ```
 
-- `simulate_FPGA` はCPU_V1のRTL上でRustを実行し、元のSystemVerilogと各tickの全出力を比較します。既定は32 tickで、`TICKS=64` などで変更できます。
-- `sd_FPGA` はRust版PSC-OSとアプリを含むSDイメージを生成・検証します。ELFだけを生成する場合は `elf_FPGA` を使います。
-- `SV_FILE` にはファイルパス、または `user_rtl/*/` 内で一意なファイル名を拡張子なしで指定できます。`TOP` でトップモジュールを指定できます。
-
-上の例では、リポジトリ直下の `tmp/psc_fpga/sd/HOGEHOGE/` にある `KERNEL.MEM`、`USER.MEM`、`HOGEHOGE.ELF` をMBR形式のFAT32パーティションのルートにコピーします。SDカードからRust版PSC-OSを起動し、シェルで次を実行します。
+リポジトリ直下の `tmp/psc_fpga/sd/HOGEHOGE/` から `KERNEL.MEM`、`USER.MEM`、`HOGEHOGE.ELF` を MBR 形式の SD カードの FAT32 パーティション直下にコピーします。起動後、PSC-OS のシェルで実行します。
 
 ```text
 PSC_OS> run_psc_fpga hogehoge
 ```
 
-この手順ではCPU_V1がRustから生成したELFを実行します。PLEのPE数はこのコマンドでは指定しません。必要なツールとSDカードの準備は[SV2Rustガイド](SV2Rust/README.md)を参照してください。
+ELF だけを生成する場合は [Makefile.psc_fpga](hardware/sim/Makefile.psc_fpga) の `elf_FPGA` を使います。
 
-## PLEとTang Nano 20Kの実装状況
+</details>
 
-[PLEのRTL](hardware/rtl/accelerator/ple/src/) はCPU_V1からMMIO（`0x1000_B000`〜`0x1000_B0FF`）で制御します。既定は1 PE、命令512行、状態は各面512語です。[VLIWのRTLシミュレーション](report/20261214_PLE_VLIW_Phase4B.md)では命令領域を16,384行に拡張し、1・2・4・8 PEを比較しました。
+## ソースコードと検証資料
 
-開発元のCPU_V1 SoCでは `PSC_ENABLE_PLE` を定義すると、既定で[SDRAM版](hardware/rtl/accelerator/ple/src/ple_sdram.sv)を使います。`hardware/sim/Makefile.cpu` では `CPU_VERSION=v1 ENABLE_PLE=1` を指定します。命令・形式タグ・状態・初期値・一時レジスタ・入出力はCPUのデータキャッシュ経由で `0x0008_0000`〜`0x0008_A3FF` に配置します。[メモリ配置とテスト手順](report/20261214_PSC_FPGA_work.md#pleのsdram版)を参照してください。
-
-以下は2026年12月14日にGowin EDAで測定した、従来の内部メモリ版SoC全体の結果です。
-
-| 構成 | 到達工程 | Logic | BSRAM | cpu_clk Fmax |
-| --- | --- | ---: | ---: | ---: |
-| 1 PE、命令512行 | 配置配線完了 | 17,420 / 20,736 | 45 / 46 | 48.611 MHz |
-| 2 PE、従来の並列版、命令512行 | 合成で容量超過 | 73,824 / 20,736 | — | — |
-| 2 PE、4バンク版、命令512行 | 合成で容量超過 | 23,820 / 20,736 | — | — |
-
-**1 PE版も目標の81 MHzに対してタイミング未達です。** Fmaxは配置配線後の静的タイミング解析値で、実機動作は未確認です。2 PEの試作版ではレジスタの読み書きを4バンクに分け、競合時に再試行します。シミュレーション8 PEとFPGA 2 PEの自動切り替えは未実装です。SDRAM版のFPGA合成は未実施です。
-
-[1 PE版の合成・配置配線結果](report/20261214_PLE_1PE_Tang20K.md)と[作業メモ・複数PEの規模分析](report/20261214_PSC_FPGA_work.md)に構成差と検証手順をまとめています。
-
-## RV32I RTLの測定例
-
-[user_rtl/RV32I](user_rtl/RV32I/)には小規模RV32Iコアと測定用プログラム、テストベンチがあります。Icarus VerilogとVerilatorを同じ入力で比較した結果は[日付付きレポート](report/20261213_RV32I_benchmark.md)に保存しています。測定条件と、Rust変換器で未対応のメモリ構文もレポートに記載しています。
-
-## 開発と検証
-
-リポジトリルートでSV2Rustの回帰検証と既存カウンターベンチマークを実行できます。
-
-```sh
-python3 SV2Rust/test.py
-python3 SV2Rust/benchmark.py --build /tmp/psc-fpga-benchmark
-```
-
-実用RTLのホスト比較には、Linux上のYosys、Icarus Verilog、Verilator、Rust toolchain、sv2vとRISC-V GNU toolchainが必要です。具体的な依存ツールとコマンドは各ディレクトリのガイドを参照してください。
+| 調べたいこと | 参照先 |
+| --- | --- |
+| CPU、メモリ、周辺回路の構成 | [ハードウェア概要](hardware/README.md) |
+| OS のビルドとアプリの実行 | [ソフトウェア概要](software/README.md) · [Rust 版 PSC-OS](software/os_rust/) |
+| 変換できる回路と検証方法 | [回路例](user_rtl/) · [SV2Rust ガイド](SV2Rust/README.md) |
+| 回路ごとの性能 | [CPU_V1 での測定](SV2Rust/results/benchmark.md) · [ホスト上での比較](SV2Rust/practical/README.md) · [測定レポート一覧](report/) |
