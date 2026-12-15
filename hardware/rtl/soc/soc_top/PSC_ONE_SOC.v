@@ -52,6 +52,7 @@ module PSC_ONE_SOC #(
     parameter ENABLE_SV32_TLB                       = 1'b0,
     parameter ENABLE_RGBZ                           = 1'b0,
     parameter DECODE_RGBZ_MMIO                      = ENABLE_RGBZ,
+    parameter integer PLE_GPIO_WIDTH = 32,
     parameter PLE_PE_COUNT = 2,     // PE = 1,2,4,8
     parameter PLE_BANKED_RF = 0,
     parameter PLE_SDRAM = 1,
@@ -110,7 +111,7 @@ module PSC_ONE_SOC #(
 
     // ------------------ PLE ------------------
     input  wire         PLE_CLK,
-    inout  wire [31:0]  PLE_GPIO,
+    inout  wire [PLE_GPIO_WIDTH-1:0] PLE_GPIO,
 
     // ---------------- Program AXI I/F ----------------
     output wire [ID_WIDTH-1:0]       p_axi_awid,
@@ -836,7 +837,7 @@ module PSC_ONE_SOC #(
     wire [31:0] ple_gpio_oe;
     genvar ple_gpio_pin;
     generate
-        for (ple_gpio_pin = 0; ple_gpio_pin < 32; ple_gpio_pin = ple_gpio_pin + 1) begin : ple_gpio_pins
+        for (ple_gpio_pin = 0; ple_gpio_pin < PLE_GPIO_WIDTH; ple_gpio_pin = ple_gpio_pin + 1) begin : ple_gpio_pins
             assign PLE_GPIO[ple_gpio_pin] = ple_gpio_oe[ple_gpio_pin] ? ple_gpio_out[ple_gpio_pin] : 1'bz;
         end
     endgenerate
@@ -857,7 +858,7 @@ module PSC_ONE_SOC #(
             ple_clk_sync <= ple_clk_meta;
             ple_clk_sync_d <= ple_clk_sync;
             if (ple_clk_sync && !ple_clk_sync_d) begin
-                ple_gpio_input_sample <= PLE_GPIO;
+                ple_gpio_input_sample <= {{(32-PLE_GPIO_WIDTH){1'b0}}, PLE_GPIO};
                 ple_clock_edges <= ple_clock_edges + 1'b1;
             end
         end

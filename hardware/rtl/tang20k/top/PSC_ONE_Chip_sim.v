@@ -40,7 +40,7 @@ module PSC_ONE_Chip_sim #(
 
     // ---------------- PSC-FPGA ----------------
     input wire          PLE_CLK,
-    inout wire [31:0]   PLE_GPIO
+    inout wire [7:0]    PLE_GPIO
 );
 
 

@@ -26,13 +26,10 @@ module ple_sdram #(
     end
 
     // バイトアドレス。命令は最大8スロット×512行、形式は1行1語。
-    localparam TAGS  = BASE + 32'h8000;
-    localparam RAM_A = BASE + 32'h8800;
-    localparam RAM_B = BASE + 32'h9000;
-    localparam SEED  = BASE + 32'h9800;
-    localparam TEMP  = BASE + 32'ha000;
-    localparam PORT  = BASE + 32'ha200;
-    localparam OUTS  = BASE + 32'ha300;
+    // Word offsets from BASE. Each region is aligned to its index range.
+    localparam [13:0] TAGS  = 14'h2000, RAM_A = 14'h2200, RAM_B = 14'h2400,
+                      SEED  = 14'h2600, TEMP  = 14'h2800, PORT  = 14'h2880,
+                      OUTS  = 14'h28c0;
     localparam IMM = 34, LD = 35, ST = 36, OUT = 37, END_OP = 38,
                VECTOR = 39, PAIR = 40, MUL16 = 41, LD_NEXT = 42, IN_PORT = 43, NOP = 63;
 
@@ -43,22 +40,30 @@ module ple_sdram #(
                VECTOR_INIT = 20, VECTOR_MODE = 21, CHECKSUM = 22;
 
     reg [4:0] phase;
-    reg [31:0] code_addr, input_addr, output_addr, state_addr, code_low;
+    // Invalid host cursors stay out of range until the next address write.
+    // Each extra high bit also catches the increment past the last entry.
+    localparam CODE_BITS = 10 + $clog2(PE_COUNT);
+    reg [CODE_BITS:0] code_addr;
+    reg upload_wide;
+    reg [6:0] input_addr;
+    reg [5:0] output_addr;
+    reg [9:0] state_addr;
+    reg [31:0] code_low;
     reg [31:0] ticks, cycles, active, accesses, error, issued, retired;
     reg [31:0] fetch_cycles, exec_cycles, stalls, vector_cycles, flushes;
     reg [8:0] pc, queued_pc, cursor;
     reg [2:0] lane;
     reg busy, queued, bank, wide, second, use_seed, initialized;
     reg [31:0] host_data, previous, reduction;
-    wire [31:0] current_base = bank ? RAM_B : RAM_A;
-    wire [31:0] next_base = bank ? RAM_A : RAM_B;
-    wire [31:0] upload = {2'b00, code_addr[30:1]};
-    wire [31:0] upload_pc = code_addr[31] ? upload / PE_COUNT : upload;
-    wire [31:0] upload_slot = code_addr[31] ? upload : upload * PE_COUNT;
+    wire [13:0] current_base = bank ? RAM_B : RAM_A;
+    wire [13:0] next_base = bank ? RAM_A : RAM_B;
+    wire [31:0] upload = 32'(code_addr[CODE_BITS:1]);
+    wire [31:0] upload_pc = upload_wide ? upload / PE_COUNT : upload;
+    wire [31:0] upload_slot = upload_wide ? upload : upload * PE_COUNT;
 
     // パケットと演算中のオペランドだけをフリップフロップに保持する。
     reg [64*PE_COUNT-1:0] packet;
-    reg [32*PE_COUNT-1:0] arg_a, arg_b, arg_c, old_word, seed_word, result;
+    reg [32*PE_COUNT-1:0] arg_a, arg_b, arg_c, old_word, result;
     wire [63:0] insn = packet[63:0];
     wire [63:0] slot = packet[lane*64 +: 64];
     wire [5:0] op = insn[63:58];
@@ -70,25 +75,41 @@ module ple_sdram #(
     wire [28:0] half_op = second || lane != 0 ? insn[28:0] : insn[57:29];
     wire [5:0] fn = bundle ? slot[63:58] : op;
     wire [31:0] lane_no = {29'd0, lane};
-    wire [31:0] position = {23'd0, cursor};
-    wire [31:0] index = bundle ? slot[31:0] : vector_op ? position * imm[23:16] + lane_no : imm;
+    // DECODE checks all state indices before any memory request.
+    wire [8:0] vector_index = PE_COUNT == 1 ? cursor * imm[23:16] : cursor + 9'(lane);
+    wire [8:0] index = bundle ? slot[8:0] : vector_op ? vector_index : imm[8:0];
     wire [31:0] count = {16'd0, imm[15:0]};
     wire [31:0] last_word = (count - 1) * imm[23:16];
-    wire [31:0] lanes = bundle ? PE_COUNT : pair_op && PE_COUNT > 1 ? 2 :
-                        vector_op ? (count - position < PE_COUNT ? count - position : PE_COUNT) : 1;
-    wire last_lane = lane_no + 32'd1 >= lanes;
+    // Multi-lane vectors require unit stride, so the bound needs no multiply.
+    wire invalid_vector_span = PE_COUNT > 1 ? (imm[23:16] != 1 || count > 512) :
+                               (imm[23:16] == 0 || last_word >= 512);
+    // DECODE guarantees 1..512 words and cursor advances by whole groups.
+    wire [9:0] remaining = count[9:0] - {1'b0, cursor};
+    wire [3:0] vector_lanes = remaining < 10'(PE_COUNT) ? remaining[3:0] : 4'(PE_COUNT);
+    wire [3:0] lanes = bundle ? 4'(PE_COUNT) : pair_op && PE_COUNT > 1 ? 4'd2 :
+                       vector_op ? vector_lanes : 4'd1;
+    wire last_lane = {1'b0, lane} + 4'd1 >= lanes;
     wire [31:0] a = arg_a[lane*32 +: 32];
     wire [31:0] b = arg_b[lane*32 +: 32];
     wire [31:0] old = old_word[lane*32 +: 32];
     wire [31:0] value = result[lane*32 +: 32];
 
-    function automatic [31:0] scalar(input [5:0] id);
-        scalar = id >= 48 ? PORT + 4 * id[3:0] : TEMP + 4 * id;
-    endfunction
-
-    function automatic [31:0] operand(input [7:0] id);
-        operand = id[7] ? PORT + 4 * id[5:0] : TEMP + 4 * id[6:0];
-    endfunction
+    // Select a source register before translating its ID to a memory region.
+    wire [7:0] bundle_src = phase == READ_A ? slot[45:38] :
+                            phase == READ_B ? slot[37:30] : slot[29:22];
+    wire [5:0] scalar_src = phase == READ_A ? (pair_op ? half_op[11:6] : insn[46:41]) :
+                            phase == READ_B ? (pair_op ? half_op[5:0] : insn[40:35]) :
+                                              insn[34:29];
+    wire direct_port = phase == READ_A && op == IN_PORT;
+    wire src_is_port = bundle ? bundle_src[7] : direct_port || scalar_src >= 48;
+    wire [6:0] src_index = bundle ? (src_is_port ? {1'b0, bundle_src[5:0]} : bundle_src[6:0]) :
+                           direct_port ? {1'b0, imm[5:0]} :
+                           src_is_port ? {3'b0, scalar_src[3:0]} : {1'b0, scalar_src};
+    // FETCH always starts at lane zero and advances at most PE_COUNT-1.
+    wire [11:0] fetch_slot = (12'(pc) << $clog2(PE_COUNT)) |
+                             (12'(lane) & 12'(PE_COUNT-1));
+    reg [13:0] word_offset;
+    assign mem_addr = BASE + {16'b0, word_offset, 2'b00};
 
     // 全スロットを検査してから最初の書き込みを許可する。
     wire [5:0] opcode [0:PE_COUNT-1];
@@ -118,8 +139,7 @@ module ple_sdram #(
         ((op <= LD || op == LD_NEXT || op == MUL16) && dest >= 48) ||
         (pair_op && (insn[57:52] > 18 || insn[28:23] > 18 ||
                      insn[46:41] >= 48 || insn[17:12] >= 48)) ||
-        (vector_op && (count == 0 || imm[23:16] == 0 || last_word >= 512 ||
-                       (PE_COUNT > 1 && imm[23:16] != 1) || insn[46:41] > 33));
+        (vector_op && (count == 0 || invalid_vector_span || insn[46:41] > 33));
 
     for (genvar g = 0; g < PE_COUNT; g++) begin : pe
         wire [63:0] u = packet[g*64 +: 64];
@@ -130,18 +150,27 @@ module ple_sdram #(
         wire [31:0] feed;
         if (g == 0) assign feed = previous;
         else assign feed = old_word[(g-1)*32 +: 32];
+        // Instruction fields settle during operand reads, before EXEC.
+        reg [5:0] exec_op;
+        reg exec_vector;
+        reg [31:0] exec_mask;
+        always @(posedge clock) begin
+            exec_op <= alu_op;
+            exec_vector <= vector_op;
+            exec_mask <= vector_op ? (imm[24] && remaining == 10'(g + 1) ?
+                                      32'hffff : 32'hffff_ffff) :
+                                     (32'hffff_ffff >> (5'd31 - width_m1));
+        end
         wire [31:0] y;
         ple_pe alu (
-            .op (alu_op),
-            .a  (vector_op ? old_word[g*32 +: 32] : arg_a[g*32 +: 32]),
-            .b  (vector_op ? feed : arg_b[g*32 +: 32]),
+            .op (exec_op),
+            .a  (exec_vector ? old_word[g*32 +: 32] : arg_a[g*32 +: 32]),
+            .b  (exec_vector ? feed : arg_b[g*32 +: 32]),
             .c  (arg_c[g*32 +: 32]),
             .y  (y)
         );
-        wire [31:0] v = use_seed ? seed_word[g*32 +: 32] : y;
-        assign calculated[g] = vector_op ?
-            (imm[24] && position + g == count - 1 ? v & 32'hffff : v) :
-            y & (32'hffff_ffff >> (31 - width_m1));
+        wire [31:0] v = exec_vector && use_seed ? arg_a[g*32 +: 32] : y;
+        assign calculated[g] = v & exec_mask;
         assign opcode[g] = u[63:58];
         assign arithmetic[g] = opcode[g] < IMM || opcode[g] == MUL16;
         assign state_op[g] = opcode[g] == ST || opcode[g] == LD || opcode[g] == LD_NEXT;
@@ -185,64 +214,60 @@ module ple_sdram #(
     always @* begin
         mem_valid = 1;
         mem_write = 0;
-        mem_addr  = BASE;
+        word_offset = 0;
         mem_wdata = wdata;
         case (phase)
             CLEAR_OUT: begin
                 // ブート中は自発的にキャッシュを起動しない。
                 mem_valid = initialized || valid;
-                mem_addr = OUTS;
+                word_offset = OUTS;
                 mem_write = 1;
                 mem_wdata = 0;
             end
             HOST: begin
                 mem_write = wr;
                 case (addr)
-                    28: mem_addr = PORT + 4 * input_addr[5:0];
-                    36: mem_addr = OUTS + 4 * output_addr[5:0];
-                    80: mem_addr = SEED + 4 * state_addr[8:0];
-                    default: mem_addr = current_base + 4 * state_addr[8:0];
+                    28: word_offset = PORT | 14'(input_addr[5:0]);
+                    36: word_offset = OUTS | 14'(output_addr[5:0]);
+                    80: word_offset = SEED | 14'(state_addr[8:0]);
+                    default: word_offset = current_base | 14'(state_addr[8:0]);
                 endcase
             end
             HOST_SEED: begin
                 mem_write = 1;
-                mem_addr = SEED + 4 * state_addr[8:0];
+                word_offset = SEED | 14'(state_addr[8:0]);
             end
             PUT_LO, PUT_HI: begin
                 mem_write = 1;
-                mem_addr = BASE + 8 * upload_slot + (phase == PUT_HI ? 4 : 0);
+                word_offset = {1'b0, upload_slot[11:0], phase == PUT_HI};
                 if (phase == PUT_LO) mem_wdata = code_low;
             end
             PUT_TAG: begin
                 mem_write = 1;
-                mem_addr = TAGS + 4 * upload_pc;
-                mem_wdata = {31'd0, code_addr[31]};
+                word_offset = TAGS | 14'(upload_pc[8:0]);
+                mem_wdata = {31'd0, upload_wide};
             end
-            FETCH_TAG: mem_addr = TAGS + 4 * pc;
+            FETCH_TAG: word_offset = TAGS | 14'(pc);
             FETCH_LO, FETCH_HI:
-                mem_addr = BASE + 8 * (pc * PE_COUNT + lane_no) + (phase == FETCH_HI ? 4 : 0);
-            VECTOR_INIT: mem_addr = PORT;
-            VECTOR_MODE: mem_addr = PORT + 4;
-            READ_A: mem_addr = bundle ? operand(slot[45:38]) : pair_op ? scalar(half_op[11:6]) :
-                               op == IN_PORT ? PORT + 4 * imm[5:0] : scalar(insn[46:41]);
-            READ_B: mem_addr = bundle ? operand(slot[37:30]) :
-                               scalar(pair_op ? half_op[5:0] : insn[40:35]);
-            READ_C: mem_addr = bundle ? operand(slot[29:22]) : scalar(insn[34:29]);
-            READ_OLD: mem_addr = (fn == LD_NEXT ? next_base : current_base) + 4 * index;
-            READ_SEED: mem_addr = SEED + 4 * index;
+                word_offset = {1'b0, fetch_slot, phase == FETCH_HI};
+            VECTOR_INIT: word_offset = PORT;
+            VECTOR_MODE: word_offset = PORT | 14'd1;
+            READ_A, READ_B, READ_C: word_offset = (src_is_port ? PORT : TEMP) | 14'(src_index);
+            READ_OLD: word_offset = (fn == LD_NEXT ? next_base : current_base) | 14'(index);
+            READ_SEED: word_offset = SEED | 14'(index);
             STORE: begin
                 mem_valid = fn != NOP;
                 mem_write = 1;
-                mem_addr = bundle ? TEMP + 4 * slot[52:46] :
-                           pair_op ? TEMP + 4 * half_op[17:12] : TEMP + 4 * dest;
+                word_offset = bundle ? TEMP | 14'(slot[52:46]) :
+                           pair_op ? TEMP | 14'(half_op[17:12]) : TEMP | 14'(dest);
                 mem_wdata = value;
                 case (fn)
                     ST, VECTOR: begin
-                        mem_addr = next_base + 4 * index;
+                        word_offset = next_base | 14'(index);
                         if (fn == ST) mem_wdata = !bundle && insn[34] && b == 0 ? old : a;
                     end
                     OUT: begin
-                        mem_addr = OUTS + 4 * {26'd0, (bundle ? slot[51:46] : dest)};
+                        word_offset = OUTS | 14'(bundle ? slot[51:46] : dest);
                         mem_wdata = a;
                     end
                     IMM: mem_wdata = slot[31:0];
@@ -253,7 +278,7 @@ module ple_sdram #(
             end
             CHECKSUM: begin
                 mem_write = 1;
-                mem_addr = OUTS;
+                word_offset = OUTS;
                 mem_wdata = {16'd0, reduction[31:16] ^ reduction[15:0]};
             end
             default: mem_valid = 0;
@@ -271,6 +296,7 @@ module ple_sdram #(
             phase         <= CLEAR_OUT;
             initialized   <= reset_n;
             code_addr     <= 0;
+            upload_wide   <= 0;
             code_low      <= 0;
             input_addr    <= 0;
             output_addr   <= 0;
@@ -299,11 +325,14 @@ module ple_sdram #(
                             queued_pc <= wdata[8:0];
                         end else error <= 1;
                     end
-                    24: input_addr <= wdata;
+                    24: input_addr <= {|wdata[31:6], wdata[5:0]};
                     28: if (input_addr < 64) input_addr <= input_addr + 1;
                         else error <= 2;
-                    32: output_addr <= wdata;
-                    40: code_addr <= wdata;
+                    32: output_addr <= wdata[5:0];
+                    40: begin
+                        upload_wide <= wdata[31];
+                        code_addr <= {|wdata[30:CODE_BITS], wdata[CODE_BITS-1:0]};
+                    end
                     44: begin
                         if (upload_pc >= 512) error <= 3;
                         else begin
@@ -311,7 +340,7 @@ module ple_sdram #(
                             code_addr <= code_addr + 1;
                         end
                     end
-                    48: state_addr <= wdata;
+                    48: state_addr <= {|wdata[31:9], wdata[8:0]};
                     52, 80: if (state_addr < 512) state_addr <= state_addr + 1;
                             else error <= 4;
                     default: error <= 5;
@@ -412,7 +441,8 @@ module ple_sdram #(
                     old_word[lane*32 +: 32] <= mem_rdata;
                     if (vector_op && use_seed) phase <= READ_SEED;
                 end
-                READ_SEED: if (mem_done) seed_word[lane*32 +: 32] <= mem_rdata;
+                // VECTOR skips READ_A, so its seed can reuse the A register.
+                READ_SEED: if (mem_done) arg_a[lane*32 +: 32] <= mem_rdata;
                 EXEC: begin
                     for (integer j = 0; j < PE_COUNT; j++)
                         result[j*32 +: 32] <= calculated[j];
@@ -422,12 +452,12 @@ module ple_sdram #(
                         accesses <= accesses + $countones(state_op);
                     end else if (vector_op) begin
                         vector_cycles <= vector_cycles + 1;
-                        active <= active + lanes;
-                        accesses <= accesses + lanes * 2;
+                        active <= active + 32'(lanes);
+                        accesses <= accesses + 32'(lanes) * 2;
                     end else if (op == LD || op == LD_NEXT || op == ST)
                         accesses <= accesses + 1;
                     else if (op != IMM && op != OUT && op != IN_PORT)
-                        active <= active + lanes;
+                        active <= active + 32'(lanes);
                     phase <= STORE;
                 end
                 STORE: if (fn == NOP || mem_done) begin
@@ -438,7 +468,7 @@ module ple_sdram #(
                         if (pair_op && PE_COUNT == 1 && !second) begin
                             second <= 1;
                             phase <= READ_A;
-                        end else if (vector_op && position + PE_COUNT < count) begin
+                        end else if (vector_op && remaining > 10'(PE_COUNT)) begin
                             cursor <= cursor + 9'(PE_COUNT);
                             previous <= old;
                             phase <= READ_C;

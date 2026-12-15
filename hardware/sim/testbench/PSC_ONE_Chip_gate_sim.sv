@@ -29,7 +29,6 @@ module PSC_ONE_Chip_gate_sim #(
         .sys_clk(clock), .sys_reset(rst),
         .UART_RXD(uart_rx), .UART_TXD(uart_tx),
         .PSCONE_SW1(1'b1), .PSCONE_SW2(1'b1),
-        .I2S_SCK(), .I2S_WS(), .I2S_LR(), .I2S_SD(1'b0),
         .SD_D3(sd_cs), .SD_CLK(sd_sck), .SD_CMD(sd_mosi), .SD_D0(sd_miso),
         .O_sdram_clk(sdram_clk), .O_sdram_cke(sdram_cke),
         .O_sdram_cs_n(sdram_cs_n), .O_sdram_ras_n(sdram_ras_n),

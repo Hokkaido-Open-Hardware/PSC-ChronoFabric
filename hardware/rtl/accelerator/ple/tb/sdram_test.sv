@@ -85,6 +85,7 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
     cache_dma_controller_io #(
         .PSC_CACHE_IO_2WAY (WAYS),
         .TAGLSB (8),
+        .PLE_BASE (MMIO),
         .PLE_SDRAM_LANES (PE_COUNT)
     ) dut (.*);
 
@@ -240,6 +241,27 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         write_word(20, 0);
         check(36, 0);
         check(72, 6);
+
+        // 短縮したアドレスカウンタが最終番地の次で先頭へ戻らないこと。
+        write_word(12, 1);
+        write_word(24, 63);
+        write_word(28, 7);
+        check(72, 0);
+        write_word(28, 9);
+        check(72, 2);
+        write_word(48, 511);
+        write_word(52, 17);
+        write_word(52, 18);
+        check(72, 4);
+        write_word(40, 32'h8000_0000 + 1024 * PE_COUNT - 2);
+        emit(64'h01234567_89abcdef);
+        access_word(0, BASE + 4096 * PE_COUNT - 4, 32'h01234567);
+        emit(64'hdeadbeef_87654321);
+        check(72, 3);
+        write_word(12, 1);
+        write_word(40, 32'hffff_0000);
+        emit(64'hdeadbeef_87654321);
+        check(72, 3);
 
         // CPUから書いた値をクリア前にSDRAMへ退避し、再充填して照合する。
         access_word(1, BASE + 'ha300, 32'h87654321);

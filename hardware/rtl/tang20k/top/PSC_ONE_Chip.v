@@ -7,7 +7,7 @@
 //  Brief
 //      PSC-ONE プロジェクト向け SoC トップレベルモジュール。
 //      RV32 CPU コア、SDRAM コントローラ、キャッシュ、Boot ROM、
-//      UART、Timer、LCD、SD Card、I2S、および SynapEngine AI
+//      UART、Timer、LCD、SD Card、および SynapEngine AI
 //      アクセラレータを統合する。
 //
 //      本モジュールは FPGA 実装およびシミュレーションの双方を対象とし、
@@ -24,7 +24,6 @@
 //      - Timer
 //      - LCD Controller
 //      - SD Card Interface
-//      - I2S Audio Interface
 //      - SynapEngine AI Accelerator
 //
 //  Notes
@@ -60,11 +59,13 @@ module PSC_ONE_Chip #(
     input wire          PSCONE_SW1,
     input wire          PSCONE_SW2,
 
+`ifdef COCOTB_SIM
     // ------------------ I2S ------------------
     output  wire        I2S_SCK,
     output  wire        I2S_WS,
     output  wire        I2S_LR,
     input  wire         I2S_SD,
+`endif
 
     // ---- SD-CARD I/F ----
     output wire         SD_D3,
@@ -114,7 +115,7 @@ module PSC_ONE_Chip #(
 
     // ---------------- PSC-FPGA ----------------
     input wire          PLE_CLK,
-    inout wire [31:0]   PLE_GPIO
+    inout wire [7:0]    PLE_GPIO
 );
 
     // --------------------------------
@@ -588,6 +589,7 @@ module PSC_ONE_Chip #(
     // PSC-ONE SOC TOP
     //==========================================================
     PSC_ONE_SOC #(
+        .PLE_GPIO_WIDTH      (8),
         .PSC_CACHE_2WAY     (PSC_CACHE_2WAY),
         .PSC_CACHE_IO_2WAY  (PSC_CACHE_IO_2WAY),
         .CLK_FREQ           (CLK_FREQ),
@@ -621,11 +623,18 @@ module PSC_ONE_Chip #(
         .PSCONE_SW1         (PSCONE_SW1),
         .PSCONE_SW2         (PSCONE_SW2),
 
+`ifdef COCOTB_SIM
         // I2S
         .I2S_SCK            (I2S_SCK),
         .I2S_WS             (I2S_WS),
         .I2S_LR             (I2S_LR),
         .I2S_SD             (I2S_SD),
+`else
+        .I2S_SCK(),
+        .I2S_WS(),
+        .I2S_LR(),
+        .I2S_SD(1'b0),
+`endif
 
         // SD Card
         .SD_D3              (SD_D3),
