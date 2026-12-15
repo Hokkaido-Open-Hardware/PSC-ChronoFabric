@@ -74,14 +74,25 @@ def build_app(work, mode):
     os_dir = ROOT / 'software/os_rust'
     board = os_dir / 'src/board/psc_one'
     shutil.copyfile(os_dir / 'src/kernel/syscall.rs', work / 'syscall.rs')
+    # Default to the PSC-ONE board parameter. PLL overrides must match the bitstream.
+    top = (ROOT / 'hardware/rtl/tang20k/top/PSC_ONE_Chip.v').read_text()
+    mhz = re.search(r'parameter\s+integer\s+CLK_FREQ\s*=\s*(\d+)', top)
+    hz = int(os.environ['CPU_CLOCK_HZ']) if 'CPU_CLOCK_HZ' in os.environ else (
+        int(mhz[1]) * 1_000_000 if mhz else 0)
+    if not 0 < hz < 2**32:
+        raise ValueError('Set CPU_CLOCK_HZ to the CPU clock in Hz')
+    (work / 'clock.rs').write_text(f'const CPU_CLOCK_HZ: u32 = {hz};')
+    shutil.copyfile(BENCH / 'timing.rs', work / 'timing.rs')
     shutil.copyfile(BENCH / 'pscos.rs', work / 'pscos.rs')
     flags = ['rustc', '--edition=2021', '--target=riscv32im-unknown-none-elf',
              '-Copt-level=s', '-Cpanic=abort', '-Ccodegen-units=1']
     subprocess.run([*flags, '--crate-type=rlib', 'circuit.rs'], cwd=work, check=True)
-    subprocess.run([*flags, '-Clto=fat', '-Cstrip=symbols', '-Clink-arg=-L' + str(board),
+    subprocess.run([*flags, '-Clto=fat', '-Clink-arg=--nmagic', '-Cstrip=symbols', '-Clink-arg=-L' + str(board),
                     '-Clink-arg=-T' + str(BENCH / 'pscos.ld'), '--extern',
                     'circuit=libcircuit.rlib', 'pscos.rs', '-o', 'app.elf'], cwd=work, check=True)
-    data = (work / 'app.elf').read_bytes()
+    data = bytearray((work / 'app.elf').read_bytes())
+    data[9:16] = b'PSCTIM1'  # ELF EI_PAD, checked before using the timing ABI
+    (work / 'app.elf').write_bytes(data)
     if len(data) > 32768:
         raise ValueError(f'PSC-OS ELF exceeds 32 KiB ({len(data)} bytes), reduce TICKS')
     dest = work.parents[1] / 'sd' / name

@@ -6,6 +6,10 @@ use crate::{
 };
 /// Keep the image on the shell stack until the synchronous ELF syscall has returned.
 pub fn cmd_run_elf(name: &str) -> Result<i32, i32> {
+    run_image(name, 0, 0)
+}
+
+pub fn run_image(name: &str, flags: u32, hz: u32) -> Result<i32, i32> {
     let mut image = [0u8; FILE_MAX];
     let mut file = File::default();
     file.open(&mut UserSd, name)?;
@@ -21,8 +25,19 @@ pub fn cmd_run_elf(name: &str) -> Result<i32, i32> {
     if actual as usize != size {
         return Err(-4);
     }
-    let (status, exit) =
-        unsafe { syscall(SYS_ELF_RUN, [image.as_ptr() as u32, actual, 0, 0, 0, 0]) };
+    // Reject options on legacy images before executing any application code.
+    if (flags != 0 || hz != 0) && image[..size].get(9..16) != Some(b"PSCTIM1") {
+        print(format_args!(
+            "Timing options require a rebuilt SV2Rust ELF\n"
+        ));
+        return Err(-7);
+    }
+    let (status, exit) = unsafe {
+        syscall(
+            SYS_ELF_RUN,
+            [image.as_ptr() as u32, actual, flags, hz, 0, 0],
+        )
+    };
     if status == 0 {
         Ok(exit as i32)
     } else {

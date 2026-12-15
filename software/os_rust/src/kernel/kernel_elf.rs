@@ -100,6 +100,8 @@ pub unsafe fn elf_run(f: &mut TrapFrame) {
     sync_user_code();
     activate(root);
     *f = TrapFrame::default();
+    f.a0 = SHELL_FRAME.a2;
+    f.a1 = SHELL_FRAME.a4;
     f.sp = USER_STACK_TOP;
     f.sepc = plan.entry;
     f.sstatus = 32;

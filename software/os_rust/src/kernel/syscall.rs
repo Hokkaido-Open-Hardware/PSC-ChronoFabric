@@ -127,3 +127,8 @@ pub const SYS_PRINT_INT: u32             = 101;
 /// a0 points to an ELF file and a1 is its byte length; execution is synchronous.
 /// On return a0 is the loader status and a1 is the program's exit code.
 pub const SYS_ELF_RUN: u32               = 102;
+
+// SYS_ELF_RUN: a2 flags and a4 target Hz become entry a0/a1 for timing ELFs.
+pub const FPGA_BENCH: u32 = 1;
+pub const FPGA_AUTO: u32 = 2;
+pub const FPGA_MONITOR: u32 = 4;

@@ -8,11 +8,14 @@ use crate::fs::fat32::Fat32;
 // Use the user-mode formatter, so shell messages never access privileged UART MMIO.
 macro_rules! out { ($($arg:tt)*) => { print(format_args!($($arg)*)) }; }
 
+#[path = "fpga_args.rs"]
+mod fpga_args;
+
 // Keep each help line beside its command family so additions are easy to review.
 const HELP: &str = concat!(
     "commands:\n",
     "hello | run FILE.ELF | dump [addr] [len] | primes [max]\n",
-    "run_psc_fpga NAME (SD: NAME.ELF)\n",
+    "run_psc_fpga NAME [--bench | [--freq HZ | --auto] [--monitor]]\n",
     "sa_start | robot_control | mic_read count | mic_write count\n",
     "sd_read sector | sd_write sector | fat32_info | fat32_ls\n",
     "fat32_cat FILE | fat32_read FILE | fat32_touch FILE\n",
@@ -26,8 +29,8 @@ const HELP: &str = concat!(
     "exit | quit | q\n",
 );
 
-/// Read at most 31 bytes while continuing to poll active-low board switches.
-fn read_line(line: &mut [u8; 32], previous_switches: &mut u32) -> usize {
+/// Read a bounded command while continuing to poll active-low board switches.
+fn read_line(line: &mut [u8], previous_switches: &mut u32) -> usize {
     let mut length = 0;
     loop {
         // Detect falling edges only: holding a switch must not repeat the message.
@@ -59,9 +62,8 @@ fn read_line(line: &mut [u8; 32], previous_switches: &mut u32) -> usize {
             // Tabs are argument separators; other control bytes are not command text.
             c if c < 32 && c != b'\t' => {}
             c => {
-                // Preserve the C shell limit even though Rust slices need no NUL byte.
                 // Reject the line instead of executing a silently truncated command.
-                if length == 31 {
+                if length == line.len() {
                     out!("\ncommand line too long\n");
                     return 0;
                 }
@@ -225,14 +227,17 @@ fn dispatch(args: &[&str]) -> Result<(), i32> {
         "run" if args.len() == 2 => {
             out!("run: exit {}\n", super::elf_command::cmd_run_elf(args[1])?)
         }
-        "run_psc_fpga" if args.len() == 2 => {
+        "run_psc_fpga" => {
+            let Some((arg, flags, hz)) = fpga_args::parse(&args[1..]) else {
+                out!("usage: run_psc_fpga NAME [--bench | [--freq HZ | --auto] [--monitor]]\n");
+                return Ok(());
+            };
             let mut buf = [0; 12];
-            let name = super::elf_command::fpga_filename(args[1], &mut buf)?;
+            let name = super::elf_command::fpga_filename(arg, &mut buf)?;
             out!("run_psc_fpga: loading {name}\n");
-            let exit = super::elf_command::cmd_run_elf(name)?;
+            let exit = super::elf_command::run_image(name, flags, hz)?;
             out!("run_psc_fpga: exit {exit}\n");
         }
-        "run_psc_fpga" => out!("usage: run_psc_fpga NAME\n"),
         // Keep hexadecimal address/length defaults and the trusted-shell diagnostic ABI.
         "dump" => unsafe {
             call_dump_api(
@@ -398,7 +403,8 @@ pub fn main() -> ! {
     loop {
         out!("\x1b[34mPSC_OS> \x1b[0m");
         // Each prompt starts with fresh storage; no command retains a borrowed token.
-        let mut line = [0; 32];
+        // Allow a full FAT name, a 10-digit frequency and --monitor together.
+        let mut line = [0; 64];
         let n = read_line(&mut line, &mut previous_switches);
         // Reject invalid UTF-8 rather than constructing unchecked Rust strings.
         let Ok(text) = core::str::from_utf8(&line[..n]) else {

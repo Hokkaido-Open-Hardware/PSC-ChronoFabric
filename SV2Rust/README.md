@@ -154,3 +154,56 @@ make -f Makefile.psc_fpga elf_FPGA SV_FILE=counter APP_NAME=hogehoge TICKS=64
 
 この場合は出力先の `HOGEHOGE.ELF` だけをSDカードにコピーする。
 `elf_FPGA` は既存のSDイメージを更新しない。
+
+### 仮想回路のタイミング測定（CPU_V1）
+
+測定には、ユーザーモードから読み出せる `cycle` / `cycleh` を備えた
+CPU_V1、対応する Rust カーネルとシェル、新しく生成した ELF が必要。
+従来の ELF もオプションなしで実行できるが、レポートは出ない。
+シェルは ELF ヘッダーの EI_PAD にある `PSCTIM1` を確認してからオプションを渡す。
+`SYS_ELF_RUN` の a2 と a4 が ELF の開始時に a0（フラグ）と a1（Hz）になる。
+
+ELF 生成時の周波数は Tang 20K トップの `CLK_FREQ`（MHz）を既定にする。
+PLL の実出力やシミュレーション設定が異なる場合は、ビルド時に
+`CPU_CLOCK_HZ` を実際の値に合わせる。自動計測は行わない。
+例えば 10 ns 周期の RTL モデルでは次のように指定する。
+
+```sh
+make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter CPU_CLOCK_HZ=100000000
+```
+
+| PSC-OS コマンド | 動作 |
+|---|---|
+| `run_psc_fpga counter` | 従来の各出力を表示し、最後に集計 |
+| `run_psc_fpga counter --bench` | 入力列を循環して 10,000 tick を測定し、終了 |
+| `run_psc_fpga counter --freq 100000` | 100 kHz を目標に入力列を一巡。指定範囲は 1 Hz から CPU クロックまでの整数 |
+| `run_psc_fpga counter --auto` | 10,000 tick 測定後、回路と入力位置を初期化して Safe Fmax の整数 Hz 切り捨て値で一巡 |
+| `run_psc_fpga counter --monitor` | 自動測定後に連続実行。`--freq 100000` などを併用すると事前測定を省略 |
+
+連続監視は q または Ctrl-C で停止し、結果をまとめて表示する。
+受信確認は 256 tick ごと（256 Hz 未満では毎 tick）。周期指定時は各 tick の UART 出力を抑制する。
+入力列を繰り返すときは列に含まれるリセット信号も繰り返す。
+
+測定区間は入力ベクトル取得から状態更新と出力値の取り出しまで。
+OS の ELF は Rust 回路専用で、別のシミュレータ用 PLE MMIO や外部 GPIO は使用しない。
+割り込みとカウンタ読み出しコストを含む。起動時に 16 組の連続読み出しの最小差を表示する。
+統計処理、周期待ち、UART 表示は E2E の外に置く。
+周期の端数は累積して待ち時間を補正し、遅れた場合は完了時点から再同期する。
+違反は開始遅延と実行時間の和が整数クロック予算を超えた場合に記録し、最大超過の tick を 1 始まりで示す。
+判定は E2E 最大値から算出するため、判定が PASS でも開始遅延による違反は起こり得る。
+
+Safe Fmax は観測した最遅 tick の周波数から 20% を差し引いた値（`bench/timing.rs` の `MARGIN`）。
+未観測の最悪時間や配置配線後の物理 Fmax を保証しない。ホストでの計算・引数テストはリポジトリ直下から実行する。
+
+```sh
+mkdir -p tmp
+rustc --edition 2021 --test SV2Rust/bench/timing_test.rs -o tmp/timing_test
+tmp/timing_test --nocapture
+```
+
+CPU_V1 の CSR 桁上がりテストでは、命令コミット停止中のカウントと既存モニターの読み出しも確認する。
+
+```sh
+iverilog -g2012 -s cycle_tb -o tmp/cycle_tb hardware/rtl/soc/cpu_v1/src/Csr.sv SV2Rust/bench/cycle_tb.sv
+vvp tmp/cycle_tb
+```

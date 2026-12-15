@@ -259,6 +259,13 @@ module Csr (
         end
     end
 
+    // Free-running read-only user cycle counter, independent of commit stalls.
+    logic [63:0] cycle_count;
+    always_ff @(posedge clock or negedge reset_n) begin
+        if (!reset_n) cycle_count <= 64'd0;
+        else cycle_count <= cycle_count + 64'd1;
+    end
+
     // ---------------- read mux ----------------
     function automatic logic [31:0] csr_read_mux(input logic [11:0] a);
         begin
@@ -289,6 +296,8 @@ module Csr (
                 // SynapEngine
                 12'h7C8: csr_read_mux = csr_SA_STATUS;
                 // CPU Monitor
+                12'hC00: csr_read_mux = cycle_count[31:0];
+                12'hC80: csr_read_mux = cycle_count[63:32];
                 12'hBC4: csr_read_mux = in_CPU_MON_CYCLE;
 
                 default: csr_read_mux = 32'b0;
