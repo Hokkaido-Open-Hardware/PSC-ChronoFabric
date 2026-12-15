@@ -39,8 +39,10 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 ## 6. 性能評価と実機動作実績
 
 - **シミュレーション**では、32 軸モーター制御の回路を PLE の演算器 8 基で計算すると、CPU 単独の場合の約 12 倍の速さで 1 tick を処理できました。この比較は同じ回路と入力を使った特定の試験の結果です。[Phase 4B の評価レポート](report/20261214_PLE_VLIW_Phase4B.md)
-- **FPGA 向けの設計評価**では、演算器 1 基の構成で Tang Nano 20K 上の回路と配線を決める工程まで完了しました。設計ツールが算出した CPU クロックの上限は 48.611 MHz で、目標の 81 MHz に達していません。この構成の実機動作は未確認です。[1 PE 版の配置配線結果](report/20261214_PLE_1PE_Tang20K.md)
-- **実機での機能確認**として、Rust 版 PSC-OS の `fabric_run` の実行成功が実機ログに記録されています。SD カード内のファイルを一覧表示する `fat32_ls` も、試験版 `test_1.8.2` で正常動作が報告されています。仮想回路の最高動作周波数は実機で未測定です。[実機の確認記録](report/20261215_fat32_ls.md)
+- **実機**では、Tang Nano 20K 上で CPU_V1 が **60 MHz** の設定で動作しています。Rust 版 PSC-OS で算術・論理演算回路（ALU）を 32 tick 実行し、正常終了を確認しました。このときの処理時間は平均 **703.28 CPU クロック/tick** で、更新周波数に換算すると **85.31 kHz** です。SD カード内のファイルを一覧表示する `fat32_ls` も、試験版 `test_1.8.2` で正常動作が報告されています。[`fabric_run` の実機ログ](#psc-os-での-fabric_run-実機ログ) · [Tang Nano 20K のクロック設定](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [実機の確認記録](report/20261215_fat32_ls.md)
+- **現行構成の設計評価**では、外部メモリ（SDRAM）を使う PLE の演算器 2 基を含めて合成と配置配線が完了しました。CPU の 60 MHz の周期に対して、設計ツールによるタイミング検査で違反はありませんでした。[CPU と PLE の構成](hardware/rtl/soc/soc_top/PSC_ONE_SOC.v)
+
+`report/` へのリンクはローカルの作業レポートを参照します。このディレクトリは Git の管理対象外です。
 
 ## 7. 想定される応用分野
 
@@ -54,7 +56,7 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 対応する SystemVerilog 回路を Rust に変換して CPU_V1 で実行する機能と、PLE に演算を割り当てる仕組みを実装しています。PSC-OS の周波数測定と期限監視は、テスト用の入力列を使う Rust アプリで利用できます。外部クロックに合わせて GPIO に出力する経路は、カウンターを使ってチップのシミュレーションで検証しています。[タイミング測定の操作マニュアル](docs/manual/manual.md) · [GPIO の検証記録](report/2026-12-15-ple-gpio-counter.md)
 
-今後の課題は、複数の演算器を使う構成の FPGA 上での回路規模を抑えることと、実機で入出力を含めた更新周期と期限超過を評価することです。外部メモリ（SDRAM）を使う PLE 版は RTL を実装してシミュレーションで検証しており、合成・実機動作・性能測定は未確認です。[2 PE 版の容量と SDRAM 版の設計](report/20261214_PSC_FPGA_work.md) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使った回路演算の実機での動作・性能は未確認です。今後は、実機で入出力を含めた更新周期と期限超過を評価し、さらに演算器を増やす場合の回路規模を調べます。[2 PE 版の容量と SDRAM 版の設計](report/20261214_PSC_FPGA_work.md) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
 
 ## 技術者向けの詳細
 
@@ -74,12 +76,83 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 図の `clk/tick` は、仮想回路を 1 tick 進めるのに必要な実行基盤のクロック数です。Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[1・2・4・8 PE の比較と再現手順](report/20261214_PLE_VLIW_Phase4B.md)
 
-実行基盤のクロックを 1 GHz と仮定すると、1,589 クロック/tick は約 629.3 kHz の更新周波数に相当します。これは仮定に基づく換算値です。Tang Nano 20K の 48.611 MHz は、内部メモリ版 1 PE の配置配線後の静的タイミング解析で得た `cpu_clk` の Fmax です。[CPU_V1 単独での性能・合成規模・メモリ使用量](SV2Rust/results/benchmark.md) · [1 PE 版の測定条件](report/20261214_PLE_1PE_Tang20K.md)
+実行基盤のクロックを 1 GHz と仮定すると、1,589 クロック/tick は約 629.3 kHz の更新周波数に相当します。これは仮定に基づく換算値です。[CPU_V1 単独での性能・合成規模・メモリ使用量](SV2Rust/results/benchmark.md)
+
+#### Tang Nano 20K の配置配線結果
+
+- **現行の SDRAM 版 2 PE（2026-12-15）**。Gowin の配置配線レポート（`impl/pnr/PSC-ChronoFabric_tr_content.html`）では、CPU クロック `cpu_clk` の設定が **60.000 MHz**、静的タイミング解析の Fmax が **60.264 MHz** です。`cpu_clk` のセットアップ違反とホールド違反はともに 0 件です。
+- **旧内部メモリ版 1 PE（2026-12-14）**。静的タイミング解析の Fmax は **48.611 MHz** で、当時の 81 MHz 制約を満たしていませんでした。この試作版の実機動作は未確認です。[1 PE 版の配置配線結果](report/20261214_PLE_1PE_Tang20K.md)
 
 #### 周波数と期限の検証
 
 - **PSC-OS の Rust 実行経路**では、CPU_V1 の `cycle` / `cycleh` で入力取得から出力取得までの処理を測ります。`--bench` は 10,000 tick を測定し、`--auto` は観測した最長の処理時間に対応する周波数の 80%（Safe Fmax）を目標に設定します。`--freq` で目標を指定でき、`--monitor` で連続実行して期限超過を集計できます。この経路はビルド時に決まる入力列を使います。期限判定には処理の開始遅延も含むため、処理時間に基づく判定が PASS でも期限超過の件数を確認します。[測定区間とレポートの読み方](docs/manual/manual.md#6-レポートの読み方)
-- **チップの RTL シミュレーション**では、CPU を 100 MHz とし、外部クロック `PLE_CLK` の次の立ち上がりまでに CPU が GPIO に結果を書き終えるかを調べました。8 ビットカウンターは約 498.5 kHz で 32 tick、4 レーンの画像処理回路は約 21.7 kHz で 8 tick、所定の入力列で出力の一致と期限内の更新を確認しました。[カウンターの周波数試験](report/2026-12-15-counter-frequency.md) · [画像処理回路の周波数試験](report/2026-12-15-image-processor-frequency.md)
+- **チップの RTL シミュレーション**では、CPU クロックを 100 MHz に設定し、模擬の外部クロック `PLE_CLK` の各周期内に CPU 単独で結果を GPIO へ書き終えるかを調べました。所定の入力列で、8 ビットカウンターは約 498.5 kHz で 32 tick、4 レーンの画像処理回路は約 21.7 kHz で 8 tick の出力が一致し、期限に間に合いました。[カウンターの周波数試験](report/2026-12-15-counter-frequency.md) · [画像処理回路の周波数試験](report/2026-12-15-image-processor-frequency.md)
+
+#### PSC-OS での fabric_run 実機ログ
+
+Tang Nano 20K の CPU_V1（60 MHz）上で Rust 版 PSC-OS の `fabric_run ALU.ELF` を実行したときのログです。CPU が変換後の算術・論理演算回路を実行し、各 tick の出力 `p_y` を表示します。`Average Fmax` は測定した 32 tick の平均処理時間に基づく換算値です。実機で一定周期を保てる上限は、目標周波数を指定した別の試験で評価する項目です。
+
+<details>
+<summary>32 tick の出力とタイミングレポート</summary>
+
+```text
+PSC_OS> fabric_run ALU.ELF
+fabric_run: loading ALU.ELF
+tick 0: Outputs { p_y: 2916670178 }
+tick 1: Outputs { p_y: 0 }
+tick 2: Outputs { p_y: 0 }
+tick 3: Outputs { p_y: 0 }
+tick 4: Outputs { p_y: 0 }
+tick 5: Outputs { p_y: 1517745161 }
+tick 6: Outputs { p_y: 1 }
+tick 7: Outputs { p_y: 0 }
+tick 8: Outputs { p_y: 0 }
+tick 9: Outputs { p_y: 0 }
+tick 10: Outputs { p_y: 1614538279 }
+tick 11: Outputs { p_y: 0 }
+tick 12: Outputs { p_y: 0 }
+tick 13: Outputs { p_y: 0 }
+tick 14: Outputs { p_y: 0 }
+tick 15: Outputs { p_y: 1584497618 }
+tick 16: Outputs { p_y: 0 }
+tick 17: Outputs { p_y: 0 }
+tick 18: Outputs { p_y: 4294967295 }
+tick 19: Outputs { p_y: 0 }
+tick 20: Outputs { p_y: 0 }
+tick 21: Outputs { p_y: 0 }
+tick 22: Outputs { p_y: 0 }
+tick 23: Outputs { p_y: 0 }
+tick 24: Outputs { p_y: 0 }
+tick 25: Outputs { p_y: 1 }
+tick 26: Outputs { p_y: 0 }
+tick 27: Outputs { p_y: 0 }
+tick 28: Outputs { p_y: 1395803511 }
+tick 29: Outputs { p_y: 771130155 }
+tick 30: Outputs { p_y: 1 }
+tick 31: Outputs { p_y: 0 }
+==================================================
+PSC-FPGA Virtual Logic Timing Report
+==================================================
+System Clock       : 60.00 MHz
+Execution Mode     : Rust (E2E)
+Measured Ticks     : 32
+Counter read pair  : 20 clk (included)
+--- Execution Cycles ---
+Min Cycles         : 530 clk/tick
+Avg Cycles         : 703.28 clk/tick
+Max Cycles         : 998 clk/tick
+--- Virtual Clock Frequency ---
+Peak Fmax          : 113.21 kHz
+Average Fmax       : 85.31 kHz
+Worst Fmax         : 60.12 kHz
+Safe Fmax          : 48.10 kHz
+Safety Margin      : 20 %
+Observed virtual timing only. No WCET or physical FPGA Fmax guarantee.
+==================================================
+fabric_run: exit 0
+```
+
+</details>
 
 ### 手元で試す
 
@@ -104,7 +177,7 @@ CPU_V1 の RTL シミュレーションで、元の回路と変換後のプロ�
 同じ `hardware/sim` ディレクトリで、OS とアプリを含む SD イメージを生成・検証します。
 
 ```sh
-make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=hogehoge
+make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=hogehoge CPU_CLOCK_HZ=60000000
 ```
 
 リポジトリ直下の `tmp/psc_fpga/sd/HOGEHOGE/` から `KERNEL.MEM`、`USER.MEM`、`HOGEHOGE.ELF` を MBR 形式の SD カードの FAT32 パーティション直下にコピーします。起動後、PSC-OS のシェルで実行します。
@@ -114,6 +187,14 @@ PSC_OS> fabric_run hogehoge
 ```
 
 ELF だけを生成する場合は [Makefile.psc_fpga](hardware/sim/Makefile.psc_fpga) の `elf_FPGA` を使います。
+
+`CPU_CLOCK_HZ` は FPGA に書き込んだ構成の CPU クロックに合わせます。現在の Tang Nano 20K の RTL での既定値は 60 MHz です。操作マニュアルの 80 MHz は以前の設定です。
+
+実機ログと同じ ALU を試すには、同じディレクトリで次のコマンドを実行します。生成した `ALU.ELF` を SD カードのルートにコピーし、PSC-OS で `fabric_run ALU.ELF` を実行します。
+
+```sh
+make -f Makefile.psc_fpga elf_FPGA SV_FILE=alu APP_NAME=ALU CPU_CLOCK_HZ=60000000 TICKS=32
+```
 
 </details>
 
