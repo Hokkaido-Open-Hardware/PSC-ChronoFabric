@@ -39,6 +39,9 @@
 // Yosys mode
 //`define YOSYS
 
+// PLE_IO_TEST mode
+//`define PLE_IO_TEST
+
 module PSC_ONE_Chip #(
     parameter integer CLK_FREQ           = 60,
     parameter integer SDRAM_ADDR_WIDTH   = 24,
@@ -189,16 +192,16 @@ module PSC_ONE_Chip #(
         .dout       (cpu_stop)
     );   
 
-    // 分周クロック : 0.1MHz
-    wire clk_100k;
+    // 分周クロック : 0.01MHz
+    wire clk_10k;
 
     clk_div #(
         .CLK_IN_HZ  (60_000_000),
-        .CLK_OUT_HZ (100_000)
+        .CLK_OUT_HZ (10_000)
     ) u_clk_div (
         .clk_in  (clock_100MHz),
         .rst_n   (reset_n),
-        .clk_out (clk_100k)
+        .clk_out (clk_10k)
     );
 
     // =========================================================
@@ -584,6 +587,10 @@ module PSC_ONE_Chip #(
     //==========================================================
     // PSC-ONE SOC TOP
     //==========================================================
+`ifdef PLE_IO_TEST
+    // Tang 20K LEDs are active-low. Monitor the low six GPIO pins.
+    assign PSCONE_LED_OUT = ~PLE_GPIO[5:0];
+`endif
     PSC_ONE_SOC #(
         .PLE_GPIO_WIDTH      (8),
         .PSC_CACHE_2WAY     (PSC_CACHE_2WAY),
@@ -595,7 +602,11 @@ module PSC_ONE_Chip #(
     ) u_soc (
         // Clock / Reset
         .clock              (clock_100MHz),
+`ifdef PLE_IO_TEST
+        .PLE_CLK            (clk_10k),
+`else
         .PLE_CLK            (PLE_CLK),
+`endif
         .PLE_GPIO           (PLE_GPIO),
         .reset_n            (reset_n),
         .cpu_stop           (cpu_stop),
@@ -659,7 +670,11 @@ module PSC_ONE_Chip #(
         .PSCONE_TP_TCK      (PSCONE_TP_TCK),
 
         // LED
+`ifdef PLE_IO_TEST
+        .PSCONE_LED_OUT     (),  // Disconnect the normal LED driver.
+`else
         .PSCONE_LED_OUT     (PSCONE_LED_OUT),
+`endif
 
         // =========================================================
         // Program AXI

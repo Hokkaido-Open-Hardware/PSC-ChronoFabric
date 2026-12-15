@@ -63,7 +63,7 @@ module PSC_RV32_FetchUnit #(
 );
 
     logic [31:0] fetch_pc;
-    logic fetch_enb, cpu_state_done;
+    logic fetch_enb;
 `ifndef ENABLE_BRANCH_PREDICT
     typedef enum logic [3:0] {
         IDLE, 
@@ -194,7 +194,6 @@ module PSC_RV32_FetchUnit #(
     end
 
     assign fetch_enb = (fetch_state == FETCH);
-    assign cpu_state_done = (fetch_state == FETCH_W);
 `endif
 
     // =====================================
@@ -207,6 +206,10 @@ module PSC_RV32_FetchUnit #(
     logic [31:0] vaddr, i_paddr;
     logic [31:0] opcode_read_pc;
 
+    logic i_mode_sv32;
+    logic i_page_fault;
+    logic i_mmu_access_fault;
+    wire i_mmu_fault = i_page_fault || i_mmu_access_fault;
     Fetch #(
         .BURST_MODE               (BURST_MODE)
     ) u_fetch(
@@ -256,7 +259,7 @@ module PSC_RV32_FetchUnit #(
         .fetch_enb                (fetch_enb),
         .fetch_done               (fetch_done),
         .fetch_busy               (fetch_busy),
-        .cpu_state_done           (cpu_state_done),
+        .cpu_state_done           (),
         .in_valid                 (opcode_read_valid),
         .in_data                  (opcode_read_data),
         .in_pc                    (opcode_read_pc),
@@ -310,10 +313,6 @@ module PSC_RV32_FetchUnit #(
     // I-MMU
     // =====================================
     // Instruction-side MMU
-    logic i_mode_sv32;
-    logic i_page_fault;
-    logic i_mmu_access_fault;
-    wire i_mmu_fault = i_page_fault || i_mmu_access_fault;
     logic discard_walk;
     // A speculative translation fault waits for retirement of older work.
     // Redirects discard it, including a response arriving after the redirect.
@@ -328,8 +327,12 @@ module PSC_RV32_FetchUnit #(
             i_access_fault <= 1'b0;
             discard_walk <= 1'b1;
         end else begin
-            if (mmu_valid) discard_walk <= 1'b0;
-            if (i_mmu_fault && !discard_walk) begin
+            // A request already in Fetch can issue mmu_valid after a redirect.
+            // Only the next fetch launch reopens fault delivery.
+            if (fetch_enb && !i_pf) discard_walk <= 1'b0;
+            // MMU status can outlive its response. Pair it with mmu_done
+            // before recording the address of the faulting fetch.
+            if (i_mmu_done && i_mmu_fault && !discard_walk) begin
                 i_pf <= 1'b1;
                 i_access_fault <= i_mmu_access_fault;
                 i_fault_vaddr <= vaddr;
@@ -357,7 +360,8 @@ module PSC_RV32_FetchUnit #(
         .mem_addr                 (data_mem_read_address),
         .mem_valid                (data_mem_read_valid),
         .mem_ready                (data_mem_read_ready),
-        .cpu_state_done           (cpu_state_done),
+        // Clear response status after Fetch has sampled the completed walk.
+        .cpu_state_done           (i_mmu_done),
         .sfence_vma               (fifo_flush && is_sfence_vma),
         .paddr                    (i_paddr),
         .page_fault               (i_page_fault),

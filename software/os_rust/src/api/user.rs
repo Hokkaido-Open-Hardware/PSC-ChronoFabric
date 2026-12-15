@@ -3,10 +3,12 @@ use crate::kernel::syscall::*;
 use core::arch::asm;
 /// a3 carries the service number; a0/a1 carry the result pair.
 /// Pointer arguments must satisfy the selected service's buffer contract.
+#[cfg_attr(target_arch = "riscv32", inline(never))]
 pub unsafe fn syscall(number: u32, args: [u32; 6]) -> (u32, u32) {
     let mut a0 = args[0];
     let mut a1 = args[1];
-    asm!("ecall",inout("a0") a0,inout("a1") a1,in("a2") args[2],in("a3") number,in("a4") args[3],in("a5") args[4],in("a6") args[5]);
+    // Keep the RV32 trap instruction at the beginning of a fetch burst.
+    asm!(".balign 32", "ecall",inout("a0") a0,inout("a1") a1,in("a2") args[2],in("a3") number,in("a4") args[3],in("a5") args[4],in("a6") args[5]);
     (a0, a1)
 }
 

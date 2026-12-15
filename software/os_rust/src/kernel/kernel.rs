@@ -137,7 +137,7 @@ pub unsafe extern "C" fn kernel_main(warm: u32) -> ! {
         concat!(
             "PSC_OS Boot Start.........\n",
             "--- memset done ---\n",
-            "Test Ver: test_1.8.0\n",
+            "Test Ver: test_1.8.2\n",
             "\n",
             "  PSC-ONE / PSC-OS\n",
             "  RISC-V Operating System\n",
