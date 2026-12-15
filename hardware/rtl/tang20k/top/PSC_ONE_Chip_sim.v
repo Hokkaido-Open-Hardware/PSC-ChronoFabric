@@ -144,11 +144,13 @@ module PSC_ONE_Chip_sim #(
         .PSCONE_TP_TCS       (),
         .PSCONE_TP_TCK       (),
 
+`ifdef PSCONE_ENABLE_LV
         // ---- Robot ----
         .PSCONE_LV1          (),  // inout
         .PSCONE_LV2          (),  // inout
         .PSCONE_LV3          (PSCONE_SCL),  // inout
         .PSCONE_LV4          (PSCONE_SDA),  // inout
+`endif
 
         // ---- LED ----
         .PSCONE_LED_OUT      (led_out),

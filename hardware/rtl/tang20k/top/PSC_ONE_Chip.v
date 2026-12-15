@@ -40,7 +40,7 @@
 //`define YOSYS
 
 module PSC_ONE_Chip #(
-    parameter integer CLK_FREQ           = 80,
+    parameter integer CLK_FREQ           = 60,
     parameter integer SDRAM_ADDR_WIDTH   = 24,
     parameter integer ID_WIDTH           = 1,
     parameter integer DATA_WIDTH         = 32,   // AXI Data bus. fixed 32bit Bus
@@ -102,14 +102,12 @@ module PSC_ONE_Chip #(
     output wire         PSCONE_TP_TCS,
     output wire         PSCONE_TP_TCK,
 
-    // ------------------ Robot ------------------
-`ifdef COCOTB_SIM
-    inout  wire         PSCONE_LV1,
-    inout  wire         PSCONE_LV2,
+`ifdef PSCONE_ENABLE_LV
+    inout wire PSCONE_LV1,
+    inout wire PSCONE_LV2,
+    inout wire PSCONE_LV3,
+    inout wire PSCONE_LV4,
 `endif
-    inout  wire         PSCONE_LV3,
-    inout  wire         PSCONE_LV4,
-
     // ------------------ LEDs ------------------
     output wire [5:0]   PSCONE_LED_OUT,
 
@@ -151,29 +149,15 @@ module PSC_ONE_Chip #(
     initial $display("========================");
 
     // --------------------------------
-    // オープンドレイン
+    // LV3 = SCL, LV4 = open-drain SDA
     // --------------------------------
-    // 1 = Lowを出力、0 = Hi-Z
-    wire [3:0] lv_drive_low;
+`ifdef PSCONE_ENABLE_LV
     wire i2c_sda_drive_low;
-    // I2C slave on LV3=SCL, LV4=SDA; release SCL and unused pins.
-    assign lv_drive_low = {i2c_sda_drive_low, 1'b0, 2'b00};
-
-    // 外部ピン
-    assign PSCONE_LV1 = lv_drive_low[0] ? 1'b0 : 1'bz;
-    assign PSCONE_LV2 = lv_drive_low[1] ? 1'b0 : 1'bz;
-    assign PSCONE_LV3 = lv_drive_low[2] ? 1'b0 : 1'bz;
-    assign PSCONE_LV4 = lv_drive_low[3] ? 1'b0 : 1'bz;
-
-    // 入力値
-    wire [3:0] lv_input;
-
-    assign lv_input = {
-        PSCONE_LV4,
-        PSCONE_LV3,
-        PSCONE_LV2,
-        PSCONE_LV1
-    };
+    assign PSCONE_LV1 = 1'bz;
+    assign PSCONE_LV2 = 1'bz;
+    assign PSCONE_LV3 = 1'bz;
+    assign PSCONE_LV4 = i2c_sda_drive_low ? 1'b0 : 1'bz;
+`endif
 
     // --------------------------------
     // 内部クロック/リセット
@@ -204,6 +188,18 @@ module PSC_ONE_Chip #(
         .din        (~Boot_rom_done),
         .dout       (cpu_stop)
     );   
+
+    // 分周クロック : 0.1MHz
+    wire clk_100k;
+
+    clk_div #(
+        .CLK_IN_HZ  (60_000_000),
+        .CLK_OUT_HZ (100_000)
+    ) u_clk_div (
+        .clk_in  (clock_100MHz),
+        .rst_n   (reset_n),
+        .clk_out (clk_100k)
+    );
 
     // =========================================================
     // Program-side AXI (32-bit) — SLAVE-facing ports of DUT
@@ -614,11 +610,15 @@ module PSC_ONE_Chip #(
         .UART_RXD           (UART_RXD),
         .UART_TXD           (UART_TXD),
 
-        // I2C
-        .PSCONE_SCL         (lv_input[2]),
-        .PSCONE_SDA         (lv_input[3]),
+`ifdef PSCONE_ENABLE_LV
+        .PSCONE_SCL          (PSCONE_LV3),
+        .PSCONE_SDA          (PSCONE_LV4),
         .PSCONE_SDA_DRIVE_LOW(i2c_sda_drive_low),
-
+`else
+        .PSCONE_SCL          (1'b1),
+        .PSCONE_SDA          (1'b1),
+        .PSCONE_SDA_DRIVE_LOW(),
+`endif
         // Switch
         .PSCONE_SW1         (PSCONE_SW1),
         .PSCONE_SW2         (PSCONE_SW2),
@@ -790,6 +790,35 @@ module PSC_ONE_Chip #(
         .bt_axi_rvalid      (bt_axi_rvalid),
         .bt_axi_rready      (bt_axi_rready)
     );
+
+endmodule
+
+module clk_div #(
+    parameter integer CLK_IN_HZ  = 60_000_000,  // Input frequency
+    parameter integer CLK_OUT_HZ =    100_000   // Output frequency
+)(
+    input  wire clk_in,
+    input  wire rst_n,
+    output reg  clk_out
+);
+
+    localparam integer HALF_DIV = CLK_IN_HZ / (2 * CLK_OUT_HZ);
+    localparam integer CNT_WIDTH = (HALF_DIV <= 1) ? 1 :
+                                   $clog2(HALF_DIV);
+
+    reg [CNT_WIDTH-1:0] count;
+
+    always @(posedge clk_in or negedge rst_n) begin
+        if (!rst_n) begin
+            count   <= 0;
+            clk_out <= 1'b0;
+        end else if (count == HALF_DIV - 1) begin
+            count   <= 0;
+            clk_out <= ~clk_out;
+        end else begin
+            count <= count + 1'b1;
+        end
+    end
 
 endmodule
 
