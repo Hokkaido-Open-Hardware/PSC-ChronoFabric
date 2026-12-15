@@ -149,6 +149,18 @@ unsafe extern "C" fn handle_machine_trap(c: &mut MachineContext) {
             _ => {}
         }
     }
+    let mtval: u32;
+    core::arch::asm!("csrr {}, mtval",out(reg) mtval);
+    crate::s_print!(
+        "[M] mcause={:x} mepc={:x} mtval={:x} sp={:x} scause={:x} sepc={:x} stval={:x}\n",
+        c.mcause,
+        c.mepc,
+        mtval,
+        c.x[2],
+        c.scause,
+        c.sepc,
+        c.stval
+    );
     panic!("unexpected M trap {:x}", c.mcause)
 }
 
@@ -270,10 +282,24 @@ pub unsafe extern "C" fn kernel_entry() -> ! {
 /// Advance user ECALL return PCs; terminate a faulting foreground ELF and restore its shell.
 unsafe extern "C" fn handle_trap(f: &mut TrapFrame) {
     if f.scause == 8 {
+        let elf = f.a3 == super::syscall::SYS_ELF_RUN;
         f.sepc = f.sepc.wrapping_add(4);
         super::kernel_syscall::handle_syscall(f);
+        if elf {
+            let base = core::ptr::addr_of!((*super::kernel_process::CURRENT).stack.0).cast::<u32>();
+            if base.read_volatile() != 0xcafe1234 {
+                crate::s_print!("kernel stack guard damaged\n");
+            }
+        }
         return;
     }
+    crate::s_print!(
+        "[EXC] scause={:x} sepc={:x} stval={:x} sp={:x}\n",
+        f.scause,
+        f.sepc,
+        f.stval,
+        f.sp
+    );
     if f.sstatus & 256 == 0 && f.scause & 0x80000000 == 0 && super::kernel_elf::elf_is_running() {
         super::kernel_elf::elf_finish(f, -11, f.scause as i32);
         return;

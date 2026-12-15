@@ -36,7 +36,7 @@ make -C hardware/sim -f Makefile.pscos.rust run_rust CPU_VERSION=v1 RUST_RUN_DIR
     CLK_PERIOD_NS=10 PSC_UART_GUI=0 PSC_UART_INTERACTIVE=1 PSC_UART_AUTO_PROMPT=0
 ```
 
-プロンプトで `run_psc_fpga simcnt --bench` を実行する。UART ログは `$RUN/log_uart/uart.log`。SD の読み込みには時間がかかる。起動端末の Ctrl-C はシミュレータを終了させる場合があるため、監視の停止には q を使う。
+プロンプトで `fabric_run simcnt --bench` を実行する。UART ログは `$RUN/log_uart/uart.log`。SD の読み込みには時間がかかる。起動端末の Ctrl-C はシミュレータを終了させる場合があるため、監視の停止には q を使う。
 
 ## 2. 開発環境とコンパイル
 
@@ -114,8 +114,8 @@ make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=COUNT
 
 ```text
 PSC_OS> fat32_ls
-PSC_OS> run_psc_fpga counter
-PSC_OS> run_psc_fpga counter --bench
+PSC_OS> fabric_run counter
+PSC_OS> fabric_run counter --bench
 ```
 
 通常実行では最初の出力が 0、以降は 1 ずつ増える。既定の 32 tick では最後が 31 になる。測定だけ行う場合は `--bench` を使う。
@@ -129,12 +129,12 @@ PSC_OS> run_psc_fpga counter --bench
 | `help`、`hello` | コマンド一覧、UART 応答の確認 |
 | `fat32_info`、`fat32_ls` | FAT32 の情報、ルートのファイル一覧 |
 | `run COUNTER.ELF` | 汎用 ELF の起動。タイミングオプションは渡さない |
-| `run_psc_fpga counter` | 入力列を 1 周し、各 tick の出力と最終レポートを表示 |
-| `run_psc_fpga counter --bench` | 入力列を繰り返し、10,000 tick の測定だけ実施 |
-| `run_psc_fpga counter --freq 100000` | 100 kHz を目標に 1 周。Hz 単位の正整数を指定する |
-| `run_psc_fpga counter --auto` | 事前測定後に初期状態へ戻し、Safe Fmax を目標に 1 周 |
-| `run_psc_fpga counter --monitor` | 自動測定後、連続監視。q または Ctrl-C で停止して集計を表示 |
-| `run_psc_fpga counter --freq 10000 --monitor` | 事前測定を省略し、10 kHz を目標に連続監視 |
+| `fabric_run counter` | 入力列を 1 周し、各 tick の出力と最終レポートを表示 |
+| `fabric_run counter --bench` | 入力列を繰り返し、10,000 tick の測定だけ実施 |
+| `fabric_run counter --freq 100000` | 100 kHz を目標に 1 周。Hz 単位の正整数を指定する |
+| `fabric_run counter --auto` | 事前測定後に初期状態へ戻し、Safe Fmax を目標に 1 周 |
+| `fabric_run counter --monitor` | 自動測定後、連続監視。q または Ctrl-C で停止して集計を表示 |
+| `fabric_run counter --freq 10000 --monitor` | 事前測定を省略し、10 kHz を目標に連続監視 |
 | `exit`、`quit`、`q` | シェルで入力すると OS が再起動する。連続監視中の q は監視だけを終了する |
 
 `--bench` は単独で使う。`--auto` と `--freq` は同時に指定できない。`--freq` の上限は CPU クロック。周期指定時には UART に毎 tick 出力しない。監視中は 256 tick ごと、256 Hz 未満では毎 tick 停止入力を確認する。
@@ -182,7 +182,7 @@ Safety Margin      : 20 %
 | Maximum Overrun Cycles | 最大の超過クロック数。警告欄の Tick は 1 始まり |
 | Deadline Miss Rate | 違反 tick 数 ÷ 総 tick 数 × 100 |
 
-**PASS** は目標が Safe Fmax 以下、**WARNING** は Safe Fmax 超かつ Worst Fmax 以下、**FAIL** は Worst Fmax 超。表示用の丸め前に判定する。`run_psc_fpga: exit 0` はアプリの正常終了を示す。タイミングの合否は別に確認する。
+**PASS** は目標が Safe Fmax 以下、**WARNING** は Safe Fmax 超かつ Worst Fmax 以下、**FAIL** は Worst Fmax 超。表示用の丸め前に判定する。`fabric_run: exit 0` はアプリの正常終了を示す。タイミングの合否は別に確認する。
 
 ### 同じモデルでの期限検証
 

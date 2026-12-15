@@ -10,7 +10,27 @@ pub fn cmd_run_elf(name: &str) -> Result<i32, i32> {
 }
 
 pub fn run_image(name: &str, flags: u32, hz: u32) -> Result<i32, i32> {
-    let mut image = [0u8; FILE_MAX];
+    #[repr(C, align(16))]
+    struct Guarded {
+        head: u32,
+        bytes: [u8; FILE_MAX],
+        tail: u32,
+    }
+    let mut storage = Guarded {
+        head: 0x12345678,
+        bytes: [0xa5; FILE_MAX],
+        tail: 0x89abcdef,
+    };
+    let image = &mut storage.bytes;
+    let sp: usize;
+    unsafe {
+        core::arch::asm!("mv {}, sp",out(reg) sp,options(nostack,nomem));
+    }
+    let base = image.as_ptr() as usize;
+    let bottom = (crate::board::USER_STACK_TOP - crate::board::USER_STACK_SIZE) as usize;
+    if sp < bottom || base < sp || base + FILE_MAX > crate::board::USER_STACK_TOP as usize {
+        return Err(-7);
+    }
     let mut file = File::default();
     file.open(&mut UserSd, name)?;
     if file.file_size as usize > image.len() {
@@ -22,6 +42,16 @@ pub fn run_image(name: &str, flags: u32, hz: u32) -> Result<i32, i32> {
     let result = file.read(&mut UserSd, &mut image[..size], &mut actual);
     file.close();
     result?;
+    let guards = unsafe {
+        core::ptr::read_volatile(&storage.head) == 0x12345678
+            && core::ptr::read_volatile(&storage.tail) == 0x89abcdef
+    };
+    let padding = image[size..]
+        .iter()
+        .all(|v| unsafe { core::ptr::read_volatile(v) } == 0xa5);
+    if !guards || !padding {
+        return Err(-7);
+    }
     if actual as usize != size {
         return Err(-4);
     }

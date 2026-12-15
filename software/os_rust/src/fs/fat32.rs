@@ -226,12 +226,19 @@ impl Fat32 {
     /// Preserve long-name state across sector boundaries and print each directory record.
     pub fn ls(&self, dev: &mut impl BlockDevice) -> Result<(), i32> {
         let mut c = self.root_cluster;
+        // Brent's cycle detector also catches loops spanning multiple clusters.
+        let mut anchor = c;
+        let mut power = 1u32;
+        let mut distance = 0;
         let mut b = [0; 512];
         let mut lfn = Lfn::default();
-        if self.sectors_per_cluster == 0 {
-            return Err(-1);
+        if !(2..0x0ffffff0).contains(&c)
+            || !self.sectors_per_cluster.is_power_of_two()
+            || self.sectors_per_cluster > 128
+        {
+            return Err(super::fat32_stream::FORMAT);
         }
-        while (2..0x0ffffff0).contains(&c) {
+        loop {
             for s in 0..self.sectors_per_cluster {
                 dev.read(self.cluster_to_lba(c) + s, &mut b)?;
                 for e in b.chunks_exact(32) {
@@ -276,12 +283,20 @@ impl Fat32 {
                 }
             }
             let next = self.next(dev, c)?;
-            if next == c {
-                return Err(-1);
+            if next >= 0x0ffffff8 {
+                return Ok(());
+            }
+            if !(2..0x0ffffff0).contains(&next) || next == anchor || next == c {
+                return Err(super::fat32_stream::CHAIN);
+            }
+            distance += 1;
+            if distance == power {
+                anchor = next;
+                distance = 0;
+                power *= 2;
             }
             c = next;
         }
-        Ok(())
     }
 }
 struct Lfn {

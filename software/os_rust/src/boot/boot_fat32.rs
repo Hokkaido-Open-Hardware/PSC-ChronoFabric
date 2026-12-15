@@ -29,16 +29,13 @@ fn valid_bpb(b: &[u8; 512]) -> bool {
 impl BootFat32 {
     /// Accept a FAT32 super-floppy or follow the first MBR partition to its BPB.
     pub fn mount(dev: &mut impl BlockDevice) -> Result<Self, i32> {
-        boot_log!("FAT32: mount enter\nFAT32: read LBA0\n");
         let mut b = [0; 512];
         dev.read(0, &mut b).map_err(|e| {
             boot_log!("FAT32: read LBA0 failed\n");
             e
         })?;
-        boot_log!("FAT32: read LBA0 ok\n");
         // Both partitioned cards and super-floppy FAT32 images are supported.
         let part = if valid_bpb(&b) {
-            boot_log!("FAT32: super floppy\n");
             0
         } else {
             if le16(&b, 510) != 0xaa55 {
@@ -46,57 +43,36 @@ impl BootFat32 {
                 return Err(-1);
             }
             let part = le32(&b, 0x1c6);
-            boot_log!("FAT32: part ok\n");
             if part == 0 {
                 boot_log!("FAT32: part_lba zero\n");
                 return Err(-1);
             }
-            boot_log!("FAT32: read BPB\n");
             dev.read(part, &mut b).map_err(|e| {
                 boot_log!("FAT32: read BPB failed\n");
                 e
             })?;
-            boot_log!("FAT32: read BPB ok\n");
             if !valid_bpb(&b) {
                 boot_log!("FAT32: BPB invalid\n");
                 return Err(-1);
             }
-            boot_log!("FAT32: BPB valid\n");
             part
         };
-        boot_log!("FAT32: parse 1\n");
         let _bytes_per_sector = le16(&b, 11);
-        boot_log!("FAT32: parse 2\n");
         let sectors_per_cluster = b[13] as u32;
-        boot_log!("FAT32: parse 3\n");
         let reserved = le16(&b, 14);
-        boot_log!("FAT32: parse 4\n");
         let fat_count = b[16] as u32;
-        boot_log!("FAT32: parse 5\n");
         let fat_size = le32(&b, 36);
-        boot_log!("FAT32: parse 6\n");
         let root_cluster = le32(&b, 44);
-        boot_log!("FAT32: validate\n");
         // valid_bpb already checked all other geometry fields above.
         if fat_count > 4 {
             boot_log!("FAT32: bad fat_count\n");
             return Err(-1);
         }
-        boot_log!("FAT32: root check\n");
-        if root_cluster == 2 {
-            boot_log!("FAT32: root is 2\n");
-        } else {
-            boot_log!("FAT32: root NOT 2\n");
-        }
-        boot_log!("FAT32: calc fat\n");
         let fat = part.wrapping_add(reserved);
-        boot_log!("FAT32: calc data\n");
         let mut data = fat;
-        for _index in 1..=fat_count {
-            boot_log!("FAT32: add fat{}\n", _index);
+        for _ in 1..=fat_count {
             data = data.wrapping_add(fat_size);
         }
-        boot_log!("FAT32: mount ok\n");
         Ok(Self {
             part_lba: part,
             fat_begin: fat,
@@ -124,7 +100,6 @@ impl BootFat32 {
 
     /// Search root-directory chains case-insensitively using the boot short-name convention.
     pub fn find(&self, dev: &mut impl BlockDevice, name: &str) -> Result<(u32, u32), i32> {
-        boot_log!("FAT32: find enter\n");
         let bytes = name.as_bytes();
         let mut wanted = [b' '; 11];
         let (mut i, mut j) = (0, 0);
@@ -144,33 +119,25 @@ impl BootFat32 {
         }
         let mut c = self.root_cluster;
         let mut b = [0; 512];
-        boot_log!("FAT32: root loop\n");
         while c >= 2 && c < 0x0ffffff8 && c != 0x0ffffff7 {
-            boot_log!("FAT32: calc lba\n");
             let dir_lba = self.cluster_to_lba(c);
-            boot_log!("FAT32: read dir\n");
             for s in 0..self.sectors_per_cluster {
                 dev.read(dir_lba + s, &mut b).map_err(|e| {
                     boot_log!("FAT32: read dir failed\n");
                     e
                 })?;
-                boot_log!("FAT32: dir ok\n");
                 for e in b.chunks_exact(32) {
                     if e[0] == 0 {
-                        boot_log!("FAT32: dir end\n");
                         return Err(-1);
                     }
                     if e[0] == 0xe5 || e[11] == 0xf || e[11] & 0x18 != 0 {
                         continue;
                     }
-                    boot_log!("FAT32: entry\n");
                     if e[..11] == wanted {
-                        boot_log!("FAT32: found\n");
                         return Ok(((le16(e, 20) << 16) | le16(e, 26), le32(e, 28)));
                     }
                 }
             }
-            boot_log!("FAT32: next\n");
             c = self.next_cluster(dev, c)?;
         }
         boot_log!("FAT32: not found\n");
@@ -190,7 +157,6 @@ impl BootFat32 {
             e
         })?;
         if mem_image {
-            boot_log!("FAT32: find ok\n");
             if size == 0 {
                 boot_log!("FAT32: size zero\n");
                 return Err(-1);
@@ -200,12 +166,13 @@ impl BootFat32 {
                 return Err(-1);
             }
         }
+        // USER.MEM progress is part of the boot UI, independent of debug tracing.
+        let progress = mem_image && name == "USER.MEM";
+        if progress {
+            boot_log!("FAT32: loading USER.MEM size={}\n", size);
+        }
         let mut remaining = size;
         let mut b = [0; 512];
-        // Count successfully decoded ASCII file bytes, excluding metadata/retries.
-        if mem_image {
-            boot_log!("FAT32: loading {} size={}\n", name, size);
-        }
         while remaining != 0 {
             if c < 2 {
                 boot_log!("FAT32: cluster <2\n");
@@ -230,10 +197,9 @@ impl BootFat32 {
                 let n = remaining.min(512);
                 consume(&b[..n as usize])?;
                 remaining -= n;
-                // EOF is reported by stream_mem_file after the partial-word check.
                 let read_bytes = size - remaining;
-                if mem_image && remaining != 0 && read_bytes % 16384 == 0 {
-                    boot_log!("FAT32: {} read={}/{} bytes\n", name, read_bytes, size);
+                if progress && remaining != 0 && read_bytes % 16384 == 0 {
+                    boot_log!("FAT32: USER.MEM read={}/{} bytes\n", read_bytes, size);
                 }
             }
             if remaining != 0 {
@@ -271,7 +237,6 @@ impl BootFat32 {
         max_words: u32,
         mut sink: impl FnMut(u32, &[u32]) -> Result<(), i32>,
     ) -> Result<u32, i32> {
-        boot_log!("FAT32: load mem enter\n");
         if max_words > 0x3fffffff {
             return Err(-1);
         }
@@ -313,8 +278,10 @@ impl BootFat32 {
             boot_log!("FAT32: partial hex word\n");
             return Err(-1);
         }
-        boot_log!("FAT32: {} read={}/{} bytes\n", name, _size, _size);
-        boot_log!("FAT32: {} load complete\n", name);
+        if name == "USER.MEM" {
+            boot_log!("FAT32: USER.MEM read={}/{} bytes\n", _size, _size);
+            boot_log!("FAT32: USER.MEM load complete\n");
+        }
         Ok(words)
     }
 

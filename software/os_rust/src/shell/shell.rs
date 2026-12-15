@@ -15,7 +15,7 @@ mod fpga_args;
 const HELP: &str = concat!(
     "commands:\n",
     "hello | run FILE.ELF | dump [addr] [len] | primes [max]\n",
-    "run_psc_fpga NAME [--bench | [--freq HZ | --auto] [--monitor]]\n",
+    "fabric_run NAME [--bench | [--freq HZ | --auto] [--monitor]]\n",
     "sa_start | robot_control | mic_read count | mic_write count\n",
     "sd_read sector | sd_write sector | fat32_info | fat32_ls\n",
     "fat32_cat FILE | fat32_read FILE | fat32_touch FILE\n",
@@ -227,16 +227,16 @@ fn dispatch(args: &[&str]) -> Result<(), i32> {
         "run" if args.len() == 2 => {
             out!("run: exit {}\n", super::elf_command::cmd_run_elf(args[1])?)
         }
-        "run_psc_fpga" => {
+        "fabric_run" => {
             let Some((arg, flags, hz)) = fpga_args::parse(&args[1..]) else {
-                out!("usage: run_psc_fpga NAME [--bench | [--freq HZ | --auto] [--monitor]]\n");
+                out!("usage: fabric_run NAME [--bench | [--freq HZ | --auto] [--monitor]]\n");
                 return Ok(());
             };
             let mut buf = [0; 12];
             let name = super::elf_command::fpga_filename(arg, &mut buf)?;
-            out!("run_psc_fpga: loading {name}\n");
+            out!("fabric_run: loading {name}\n");
             let exit = super::elf_command::run_image(name, flags, hz)?;
-            out!("run_psc_fpga: exit {exit}\n");
+            out!("fabric_run: exit {exit}\n");
         }
         // Keep hexadecimal address/length defaults and the trusted-shell diagnostic ABI.
         "dump" => unsafe {

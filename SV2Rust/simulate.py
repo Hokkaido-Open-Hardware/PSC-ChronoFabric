@@ -115,7 +115,7 @@ def build_app(work, mode):
         subprocess.run(['cargo', 'run', '--offline', '--quiet', '--example', 'check_fpga_sd',
                         '--', image, app.name], cwd=os_dir, check=True)
         make_sdcard.export_hex(image)
-    print(f'PSC_OS> run_psc_fpga {name.lower()}')
+    print(f'PSC_OS> fabric_run {name.lower()}')
 
 
 def reference(work, source, top, model, rows):

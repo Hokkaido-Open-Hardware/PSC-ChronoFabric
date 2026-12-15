@@ -279,8 +279,21 @@ impl File {
             )?;
             let n = (512 - self.sector_offset).min((count - *actual) as usize);
             if let Some(out) = dst.as_deref_mut() {
-                out[*actual as usize..*actual as usize + n]
-                    .copy_from_slice(&self.sector_buf[self.sector_offset..self.sector_offset + n]);
+                let start = *actual as usize;
+                let src = &self.sector_buf[self.sector_offset..self.sector_offset + n];
+                let target = &mut out[start..start + n];
+                #[cfg(all(feature = "user", target_arch = "riscv32"))]
+                let last = self.file_pos + n as u32 == self.file_size;
+                target.copy_from_slice(src);
+                #[cfg(all(feature = "user", target_arch = "riscv32"))]
+                if last {
+                    for i in 0..n {
+                        if unsafe { target.as_ptr().add(i).read_volatile() } != src[i] {
+                            crate::s_print!("FAT32: mismatch at {}\n", start + i);
+                            return self.fail(SD);
+                        }
+                    }
+                }
             }
             self.sector_offset += n;
             self.file_pos += n as u32;

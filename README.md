@@ -55,7 +55,7 @@ make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=hogehoge
 リポジトリ直下の `tmp/psc_fpga/sd/HOGEHOGE/` から `KERNEL.MEM`、`USER.MEM`、`HOGEHOGE.ELF` を MBR 形式の SD カードの FAT32 パーティション直下にコピーします。起動後、PSC-OS のシェルで実行します。
 
 ```text
-PSC_OS> run_psc_fpga hogehoge
+PSC_OS> fabric_run hogehoge
 ```
 
 ELF だけを生成する場合は [Makefile.psc_fpga](hardware/sim/Makefile.psc_fpga) の `elf_FPGA` を使います。

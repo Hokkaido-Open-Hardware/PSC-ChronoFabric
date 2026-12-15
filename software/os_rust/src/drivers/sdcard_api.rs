@@ -3,16 +3,66 @@ use crate::common::{delay, mmio_r32, mmio_w32};
 const DATA: u32 = crate::board::SD_BASE;
 const SECTOR: u32 = crate::board::SD_BASE + 0x4;
 const CTRL: u32 = crate::board::SD_BASE + 0x8;
-/// Poll until the selected status condition changes; retain the caller-specific timeout code.
-unsafe fn wait(mask: u32, set: bool, error: i32) -> Result<(), i32> {
-    let mut timeout = 100000;
-    while (mmio_r32(CTRL) & mask != 0) == set {
-        timeout -= 1;
-        if timeout == 0 {
-            return Err(error);
+const POLL_LIMIT: u32 = 100_000;
+fn poll(mut read: impl FnMut() -> u32, mask: u32, set: bool) -> Result<(), u32> {
+    let mut last = 0;
+    for _ in 0..POLL_LIMIT {
+        last = read();
+        if (last & mask != 0) != set {
+            return Ok(());
         }
     }
-    Ok(())
+    Err(last)
+}
+unsafe fn wait(mask: u32, set: bool, error: i32) -> Result<(), i32> {
+    poll(|| mmio_r32(CTRL), mask, set).map_err(|last| {
+        crate::s_print!(
+            "SD timeout mask={mask:x} stuck={} ctrl={last:x} polls={POLL_LIMIT}\n",
+            set as u32
+        );
+        error
+    })
+}
+
+#[cfg(test)]
+mod poll_tests {
+    use super::*;
+    #[test]
+    fn stalled_and_transitioning_status() {
+        for (mask, set) in [(2, true), (4, true), (4, false), (8, true)] {
+            let stuck = if set { mask } else { 0 };
+            let mut n = 0;
+            assert_eq!(
+                poll(
+                    || {
+                        n += 1;
+                        stuck
+                    },
+                    mask,
+                    set
+                ),
+                Err(stuck)
+            );
+            assert_eq!(n, POLL_LIMIT);
+            let mut n = 0;
+            assert_eq!(
+                poll(
+                    || {
+                        n += 1;
+                        if n == POLL_LIMIT {
+                            stuck ^ mask
+                        } else {
+                            stuck
+                        }
+                    },
+                    mask,
+                    set
+                ),
+                Ok(())
+            );
+            assert_eq!(n, POLL_LIMIT);
+        }
+    }
 }
 
 /// Read a complete 512-byte sector. Completion must precede draining the word FIFO.
@@ -20,7 +70,8 @@ pub unsafe fn sd_read_sector(sector: u32, buf: &mut [u8; 512]) -> Result<(), i32
     // Flush stale FIFO contents before deciding whether card initialization is needed.
     mmio_w32(CTRL, 4);
     delay(100);
-    if mmio_r32(CTRL) & 4 == 0 {
+    let ctrl = mmio_r32(CTRL);
+    if ctrl & 4 == 0 {
         mmio_w32(CTRL, 1);
     }
     wait(2, true, -1)?;
@@ -135,7 +186,11 @@ pub unsafe fn s_call_sdcard_read_api(sector: u32) {
             "FAILED (final)"
         }
     );
-    crate::common::hexdump(&buf, 0);
+    if result.is_ok() {
+        crate::common::hexdump(&buf, 0);
+    } else {
+        crate::s_print!("SD read failed after retries\n");
+    }
 }
 
 /// Run the shell write diagnostic with up to three command attempts.

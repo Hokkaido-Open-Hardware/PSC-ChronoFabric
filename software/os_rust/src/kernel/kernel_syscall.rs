@@ -158,6 +158,11 @@ pub unsafe fn handle_syscall(f: &mut TrapFrame) {
         }
         SYS_SD_WRITE => f.a0 = status(sd_write_sector_quiet(f.a0, &*(f.a1 as *const [u8; 512]))),
         SYS_SD_READ_BUF => {
+            if !user_accessible(f.a1, 512, PAGE_W | PAGE_R) {
+                crate::s_print!("SD invalid dst={:x}\n", f.a1);
+                f.a0 = (-1i32) as u32;
+                return;
+            }
             let mut b = [0; 512];
             let r = sd_read_sector(f.a0, &mut b);
             if r.is_ok() {

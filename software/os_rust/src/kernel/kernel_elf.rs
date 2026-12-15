@@ -43,6 +43,7 @@ pub unsafe fn elf_run(f: &mut TrapFrame) {
     let plan = match psc_elf_validate(image) {
         Ok(p) => p,
         Err(e) => {
+            crate::s_print!("ELF: {}\n", psc_elf_error(e));
             f.a0 = e as u32;
             return;
         }

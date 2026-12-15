@@ -74,6 +74,9 @@ pub unsafe fn init_process_machine_context(p: *mut Process, entry: unsafe extern
 
 /// Seed the callee-saved switch frame so its first return enters the selected task.
 unsafe fn initialize_stack(p: *mut Process, entry: unsafe extern "C" fn() -> !) {
+    addr_of_mut!((*p).stack.0)
+        .cast::<u32>()
+        .write_volatile(0xcafe1234);
     let sp = addr_of_mut!((*p).stack.0).cast::<u32>().add(2048 - 13);
     core::ptr::write_bytes(sp, 0, 13);
     *sp = entry as *const () as u32;

@@ -4,7 +4,7 @@
 
 - PLEのMMIOベースを `PLE_BASE = 32'h1000_B000` とし、SoC、CPU_V1、[キャッシュ側のI/O判定](../hardware/rtl/soc/cache/src/cache_dma_controller_io.sv)で共有した。下位8ビットがレジスタのオフセットになる。
 - [Makefile.psc_fpga](../hardware/sim/Makefile.psc_fpga) と [simulate.py](../SV2Rust/simulate.py) でSV2Rust変換、CPU_V1のVerilator実行、Icarusによる元RTLとの出力照合を行う。PSC-OS用にはELF単体とFAT32イメージを生成できる。
-- Rust版PSC-OSの [シェル](../software/os_rust/src/shell/shell.rs) に `run_psc_fpga NAME` を追加した。SD上の `NAME.ELF` を実行する。アプリ名は英数字、ハイフン、アンダースコアの1〜8文字、ELFは32 KiB以内。[実行例](../README.md#systemverilog回路をcpu_v1で実行する)を参照。
+- Rust版PSC-OSの [シェル](../software/os_rust/src/shell/shell.rs) に `fabric_run NAME` を追加した。SD上の `NAME.ELF` を実行する。アプリ名は英数字、ハイフン、アンダースコアの1〜8文字、ELFは32 KiB以内。[実行例](../README.md#systemverilog回路をcpu_v1で実行する)を参照。
 
 ## Tang Nano 20Kの試作
 

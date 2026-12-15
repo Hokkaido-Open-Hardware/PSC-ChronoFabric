@@ -137,7 +137,7 @@ MBRパーティション付きのFAT32 SDカードのルートへ、同じビル
 起動後のシェルで次を入力する。
 
 ```text
-PSC_OS> run_psc_fpga hogehoge
+PSC_OS> fabric_run hogehoge
 ```
 
 大文字小文字を区別せず、末尾の `.ELF` は省略可能。
@@ -174,11 +174,11 @@ make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter CPU_CLOCK_HZ=1
 
 | PSC-OS コマンド | 動作 |
 |---|---|
-| `run_psc_fpga counter` | 従来の各出力を表示し、最後に集計 |
-| `run_psc_fpga counter --bench` | 入力列を循環して 10,000 tick を測定し、終了 |
-| `run_psc_fpga counter --freq 100000` | 100 kHz を目標に入力列を一巡。指定範囲は 1 Hz から CPU クロックまでの整数 |
-| `run_psc_fpga counter --auto` | 10,000 tick 測定後、回路と入力位置を初期化して Safe Fmax の整数 Hz 切り捨て値で一巡 |
-| `run_psc_fpga counter --monitor` | 自動測定後に連続実行。`--freq 100000` などを併用すると事前測定を省略 |
+| `fabric_run counter` | 従来の各出力を表示し、最後に集計 |
+| `fabric_run counter --bench` | 入力列を循環して 10,000 tick を測定し、終了 |
+| `fabric_run counter --freq 100000` | 100 kHz を目標に入力列を一巡。指定範囲は 1 Hz から CPU クロックまでの整数 |
+| `fabric_run counter --auto` | 10,000 tick 測定後、回路と入力位置を初期化して Safe Fmax の整数 Hz 切り捨て値で一巡 |
+| `fabric_run counter --monitor` | 自動測定後に連続実行。`--freq 100000` などを併用すると事前測定を省略 |
 
 連続監視は q または Ctrl-C で停止し、結果をまとめて表示する。
 受信確認は 256 tick ごと（256 Hz 未満では毎 tick）。周期指定時は各 tick の UART 出力を抑制する。

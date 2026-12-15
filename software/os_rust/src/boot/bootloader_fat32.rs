@@ -6,7 +6,6 @@ impl BootSd {
     pub unsafe fn init() -> Result<Self, i32> {
         mmio_w32(crate::board::SD_BASE + 0x8, 4);
         delay(100);
-        crate::s_print!("SD INIT start\n");
         mmio_w32(crate::board::SD_BASE + 0x8, 1);
         delay(100);
         let mut timeout = 50000;
@@ -93,20 +92,8 @@ pub unsafe extern "C" fn bootloader_main() -> ! {
         crate::board::KERNEL_BASE as *mut u32,
         ((crate::board::KERNEL_LIMIT - crate::board::KERNEL_BASE) / 4) as usize,
     );
-    let words = fs
+    fs
         .load_mem_file_bounded(&mut dev, "KERNEL.MEM", dst)
         .expect("KERNEL.MEM load failed");
-    crate::s_print!("kernel words={:08X}\n", words);
-    for i in 0..3 {
-        crate::s_print!(
-            "kernel[{}]={:08X}\n",
-            i,
-            dst.as_ptr().add(i).read_volatile()
-        );
-    }
-    crate::s_print!(
-        "USER.MEM deferred to kernel\nJUMP TO {:08X}\n",
-        crate::board::KERNEL_BASE
-    );
     core::arch::asm!("fence rw, rw","fence.i","jr {entry}",entry=in(reg) crate::board::KERNEL_BASE,options(noreturn));
 }
