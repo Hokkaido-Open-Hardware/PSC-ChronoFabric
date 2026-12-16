@@ -81,9 +81,9 @@ Yosysのビット依存解析では、funct3[2]からdone／mem_fire／ex_fire�
 ```sh
 source myenv/bin/activate
 bash PSC-ONE/hardware/rtl/soc/cpu_rv64/tests/run_mem_response.sh build/rv64-mem-check
-make -C PSC-ONE/hardware/sim -f Makefile.riscv.sim simulate_RISCV_TESTS CPU_VERSION=rv64 ISA='rv64ui rv64um'
-make -f PSC-ONE/hardware/sim/Makefile.cpu_rv64.core simulate_RV64_CORE
-make -C PSC-ONE/hardware/sim -f Makefile.nextpnr.cpu timing CPU_VERSION=rv64 BUILD_DIR="$PWD/build/rv64-mem-timing-recheck"
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.riscv.sim simulate_RISCV_TESTS CPU_VERSION=rv64 ISA='rv64ui rv64um'
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.cpu.rv64.core simulate_RV64_CORE
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.nextpnr.cpu timing CPU_VERSION=rv64 BUILD_DIR="$PWD/build/rv64-mem-timing-recheck"
 ```
 
 ## 乗算累積加算の32bit逐次化（2026-10-15）
@@ -180,7 +180,7 @@ myenv/bin/python PSC-ONE/hardware/rtl/soc/cpu_rv64/tests/run_mul32.py \
   --build build/rv64-mul-check
 myenv/bin/python PSC-ONE/hardware/rtl/soc/cpu_rv64/tests/run_mul32.py \
   --sim icarus --build build/rv64-mul-check-icarus
-make -C PSC-ONE/hardware/sim -f Makefile.nextpnr.cpu timing CPU_VERSION=rv64 \
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.nextpnr.cpu timing CPU_VERSION=rv64 \
   BUILD_DIR="$PWD/build/rv64-mul-check-timing"
 ```
 
@@ -246,8 +246,8 @@ Bareのみです。命令コードは32bit、レジスタ番号は5bitのまま�
 
 ```sh
 source myenv/bin/activate
-make -f PSC-ONE/hardware/sim/Makefile.cpu_rv64.core lint_RV64_ALL
-make -f PSC-ONE/hardware/sim/Makefile.cpu_rv64.core simulate_RV64_CORE
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.cpu.rv64.core lint_RV64_ALL
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.cpu.rv64.core simulate_RV64_CORE
 ```
 
 `cpu_rv64/` 内からも `make simulate_RV64_CORE` / `make lint_RV64_ALL` で起動できます。
@@ -266,7 +266,7 @@ make -f PSC-ONE/hardware/sim/Makefile.cpu_rv64.core simulate_RV64_CORE
 外部プログラムの読み込み例（相対パスは `hardware/sim/` 基準）：
 
 ```sh
-make -f PSC-ONE/hardware/sim/Makefile.cpu_rv64.core simulate_RV64_CORE \
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.cpu.rv64.core simulate_RV64_CORE \
   PROGRAM_FILE=/absolute/path/program.mem PROGRAM_BASE=0 \
   RUN_CYCLES=5000 MEM_LATENCY=2
 ```

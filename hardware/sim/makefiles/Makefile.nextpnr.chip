@@ -2,11 +2,11 @@
 # PSC-ONE full-chip timing flow with nextpnr / Himbaechel
 #
 # Usage:
-#   make -f Makefile.nextpnr.chip timing
-#   make -f Makefile.nextpnr.chip timing CPU_VERSION=v1 NPU_VERSION=v1
+#   make -f makefiles/Makefile.nextpnr.chip timing
+#   make -f makefiles/Makefile.nextpnr.chip timing CPU_VERSION=v1 NPU_VERSION=v1
 #
 # Optional:
-#   make -f Makefile.nextpnr.chip timing FREQ=81
+#   make -f makefiles/Makefile.nextpnr.chip timing FREQ=81
 #
 # Target FPGA:
 #   Tang Nano 20K
@@ -262,7 +262,7 @@ CHIP_FILES = \
 # ============================================================
 # CST
 # Override from command line if the project uses another path:
-#   make -f Makefile.nextpnr.chip timing CHIP_CST=../path/to/file.cst
+#   make -f makefiles/Makefile.nextpnr.chip timing CHIP_CST=../path/to/file.cst
 # ============================================================
 
 CHIP_CST ?= ../rtl/tang20k/timing/PSC_ONE_tang20k_cst.cst

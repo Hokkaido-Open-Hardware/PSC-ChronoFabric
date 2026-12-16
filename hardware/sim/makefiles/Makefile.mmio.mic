@@ -2,36 +2,28 @@
 # Usage
 # ============================================================
 
-#make -f Makefile.axi simulate_32bit_to_128bit_axi_bridge MODE=icarus
-#make -f Makefile.axi simulate_32bit_to_256bit_axi_bridge MODE=icarus
+#make -f makefiles/Makefile.mmio.mic simulate_PSC_MIC MODE=icarus
 #or
-#make -f Makefile.axi simulate_32bit_to_128bit_axi_bridge MODE=verilator
-#make -f Makefile.axi simulate_32bit_to_256bit_axi_bridge MODE=verilator
+#make -f makefiles/Makefile.mmio.mic simulate_PSC_MIC MODE=verilator
 
 # ============================================================
 #  SIMULATOR 切り替え (MODE=icarus / verilator)
 # ============================================================
-#MODE  = icarus
-MODE  = verilator
+MODE  = icarus
+#MODE  = verilator
 SIM  := $(MODE)
 
 # ------------------------------------------------------------
 #  Verilator / Icarus ごとの設定
 # ------------------------------------------------------------
 ifeq ($(MODE),verilator)
-# verilator
-SDRAM_MODEL = ../rtl/model/SDRAM_model/w9825g6kh_verilator.v
-GW2AR_SDRAM_MODEL 	= ../rtl/model/SDRAM_model/GW2AR_sdram_verilator.v
-
 EXTRA_ARGS = \
-	--trace --trace-fst --Wno-ASCRANGE --Wno-INITIALDLY --Wno-COMBDLY \
+	-O3 --trace --trace-fst \
+	--Wno-ASCRANGE --Wno-INITIALDLY --Wno-COMBDLY \
 	--Wno-WIDTHEXPAND --Wno-WIDTHTRUNC --Wno-REALCVT
 else ifeq ($(MODE),icarus)
-# icarus
-SDRAM_MODEL 		= ../rtl/model/SDRAM_model/w9825g6kh.v
-GW2AR_SDRAM_MODEL 	= ../rtl/model/SDRAM_model/GW2AR_sdram.v
-
-EXTRA_ARGS  =
+EXTRA_ARGS  = 
+VCD_COMPILE_ARGS = -DDUMP_VCD
 else
 $(error MODE=$(MODE) は不正です。MODE=icarus または MODE=verilator を指定してください)
 endif
@@ -52,33 +44,27 @@ COCOTB_MAKEFILE  := $(shell cocotb-config --makefiles)/Makefile.sim
 # ============================================================
 #  ソース一覧
 # ============================================================
-SRC_BRIDGE = \
-	../rtl/soc/axi/sdram_32bit_to_128bit_axi_bridge.v \
-	../rtl/soc/axi/PSC_RV32_CacheAXI.v
+I2S_MIC_MODEL = ../rtl/model/I2S_MIC_MODEL/PSC_I2S_MIC_MODEL.v
+MMIO_DIR = ../rtl/soc/mmio
 
+SRC_MIC = \
+	$(MMIO_DIR)/I2S_RX/sim_PSC_I2SRX.sv \
+	$(MMIO_DIR)/I2S_RX/PSC_I2SRX.sv \
+	$(I2S_MIC_MODEL)
+	
 # ============================================================
 #  Cocotb simulation targets
 # ============================================================
-# sdram_32bit_to_128bit_axi_bridge test
-simulate_32bit_to_128bit_axi_bridge:
-	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (sdram_32bit_to_128bit_axi_bridge test)"
+simulate_PSC_MIC:
+	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_ONE_MIC test)"
+	@echo EXTRA_ARGS=$(EXTRA_ARGS)
 	$(MAKE) clean
-	COCOTB_TEST_MODULES=cocotb_tb.axi.bridge_test \
-	TOPLEVEL=sdram_32bit_to_128bit_axi_bridge TOPLEVEL_LANG=verilog \
+	@mkdir -p ./wave
+	COCOTB_TEST_MODULES=cocotb_tb.mmio.mic_test \
+	TOPLEVEL=sim_PSC_I2SRX TOPLEVEL_LANG=verilog \
 	SIM=$(SIM) \
-	VERILOG_SOURCES="$(SRC_BRIDGE)" \
-	VLOG_ARGS="$(VLOG_ARGS)" \
-	EXTRA_ARGS="$(EXTRA_ARGS)" \
-	make -f $(COCOTB_MAKEFILE)
-
-# PSC_RV32_CacheAXI test
-simulate_PSC_RV32_CacheAXI:
-	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_RV32_CacheAXI test)"
-	$(MAKE) clean
-	COCOTB_TEST_MODULES=cocotb_tb.axi.PSC_RV32_CacheAXI_test \
-	TOPLEVEL=PSC_RV32_CacheAXI TOPLEVEL_LANG=verilog \
-	SIM=$(SIM) \
-	VERILOG_SOURCES="$(SRC_BRIDGE)" \
+	VERILOG_SOURCES="$(SRC_MIC)" \
+	COMPILE_ARGS="-DCOCOTB_SIM $(VCD_COMPILE_ARGS)" \
 	VLOG_ARGS="$(VLOG_ARGS)" \
 	EXTRA_ARGS="$(EXTRA_ARGS)" \
 	make -f $(COCOTB_MAKEFILE)

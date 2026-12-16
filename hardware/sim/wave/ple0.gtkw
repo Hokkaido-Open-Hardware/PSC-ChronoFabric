@@ -1,0 +1,43 @@
+[*]
+[*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
+[*] Wed Dec 16 13:18:31 2026
+[*]
+[dumpfile] "/home/haruhiko/Program/PSC-ChronoFabric/hardware/sim/wave/PSC_ONE_Chip_test.fst"
+[dumpfile_mtime] "Wed Dec 16 13:17:11 2026"
+[dumpfile_size] 2126405
+[savefile] "/home/haruhiko/Program/PSC-ChronoFabric/hardware/sim/wave/ple0.gtkw"
+[timestart] 713700000
+[size] 2310 1156
+[pos] -1 -1
+*-25.596579 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] PSC_ONE_Chip_sim.
+[treeopen] PSC_ONE_Chip_sim.u_chip.
+[treeopen] PSC_ONE_Chip_sim.u_chip.u_soc.
+[treeopen] PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.
+[treeopen] PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.
+[treeopen] PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.
+[sst_width] 278
+[signals_width] 150
+[sst_expanded] 1
+[sst_vpaned_height] 350
+@28
+PSC_ONE_Chip_sim.u_chip.PLE_CLK
+@22
+PSC_ONE_Chip_sim.u_chip.PLE_GPIO[7:0]
+@200
+-
+@22
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].alu_op[5:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].exec_mask[31:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].exec_op[5:0]
+@28
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].exec_vector
+@22
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].feed[31:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].sub[28:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].u[63:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].v[31:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].width_m1[4:0]
+PSC_ONE_Chip_sim.u_chip.u_soc.u_rv_core_axi.sdram_ple.u_ple.pe[0].y[31:0]
+[pattern_trace] 1
+[pattern_trace] 0

@@ -1,7 +1,7 @@
 # Rust PSC-OS RV64: Rust BIOS/loader -> KERNEL.MEM -> USER.MEM on PSC_RV64.
-#   make -f Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64
-#   make -f Makefile.pscos.rust.rv64 smoke_sd
-#   make -f Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64 SIM_LEVEL=GATE
+#   make -f makefiles/Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64
+#   make -f makefiles/Makefile.pscos.rust.rv64 smoke_sd
+#   make -f makefiles/Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64 SIM_LEVEL=GATE
 # Run files stay under build/pscos-rust; the C simulation's mem/ is not overwritten.
 # ============================================================
 # Default target and configuration
@@ -13,7 +13,7 @@ BOARD := psc_one_rv64
 ifneq ($(CPU_VERSION):$(BOARD),rv64:psc_one_rv64)
 $(error This Makefile requires CPU_VERSION=rv64 BOARD=psc_one_rv64)
 endif
-RUST_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+RUST_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 # Standalone RV64 configuration: do not include the RV32/C OS Makefile.
 MODE ?= verilator
 # Simulation level is separate from the simulator backend.
@@ -242,7 +242,7 @@ endif
 
 .PHONY: simulate_SD_PSCOS_RV64 smoke_sd prepare_rust
 simulate_SD_PSCOS_RV64: prepare_rust
-	$(MAKE) -f $(RUST_SIM_DIR)/Makefile.pscos.rust.rv64 run_rust
+	$(MAKE) -f $(RUST_SIM_DIR)/makefiles/Makefile.pscos.rust.rv64 run_rust
 
 # ============================================================
 # SD boot smoke test
@@ -262,7 +262,7 @@ smoke_sd: simulate_SD_PSCOS_RV64
 prepare_rust:
 	$(MAKE) -C $(RUST_OS_DIR) CPU_VERSION=$(CPU_VERSION) BOARD=$(BOARD) BUILD=$(RUST_OS_BUILD) all
 	python3 $(RUST_SIM_DIR)/python_tool/prepare_pscos_rust.py --os $(RUST_OS_DIR) --build $(RUST_OS_BUILD) --bootrom $(RUST_OS_BUILD)/bootrom.mem --bootloader $(RUST_OS_BUILD)/bootloader_fat32.mem --run $(RUST_RUN_DIR)
-	$(MAKE) -C $(RUST_SIM_DIR) -f Makefile.sdcard INPUT_DIR=$(RUST_RUN_DIR)/mem SDCARD_DIR=$(RUST_RUN_DIR)/sdcard all
+	$(MAKE) -C $(RUST_SIM_DIR) -f makefiles/Makefile.sdcard INPUT_DIR=$(RUST_RUN_DIR)/mem SDCARD_DIR=$(RUST_RUN_DIR)/sdcard all
 	cp $(RUST_OS_BUILD)/kernel.elf $(RUST_RUN_DIR)/kernel.elf
 	cp $(RUST_OS_BUILD)/image_layout.h $(RUST_RUN_DIR)/image_layout.h
 

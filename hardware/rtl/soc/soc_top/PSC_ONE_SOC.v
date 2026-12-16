@@ -52,11 +52,11 @@ module PSC_ONE_SOC #(
     parameter ENABLE_SV32_TLB                       = 1'b0,
     parameter ENABLE_RGBZ                           = 1'b0,
     parameter DECODE_RGBZ_MMIO                      = ENABLE_RGBZ,
-    parameter integer PLE_GPIO_WIDTH = 32,
-    parameter PLE_PE_COUNT = 2,     // PE = 1,2,4,8
-    parameter PLE_BANKED_RF = 0,
-    parameter PLE_SDRAM = 1,
-    parameter [31:0] PLE_RAM_BASE = 32'h0008_0000
+    parameter integer PLE_GPIO_WIDTH                = 32,
+    parameter PLE_PE_COUNT                          = 8,     // PE = 1,2,4,8. tang20k=2.
+    parameter PLE_BANKED_RF                         = 0,
+    parameter PLE_SDRAM                             = 1,
+    parameter [31:0] PLE_RAM_BASE                   = 32'h0008_0000
 )(
     // ==== RV32IS CPU IF ====
     input  wire         clock,

@@ -385,12 +385,19 @@ class PleModel(Model):
             condition=' || '.join(f'v.p_{rst} & 1 == {pol}' for rst,pol in self.async_resets)
             lines.append(f'if {condition} {{write(20,{self.async_pc});}}')
         lines+=['}','pub fn tick(&mut self) { write(20,0); }','pub fn eval_comb(&self)->Outputs {']
-        if self.eval_pc is not None:
-            lines.append(f'write(20,{self.eval_pc});')
-        for i,n in enumerate(self.outputs):
-            if len(self.outputs)>1:
-                lines.append(f'write(32,{i});')
-            lines.append(f'let p_{n}=read(36);')
+        state_rows = {tuple(q): i for i, (q, _) in enumerate(self.regs.values())}
+        output_rows = [state_rows.get(tuple(bits)) for bits in self.outputs.values()]
+        if self.lanes and output_rows and all(row is not None for row in output_rows):
+            # State MMIO waits for the tick to commit and reads the current bank.
+            for (name, bits), row in zip(self.outputs.items(), output_rows):
+                lines.append(f'write(48,{row}); let p_{name}=read(52) & {2**len(bits)-1};')
+        else:
+            if self.eval_pc is not None:
+                lines.append(f'write(20,{self.eval_pc});')
+            for i,n in enumerate(self.outputs):
+                if len(self.outputs)>1:
+                    lines.append(f'write(32,{i});')
+                lines.append(f'let p_{n}=read(36);')
         fields=', '.join('p_'+n for n in self.outputs)
         lines+=[f'Outputs {{ {fields} }} }}','pub fn get_outputs(&self)->Outputs {self.eval_comb()}',
                 'pub fn finish(&mut self) {while read(16)&1!=0 {core::hint::spin_loop();}}','}']

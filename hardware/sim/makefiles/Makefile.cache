@@ -2,8 +2,8 @@
 # Usage
 # ============================================================
 
-#make -f Makefile.cache simulate_CACHE 
-#make -f Makefile.cache simulate_CACHE TEST=1
+#make -f makefiles/Makefile.cache simulate_CACHE
+#make -f makefiles/Makefile.cache simulate_CACHE TEST=1
 
 # ============================================================
 #  D-Cache test selection

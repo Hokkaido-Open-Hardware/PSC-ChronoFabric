@@ -2,18 +2,18 @@
 # Usage
 # ============================================================
 
-#make -f Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=v1 TEST_PROGRAM_LIST=basic
-#make -f Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=v1 TEST_PROGRAM_LIST=pulp
-#make -f Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=rv64 TEST_PROGRAM_LIST=basic
+#make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=v1 TEST_PROGRAM_LIST=basic
+#make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=v1 TEST_PROGRAM_LIST=pulp
+#make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=rv64 TEST_PROGRAM_LIST=basic
 #or
-#make -f Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=legacy TEST_PROGRAM_LIST=basic
+#make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=legacy TEST_PROGRAM_LIST=basic
 #or
-#make -f Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=v1 TEST_PROGRAM_LIST=basic RUN_CYCLES=30000
+#make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_TESTS CPU_VERSION=v1 TEST_PROGRAM_LIST=basic RUN_CYCLES=30000
 
 #Rust
 #make -f simulate_PSC_ONE_RUST
 
-#make -f Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
+#make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
 #  RUST_TESTS="add_test1 mmu_test1" \
 #  RUST_EXPECTED_add_test1=0x12345678 \
 #  RUST_EXPECTED_mmu_test1=0x33
@@ -545,7 +545,7 @@ simulate_RGBZ:
 .PHONY: simulate_PSC_ONE_TESTS
 # SD and SPI-bypass models both open this image at startup.
 sdcard/sdcard.hex:
-	if test -f sdcard/sdcard.img; then $(MAKE) -f Makefile.sdcard hex; else $(MAKE) -f Makefile.sdcard all; fi
+	if test -f sdcard/sdcard.img; then $(MAKE) -f makefiles/Makefile.sdcard hex; else $(MAKE) -f makefiles/Makefile.sdcard all; fi
 
 simulate_PSC_ONE_TESTS: sdcard/sdcard.hex $(HDMI_FILES)
 	@mkdir -p ./wave
@@ -632,18 +632,18 @@ simulate_PSC_ONE_TESTS: sdcard/sdcard.hex $(HDMI_FILES)
 # に変換し、その MEM を既存の PSC-ONE cocotb テストで実行する。
 #
 # Usage:
-#   make -f Makefile.tang138k.cpu simulate_PSC_ONE_RUST CPU_VERSION=v2
+#   make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_RUST CPU_VERSION=v2
 #
 # 1本だけ実行:
-#   make -f Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
+#   make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
 #       CPU_VERSION=v2 RUST_TESTS=add_test1
 #
 # 共通期待値を変更（個別指定がないテストに適用）:
-#   make -f Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
+#   make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
 #       CPU_VERSION=v2 RUST_TESTS=add_test1 RUST_EXPECTED=0x12345678
 #
 # テストごとに期待値を指定:
-#   make -f Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
+#   make -f makefiles/Makefile.tang138k.cpu simulate_PSC_ONE_RUST \
 #       RUST_TESTS="add_test1 mmu_test1" \
 #       RUST_EXPECTED_add_test1=0x12345678 RUST_EXPECTED_mmu_test1=0x33
 # ============================================================

@@ -3,7 +3,7 @@
 #   make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter ENABLE_PLE=0
 #   make -f Makefile.psc_fpga elf_FPGA SV_FILE=counter APP_NAME=COUNTER
 #   make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=COUNTER
-# ENABLE_PLE defaults to 1. Set it to 0 to omit the PLE accelerator.
+# simulate_FPGA targets the SoC's PLE_PE_COUNT by default. ENABLE_PLE=0 uses CPU_V1 alone.
 # SV_FILE accepts a circuit name or a .sv path. TOP can override the module name.
 # SV_FILE values verified for conversion:
 #   alu, benchmark, comb, counter, edge_detector, fsm, half_add, image_processor,
@@ -34,7 +34,7 @@ sd_FPGA:
 	@PYTHONPATH=python_tool $(PYTHON) -B -u ../../SV2Rust/simulate.py --sd
 
 ifeq ($(MAKECMDGOALS),run_chip)
-include Makefile.cpu
+include makefiles/Makefile.cpu
 
 # Rebuild the simulator so changes to compile flags such as ENABLE_PLE take effect.
 .PHONY: run_chip

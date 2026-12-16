@@ -48,9 +48,9 @@ RISCV_OUTPUT_DIR := $(RISCV_BUILD_DIR)/rv$(RISCV_XLEN)-$(ABI)-p
 # rv64um : RV64M multiply/divide instructions (lp64, p environment)
 #
 # Example:
-#   make -f Makefile.riscv TEST_GROUPS="rv32ui"
-#   make -f Makefile.riscv TEST_GROUPS="rv32ui rv32um"
-#   make -f Makefile.riscv ISA=rv64ui
+#   make -f makefiles/Makefile.riscv TEST_GROUPS="rv32ui"
+#   make -f makefiles/Makefile.riscv TEST_GROUPS="rv32ui rv32um"
+#   make -f makefiles/Makefile.riscv ISA=rv64ui
 # ============================================================
 
 # ============================================================
@@ -228,30 +228,30 @@ help:
 	@echo "Usage:"
 	@echo ""
 	@echo "  Build all default groups:"
-	@echo "    make -f Makefile.riscv"
+	@echo "    make -f makefiles/Makefile.riscv"
 	@echo ""
 	@echo "  Build only RV32I tests:"
-	@echo "    make -f Makefile.riscv TEST_GROUPS=\"rv32ui\""
+	@echo "    make -f makefiles/Makefile.riscv TEST_GROUPS=\"rv32ui\""
 	@echo ""
 	@echo "  Build RV32I and RV32M tests:"
-	@echo "    make -f Makefile.riscv TEST_GROUPS=\"rv32ui rv32um\""
+	@echo "    make -f makefiles/Makefile.riscv TEST_GROUPS=\"rv32ui rv32um\""
 	@echo ""
 	@echo "  Generate only ELF files:"
-	@echo "    make -f Makefile.riscv build"
+	@echo "    make -f makefiles/Makefile.riscv build"
 	@echo "  Build RV64UI tests:"
-	@echo "    make -f Makefile.riscv ISA=rv64ui"
+	@echo "    make -f makefiles/Makefile.riscv ISA=rv64ui"
 	@echo ""
 	@echo "  Generate only BIN files:"
-	@echo "    make -f Makefile.riscv bin"
+	@echo "    make -f makefiles/Makefile.riscv bin"
 	@echo ""
 	@echo "  Generate only MEM files:"
-	@echo "    make -f Makefile.riscv mem"
+	@echo "    make -f makefiles/Makefile.riscv mem"
 	@echo ""
 	@echo "  Show detected test programs:"
-	@echo "    make -f Makefile.riscv list"
+	@echo "    make -f makefiles/Makefile.riscv list"
 	@echo ""
 	@echo "  Clean generated files:"
-	@echo "    make -f Makefile.riscv clean"
+	@echo "    make -f makefiles/Makefile.riscv clean"
 	@echo ""
 	@echo "Build directory:"
 	@echo "  $(RISCV_OUTPUT_DIR)"

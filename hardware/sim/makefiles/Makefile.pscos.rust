@@ -1,14 +1,14 @@
 # Rust PSC-OS: the FAT32 bootloader loads KERNEL.MEM; the kernel reads USER.MEM from SD.
-#   make -f Makefile.pscos.rust simulate_SD_PSCOS CPU_VERSION=v1
-#   make -f Makefile.pscos.rust smoke_sd CPU_VERSION=v1
-#   make -f Makefile.pscos.rust simulate_SD_PSCOS SIM_LEVEL=GATE
+#   make -f makefiles/Makefile.pscos.rust simulate_SD_PSCOS CPU_VERSION=v1
+#   make -f makefiles/Makefile.pscos.rust smoke_sd CPU_VERSION=v1
+#   make -f makefiles/Makefile.pscos.rust simulate_SD_PSCOS SIM_LEVEL=GATE
 # Run files stay under build/pscos-rust; the C simulation's mem/ is not overwritten.
 # ============================================================
 # Default target and configuration
 # ============================================================
 
 .DEFAULT_GOAL := simulate_SD_PSCOS
-RUST_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+RUST_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 SIM_FAST ?= $(if $(filter 1,$(DUMP_FST)),0,1)
 # Standalone RV32 configuration; keep C OS build targets independent.
 MODE = verilator
@@ -428,7 +428,7 @@ endif
 
 .PHONY: simulate_SD_PSCOS smoke_sd prepare_rust
 simulate_SD_PSCOS: prepare_rust
-	$(MAKE) -f $(RUST_SIM_DIR)/Makefile.pscos.rust run_rust
+	$(MAKE) -f $(RUST_SIM_DIR)/makefiles/Makefile.pscos.rust run_rust
 
 # ============================================================
 # SD boot smoke test
@@ -448,7 +448,7 @@ smoke_sd: simulate_SD_PSCOS
 prepare_rust:
 	$(MAKE) -C $(RUST_OS_DIR) CPU_VERSION=$(CPU_VERSION) $(if $(filter GATE,$(SIM_LEVEL)),MODE=psc) all
 	python3 $(RUST_SIM_DIR)/python_tool/prepare_pscos_rust.py --os $(RUST_OS_DIR) --bootrom $(RUST_OS_DIR)/build/bootrom.mem --bootloader $(RUST_OS_DIR)/build/bootloader_fat32.mem --run $(RUST_RUN_DIR)
-	$(MAKE) -C $(RUST_SIM_DIR) -f Makefile.sdcard INPUT_DIR=$(RUST_RUN_DIR)/mem SDCARD_DIR=$(RUST_RUN_DIR)/sdcard all
+	$(MAKE) -C $(RUST_SIM_DIR) -f makefiles/Makefile.sdcard INPUT_DIR=$(RUST_RUN_DIR)/mem SDCARD_DIR=$(RUST_RUN_DIR)/sdcard all
 	cp $(RUST_OS_DIR)/build/kernel.elf $(RUST_RUN_DIR)/kernel.elf
 	cp $(RUST_OS_DIR)/build/image_layout.h $(RUST_RUN_DIR)/image_layout.h
 

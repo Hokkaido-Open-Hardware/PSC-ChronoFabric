@@ -56,8 +56,8 @@ RTL timer running区間はv1が12,236,230,430 ns、v2が13,434,092,550 nsで、
 
 ```bash
 cd PSC-ONE/hardware/sim
-make -f Makefile.coremark
-make -f Makefile.coremark CPU_VERSION=v2
+make -f makefiles/Makefile.coremark
+make -f makefiles/Makefile.coremark CPU_VERSION=v2
 ```
 
 - v1: [UARTログ](../log_uart/coremark_v1_verilator_PERFORMANCE_400_20260911_173808.log)
@@ -68,7 +68,7 @@ make -f Makefile.coremark CPU_VERSION=v2
 
 ### cpu_legacy
 
-`make -f Makefile.coremark CPU_VERSION=legacy`で同じ条件のビルドとVerilator起動を
+`make -f makefiles/Makefile.coremark CPU_VERSION=legacy`で同じ条件のビルドとVerilator起動を
 実行しました。起動後、UARTへ次のエラーが出たため、指示に従い測定を中止しました。
 
 ```text

@@ -3,16 +3,16 @@
 # ============================================================
 
 # PSC-ONE/hardware/sim で実行してください。
-#make -f Makefile.coremark
-#make -f Makefile.coremark build
-#make -f Makefile.coremark run CPU_VERSION=v1
-#make -f Makefile.coremark run CPU_VERSION=v2
-#make -f Makefile.coremark run_core CPU_VERSION=v1
-#make -f Makefile.coremark run_core CPU_VERSION=v2
+#make -f makefiles/Makefile.coremark
+#make -f makefiles/Makefile.coremark build
+#make -f makefiles/Makefile.coremark run CPU_VERSION=v1
+#make -f makefiles/Makefile.coremark run CPU_VERSION=v2
+#make -f makefiles/Makefile.coremark run_core CPU_VERSION=v1
+#make -f makefiles/Makefile.coremark run_core CPU_VERSION=v2
 # Native memory driver, same core firmware/MMIO timing/CRC validation:
-#make -f Makefile.coremark run_core_native CPU_VERSION=v1 ITERATIONS=1000
-#make -f Makefile.coremark COREMARK_RUN=VALIDATION
-#make -f Makefile.coremark clean
+#make -f makefiles/Makefile.coremark run_core_native CPU_VERSION=v1 ITERATIONS=1000
+#make -f makefiles/Makefile.coremark COREMARK_RUN=VALIDATION
+#make -f makefiles/Makefile.coremark clean
 
 # ============================================================
 # 実行設定
@@ -20,7 +20,7 @@
 # デフォルトターゲット: ビルド → MEM生成 → RTL simulation → 結果表示
 
 .DEFAULT_GOAL := run
-COREMARK_SIM_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+COREMARK_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 ROOT := $(abspath $(COREMARK_SIM_DIR)/../../..)
 export PATH := $(ROOT)/myenv/bin:$(PATH)
 CPU_VERSION ?= v1
@@ -47,7 +47,7 @@ export RUN_CYCLES
 # cpp/Makefile: GCC、-march、-mabi、最適化、linker、startup設定
 # cpp/Makefileは変更せず、設定値だけを取得する。
 
-include $(COREMARK_SIM_DIR)/Makefile.cpu
+include $(COREMARK_SIM_DIR)/makefiles/Makefile.cpu
 include $(COREMARK_SIM_DIR)/build/coremark/firmware-settings.mk
 RISCV_PREFIX ?= $(CM_REF_RISCV_PREFIX)
 CC := $(RISCV_PREFIX)gcc
@@ -168,7 +168,7 @@ run: build
 		COCOTB_TEST_MODULES=cocotb_tb.coremark.coremark_test \
 		TOPLEVEL=$(PSCONE_TOP) TOPLEVEL_LANG=verilog SIM=$(SIM) \
 		SIM_BUILD='$(COREMARK_RTL_BUILD)' \
-		CUSTOM_COMPILE_DEPS='$(COREMARK_SIM_DIR)/Makefile.coremark $(PORT_DIR)/coremark.vlt' \
+		CUSTOM_COMPILE_DEPS='$(COREMARK_SIM_DIR)/makefiles/Makefile.coremark $(PORT_DIR)/coremark.vlt' \
 		BUILD_ARGS='OPT_FAST=-O3 OPT_SLOW=-O3 OPT_GLOBAL=-O3' \
 		VERILOG_SOURCES='$(foreach f,$(INPUT_FILE_PSCONE),$(abspath $(f)))' \
 		COMPILE_ARGS='$(TOP_COMPILE_ARGS) -DFST_UART_MODE' EXTRA_ARGS='$(EXTRA_ARGS) $(VDEF) $(CM_VPI_ARGS)' \
@@ -194,7 +194,7 @@ run_core: build
 		COCOTB_TEST_MODULES=cocotb_tb.coremark.coremark_cpucore_test \
 		TOPLEVEL=PSC_RV32_core TOPLEVEL_LANG=verilog SIM=$(SIM) \
 		SIM_BUILD='$(CM_CORE_RTL_BUILD)' \
-		CUSTOM_COMPILE_DEPS='$(COREMARK_SIM_DIR)/Makefile.coremark $(PORT_DIR)/coremark_cpucore.vlt' \
+		CUSTOM_COMPILE_DEPS='$(COREMARK_SIM_DIR)/makefiles/Makefile.coremark $(PORT_DIR)/coremark_cpucore.vlt' \
 		BUILD_ARGS='OPT_FAST=-O3 OPT_SLOW=-O3 OPT_GLOBAL=-O3' \
 		VERILOG_SOURCES='$(foreach f,$(CM_CORE_SOURCES),$(abspath $(f)))' \
 		COMPILE_ARGS='-DCPU_CORE_SIM -DCOCOTB_SIM' \

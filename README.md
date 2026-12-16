@@ -161,9 +161,9 @@ fabric_run: exit 0
 
 <a name="systemverilog回路をcpu_v1で実行する"></a>
 
-#### SystemVerilog のカウンターを CPU_V1 で動かす
+#### SystemVerilog のカウンターを CPU_V1 と PLE で動かす
 
-[SV2Rust](SV2Rust/README.md) は単一クロックの SystemVerilog 回路を `no_std` Rust に変換します。この例では CPU_V1 単独で変換後のプログラムを実行します。
+[SV2Rust](SV2Rust/README.md) は単一クロックの SystemVerilog 回路を、CPU_V1 で動く `no_std` Rust と PLE 命令に変換します。PLE 命令の幅は SoC の `PLE_PE_COUNT` に合わせます。
 
 [必要なツール](SV2Rust/README.md)を準備し、リポジトリ直下から実行します。
 
@@ -172,7 +172,9 @@ cd hardware/sim
 make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter
 ```
 
-CPU_V1 の RTL シミュレーションで、元の回路と変換後のプログラムの全出力を 1 tick ごとに比較します。PLE 本体は既定で有効です。`ENABLE_PLE=0` を付けると省略できます。既定は 32 tick です。`TICKS=64` を追加すると 64 tick まで比較できます。
+チップの RTL シミュレーションで、元の回路と変換後のプログラムの全出力を 1 tick ごとに比較します。`ENABLE_PLE=0` を付けると CPU_V1 単独で実行します。既定は 32 tick です。`TICKS=64` を追加すると 64 tick まで比較できます。
+
+`hardware/sim` からほかのシミュレーションを起動するときは、`make -f makefiles/Makefile.cpu` のように指定します。従来の掃除ターゲットは `make -f makefiles/Makefile clean` で実行できます。
 
 <details>
 <summary>SD カードから Rust 版 PSC-OS を起動して実行する</summary>

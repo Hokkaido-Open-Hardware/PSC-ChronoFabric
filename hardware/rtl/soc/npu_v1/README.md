@@ -51,8 +51,8 @@ RTL does not need to change.
 From `hardware/sim`:
 
 ```bash
-make -f Makefile.npu validate_streaming NPU_VERSION=v1 SIM_BUILD=/tmp/npu-v1-tests
-make -f Makefile.nextpnr.npu timing NPU_VERSION=v1 BUILD_DIR=/tmp/npu-v1-timing
+make -f makefiles/Makefile.npu validate_streaming NPU_VERSION=v1 SIM_BUILD=/tmp/npu-v1-tests
+make -f makefiles/Makefile.nextpnr.npu timing NPU_VERSION=v1 BUILD_DIR=/tmp/npu-v1-timing
 ```
 
 `npu_sources.mk` selects `NPU_VERSION=v1` by default; `NPU_VERSION=legacy` selects

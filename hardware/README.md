@@ -153,10 +153,10 @@ issued or retired every clock. V2 remains experimental.
 Run from `PSC-ONE/hardware/sim` with the toolchain and cocotb environment ready:
 
 ```sh
-make -f Makefile.riscv.sim simulate_RISCV_TESTS_PARALLEL CPU_VERSION=v2
-make -f Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=v2
-make -f Makefile.cpu simulate_PSC_ONE_TESTS TEST_PROGRAM_LIST=basic CPU_VERSION=v2
-make -f Makefile.cpu simulate_PSC_ONE_TESTS TEST_PROGRAM_LIST=long CPU_VERSION=v2
+make -f makefiles/Makefile.riscv.sim simulate_RISCV_TESTS_PARALLEL CPU_VERSION=v2
+make -f makefiles/Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=v2
+make -f makefiles/Makefile.cpu simulate_PSC_ONE_TESTS TEST_PROGRAM_LIST=basic CPU_VERSION=v2
+make -f makefiles/Makefile.cpu simulate_PSC_ONE_TESTS TEST_PROGRAM_LIST=long CPU_VERSION=v2
 ```
 
 ### RISC-V ISA Test Results

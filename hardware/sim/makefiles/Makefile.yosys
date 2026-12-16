@@ -2,8 +2,8 @@
 # Usage
 # ============================================================
 
-# Makefile.yosys yosys_cpu
-# Makefile.yosys yosys_npu
+# make -f makefiles/Makefile.yosys yosys_cpu
+# make -f makefiles/Makefile.yosys yosys_npu
 
 # ============================================================
 #  以下、元の Makefile の変数定義など（SDRAM_MODEL を置き換え）

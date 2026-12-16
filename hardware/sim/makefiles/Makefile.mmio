@@ -2,7 +2,7 @@
 # Usage
 # ============================================================
 
-# make -f Makefile.mmio sim_mmio_all
+# make -f makefiles/Makefile.mmio sim_mmio_all
 
 # ============================================================
 #  SIMULATOR 切り替え (MODE=icarus / verilator)
@@ -12,7 +12,6 @@ MODE  = icarus
 SIM  := $(MODE)
 
 sim_mmio_all:
-	make -f Makefile.mmio.lcd simulate_PSC_LCD
-	make -f Makefile.mmio.mic simulate_PSC_MIC 
-	make -f Makefile.mmio.sd simulate_PSC_SD
-	
+	$(MAKE) -f makefiles/Makefile.mmio.lcd simulate_PSC_LCD
+	$(MAKE) -f makefiles/Makefile.mmio.mic simulate_PSC_MIC
+	$(MAKE) -f makefiles/Makefile.mmio.sd simulate_PSC_SD

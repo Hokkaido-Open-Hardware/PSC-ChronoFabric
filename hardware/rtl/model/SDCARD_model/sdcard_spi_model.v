@@ -179,7 +179,7 @@ module sdcard_spi_model #(
 
         image_fd = $fopen(IMAGE_HEX, "r");
         if (image_fd == 0)
-            $fatal(1, "Cannot open SD image HEX: %s (run make -f Makefile.sdcard)", IMAGE_HEX);
+            $fatal(1, "Cannot open SD image HEX: %s (run make -f makefiles/Makefile.sdcard)", IMAGE_HEX);
         $fclose(image_fd);
         for (i = 0; i < IMAGE_BYTES; i = i + 1)
             image_data[i] = 8'h00;

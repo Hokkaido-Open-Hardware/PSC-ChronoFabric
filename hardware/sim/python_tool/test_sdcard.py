@@ -55,7 +55,7 @@ class ImageTests(unittest.TestCase):
         image = BUILD / "unchanged.img"
         image.write_bytes(b"previous image")
         result = subprocess.run([
-            "make", "-f", "Makefile.sdcard", "SDCARD_DIR=" + str(BUILD),
+            "make", "-f", "makefiles/Makefile.sdcard", "SDCARD_DIR=" + str(BUILD),
             "IMAGE=" + str(image), "KERNEL_MEM=" + str(BUILD / "missing-kernel.mem"),
             "USER_MEM=" + str(BUILD / "missing-user.mem"),
         ], cwd=SIM, capture_output=True, text=True)

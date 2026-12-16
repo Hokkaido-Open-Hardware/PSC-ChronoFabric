@@ -2,10 +2,10 @@
 # Usage
 # ============================================================
 
-#make -f Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=legacy
+#make -f makefiles/Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=legacy
 #or
-#make -f Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=v1
-#make -f Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=v1 TEST_PROGRAM_LIST=pulp
+#make -f makefiles/Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=v1
+#make -f makefiles/Makefile.cpu.core simulate_CPU_CORE CPU_VERSION=v1 TEST_PROGRAM_LIST=pulp
 
 # ============================================================
 #  MODE で一括切り替え（verilator / icarus）

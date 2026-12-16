@@ -4,8 +4,8 @@
 root権限、mount、loop device、実SDカード、追加Pythonパッケージは不要です。
 
 ```sh
-make -f Makefile.sdcard
-make -f Makefile.sdcard verify
+make -f makefiles/Makefile.sdcard
+make -f makefiles/Makefile.sdcard verify
 ```
 
 `sdcard/sdcard.img` とSPIモデル用の `sdcard/sdcard.hex` を生成します。
@@ -19,7 +19,7 @@ make -f Makefile.sdcard verify
 
 `software/os/Makefile` の `kernel_mem` が `software/os/build/kernel.mem`、
 `./build/user.mem` が `software/os/build/user.mem` を生成します。
-`hardware/sim/Makefile.pscos` の `simulate_PSCOS` は両方を `hardware/sim/mem/`
+`hardware/sim/makefiles/Makefile.pscos` の `simulate_PSCOS` は両方を `hardware/sim/mem/`
 へコピーし、その後OSの `build/` を削除します。
 
 そのため、`Makefile.sdcard` は次の順で入力ディレクトリを選びます。
@@ -32,8 +32,8 @@ make -f Makefile.sdcard verify
 しないため、特定のビルドを使う場合は明示指定してください。
 
 ```sh
-make -f Makefile.sdcard INPUT_DIR=mem
-make -f Makefile.sdcard KERNEL_MEM=/path/to/kernel.mem USER_MEM=/path/to/user.mem
+make -f makefiles/Makefile.sdcard INPUT_DIR=mem
+make -f makefiles/Makefile.sdcard KERNEL_MEM=/path/to/kernel.mem USER_MEM=/path/to/user.mem
 ```
 
 入力がない場合は生成前にエラーとビルド手順を表示し、既存イメージを維持します。
@@ -41,7 +41,7 @@ make -f Makefile.sdcard KERNEL_MEM=/path/to/kernel.mem USER_MEM=/path/to/user.me
 
 ```sh
 make -C ../../software/os MODE=sim kernel_mem ./build/user.mem
-make -f Makefile.sdcard INPUT_DIR=../../software/os/build
+make -f makefiles/Makefile.sdcard INPUT_DIR=../../software/os/build
 ```
 
 入力のHEX文字、改行、空白などはそのままファイル内容として格納します。
@@ -86,8 +86,8 @@ MBR以前のヘッダや、セクタ間の区切りデータはありません�
 既存イメージから指定LBAの1セクタを追加生成できます。LBAは10進または `0x` 付き16進です。
 
 ```sh
-make -f Makefile.sdcard sector LBA=0       # sdcard/sector_00000000.hex (MBR)
-make -f Makefile.sdcard sector LBA=0x2000  # sdcard/sector_00002000.hex (BPB)
+make -f makefiles/Makefile.sdcard sector LBA=0       # sdcard/sector_00000000.hex (MBR)
+make -f makefiles/Makefile.sdcard sector LBA=0x2000  # sdcard/sector_00002000.hex (BPB)
 ```
 
 ファイル名の8桁はLBAの16進表記です。各HEXファイルには2桁の16進数を1行1バイト、
@@ -101,7 +101,7 @@ make -f Makefile.sdcard sector LBA=0x2000  # sdcard/sector_00002000.hex (BPB)
 既存の生イメージからHEXだけを再生成する場合は次を実行します。
 
 ```sh
-make -f Makefile.sdcard hex
+make -f makefiles/Makefile.sdcard hex
 ```
 
 `hardware/rtl/model/SDCARD_model/sdcard_spi_model.v` は、起動時に
@@ -116,16 +116,16 @@ HEXファイルが見つからない場合は `$fatal` で停止します。
 コントローラ側でのエラーステータスへの遷移は未対応です。
 
 `PSC_ONE_Chip_sim.v` もこのHEXを読み込みます。SoCシミュレーションを始める前に、
-使用したいkernel/userの組から `make -f Makefile.sdcard` を実行してください。
+使用したいkernel/userの組から `make -f makefiles/Makefile.sdcard` を実行してください。
 この変更はカードモデルの接続であり、SoCの起動方式をSDブートへ切り替えるものではありません。
 
 ## 検証と管理対象
 
 ```sh
-make -f Makefile.sdcard test
-make -f Makefile.mmio.sd simulate_PSC_SD MODE=verilator
+make -f makefiles/Makefile.sdcard test
+make -f makefiles/Makefile.mmio.sd simulate_PSC_SD MODE=verilator
 # Icarusでも実行可能
-make -f Makefile.mmio.sd simulate_PSC_SD MODE=icarus
+make -f makefiles/Makefile.mmio.sd simulate_PSC_SD MODE=icarus
 ```
 
 Pythonの境界サイズ・空ファイル・任意バイト・壊れたFATチェーン・入力不足・
@@ -143,7 +143,7 @@ SPIモデルのCocotbテストは `cocotb_tb/mmio/sd_test.py` に集約してい
 書き戻しとLBA分離、範囲外LBAの拒否を確認します。Cocotbを使用できるPython環境を
 有効化してください。`simulate_PSC_SD` は先に `Makefile.sdcard` でイメージを生成し、
 既存のclean処理を呼ばず、`build/sdcard-model-<MODE>/` で実行します。
-`make -f Makefile.sdcard test-model` からも同じテストを呼び出せます。
+`make -f makefiles/Makefile.sdcard test-model` からも同じテストを呼び出せます。
 
 生成スクリプトは `python_tool/make_sdcard.py`、検証コードは
 `python_tool/test_sdcard.py` と `python_tool/sdcard_host_check.c` です。

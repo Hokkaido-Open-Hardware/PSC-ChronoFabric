@@ -3,8 +3,8 @@
 # Yosys + nextpnr-himbaechel / Tang Nano 20K
 #
 # Usage:
-#   make -f Makefile.nextpnr.cache timing
-#   make -f Makefile.nextpnr.cache timing FREQ=81
+#   make -f makefiles/Makefile.nextpnr.cache timing
+#   make -f makefiles/Makefile.nextpnr.cache timing FREQ=81
 # ============================================================
 
 SHELL := /bin/bash

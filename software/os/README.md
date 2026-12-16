@@ -83,7 +83,7 @@ kernel起動後、シェル生成前に `USER.MEM` をSDから読み、16進テ�
 UARTの `KERNEL: reading USER.MEM from SD into process pages` → `KERNEL: USER.MEM copied` →
 `PSC_OS>` でkernel起動後の読込み・シェル起動を確認できます。
 
-`make -f Makefile.pscos simulate_PSCOS` は従来どおりSD不要です。
+`make -f makefiles/Makefile.pscos simulate_PSCOS` は従来どおりSD不要です。
 RTLが `bootrom.mem`、`kernel.mem`、`user.mem` をSDRAMへ転送し、kernelは
 物理 `0x00400000` に配置されたuserイメージをプロセスページへコピーします。
 このターゲットはSDモデルを接続せず、`sdcard.hex` の生成・読込みも行いません。

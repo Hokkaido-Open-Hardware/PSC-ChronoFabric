@@ -9,7 +9,7 @@ from retirement import ROOT, simulator, table
 def regression(work):
     source=ROOT/'hardware/sim'
     with (work/'isa-build.log').open('w') as log:
-        sp.run(['make','-j4','-f','Makefile.riscv','ISA=rv32ui rv32um','RISCV_BUILD_DIR='+str(work/'isa')],
+        sp.run(['make','-j4','-f','makefiles/Makefile.riscv','ISA=rv32ui rv32um','RISCV_BUILD_DIR='+str(work/'isa')],
                cwd=source,stdout=log,stderr=sp.STDOUT,check=True)
     images=sorted((work/'isa/rv32-ilp32-p').glob('*.elf'))
     if not images:

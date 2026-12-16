@@ -28,7 +28,7 @@ fn emit(word: u32) {
 #[no_mangle]
 extern "C" fn run() -> ! {
     unsafe { write_volatile(PLE_GPIO_OE, u32::MAX); }
-    let mut circuit = Circuit::default();
+    let mut circuit = open_circuit();
     for (tick, input) in VECTORS.iter().enumerate() {
         while unsafe { core::ptr::read_volatile(PLE_CLOCK_EDGES) } <= tick as u32 {
             core::hint::spin_loop();

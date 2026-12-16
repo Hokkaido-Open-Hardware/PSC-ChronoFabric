@@ -198,18 +198,18 @@ used by PSC-ONE.
 
 ```sh
 # Prepare matching Rust firmware, C BIOS/loader, and the FAT32 card.
-make -C PSC-ONE/hardware/sim -f Makefile.pscos.rust prepare_rust CPU_VERSION=v1
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.pscos.rust prepare_rust CPU_VERSION=v1
 # Interactive SD boot (also the default target).
-make -C PSC-ONE/hardware/sim -f Makefile.pscos.rust simulate_SD_PSCOS CPU_VERSION=v1
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.pscos.rust simulate_SD_PSCOS CPU_VERSION=v1
 # Bounded boot check; succeeds only after observing PSC_OS>.
-make -C PSC-ONE/hardware/sim -f Makefile.pscos.rust smoke_sd CPU_VERSION=v1
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.pscos.rust smoke_sd CPU_VERSION=v1
 
 # RV64: Rust MBIOS/loader/kernel/shell and the PSC_RV64 RTL core.
-make -C PSC-ONE/hardware/sim -f Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64
 # Explicitly display the UART console on the desktop.
-make -C PSC-ONE/hardware/sim -f Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64 PSC_UART_GUI=1
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.pscos.rust.rv64 simulate_SD_PSCOS_RV64 PSC_UART_GUI=1
 # Headless boot check, stopping after PSC_OS> is observed.
-make -C PSC-ONE/hardware/sim -f Makefile.pscos.rust.rv64 smoke_sd
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.pscos.rust.rv64 smoke_sd
 ```
 
 The RV64 wrapper selects `CPU_VERSION=rv64` and `BOARD=psc_one_rv64`, stages

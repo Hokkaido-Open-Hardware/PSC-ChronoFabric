@@ -3,17 +3,17 @@
 # ============================================================
 
 # 自動検証（GUIなし、2フレーム受信後に終了）
-#make -f Makefile.pscos.robot simulate_ROBOT PSC_UART_GUI=0 PSC_ROBOT_AUTOTEST=1 PSC_UART_AUTO_PROMPT=1 SIM_FAST=1
+#make -f makefiles/Makefile.pscos.robot simulate_ROBOT PSC_UART_GUI=0 PSC_ROBOT_AUTOTEST=1 PSC_UART_AUTO_PROMPT=1 SIM_FAST=1
 # 通常は起動後に robot_control + Enter を手入力する。
 
 # 通常テスト
-#make -f Makefile.pscos.robot simulate_ROBOT
+#make -f makefiles/Makefile.pscos.robot simulate_ROBOT
 
 # 通常テスト（UART GUI OFF）
-#make -f Makefile.pscos.robot simulate_ROBOT PSC_UART_GUI=0
+#make -f makefiles/Makefile.pscos.robot simulate_ROBOT PSC_UART_GUI=0
 
 # FST Dump
-#make -f Makefile.pscos.robot simulate_ROBOT DUMP_FST=1
+#make -f makefiles/Makefile.pscos.robot simulate_ROBOT DUMP_FST=1
 
 # Interactive use does not need continuous wave dumping.
 SIM_FAST ?= $(if $(filter 1,$(DUMP_FST)),0,1)

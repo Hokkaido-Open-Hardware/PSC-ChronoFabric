@@ -6,7 +6,7 @@
 # =========================================================
 # GUI 対話実行 (リポジトリの仮想環境を有効にしてから):
 #   cd PSC-ONE/hardware/sim
-#   make -f Makefile.pscos.robot simulate_ROBOT
+#   make -f makefiles/Makefile.pscos.robot simulate_ROBOT
 # DISPLAY があれば UART GUI を自動起動。GUI のキーを既存の UART RX へ送信する。
 # PSC_UART_GUI=0 で GUI を無効化、1 で明示的に有効化 (Python tkinter が必要)。
 # PSC_OS> が表示されたら、GUI に robot_control + Enter を手入力する。

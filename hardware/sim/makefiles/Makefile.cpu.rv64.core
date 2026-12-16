@@ -1,7 +1,7 @@
 # Standalone RV64 core with C++ tests; does not build RV32, SD images or the SoC.
 .DEFAULT_GOAL        := simulate_RV64_CORE
 RV64_MAKEFILE        := $(abspath $(lastword $(MAKEFILE_LIST)))
-RV64_SIM_DIR         := $(dir $(RV64_MAKEFILE))
+RV64_SIM_DIR         := $(abspath $(dir $(RV64_MAKEFILE))/..)
 RV64_SRC_DIR         := $(abspath $(RV64_SIM_DIR)/../rtl/soc/cpu_rv64/src)
 RV64_BUILD           ?= $(abspath $(RV64_SIM_DIR)/../../..)/build/rv64-core
 export CCACHE_DIR    ?= $(RV64_BUILD)/ccache

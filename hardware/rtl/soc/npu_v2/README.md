@@ -59,7 +59,7 @@ MACScheduler、Mul4、AccBank の6モジュール。4x4は論理配置であり�
 - 既存cocotbは `hardware/sim/cocotb_tb/npu` にあり、
   `Makefile.npu validate_streaming` と `run_streaming_validation.py` で検証する。
   既存テストはINT8のBを期待するので、v2には独立したcode対応テストを用意した。
-- 既存timing flowは `hardware/sim/Makefile.nextpnr.npu`。
+- 既存timing flowは `hardware/sim/makefiles/Makefile.nextpnr.npu`。
   `PSC_NPU_TimingTop.sv` の登録済みpseudo stimulusとkeep信号でController全体を残し、
   `synth_gowin -family gw2a` → nextpnr-himbaechelを実行する。
   本比較もこの既存wrapper/CSTをそのまま使用する。
@@ -803,12 +803,12 @@ bank/core/pot_lanesテスト、run.py、synthesis.py、README。
 ```bash
 cd PSC-ONE/hardware/sim
 # cocotbを導入済みのPython環境を使用する。
-make -f Makefile.npu validate_streaming NPU_VERSION=v2 SIM_BUILD=/tmp/npu-v2-check
-make -f Makefile.npu simulate_SA_Ctrl NPU_VERSION=v2 SIM_BUILD=/tmp/npu-v2-controller
-make -f Makefile.npu simulate_SA_4x4 NPU_VERSION=v2 SIM_BUILD=/tmp/npu-v2-core
-make -f Makefile.yosys yosys_npu NPU_VERSION=v2
-make -f Makefile.nextpnr.npu timing NPU_VERSION=v2 BUILD_DIR=/tmp/npu-v2-timing
-make -f Makefile.nextpnr.chip timing CPU_VERSION=v1 NPU_VERSION=v2 BUILD_DIR=/tmp/chip-npu-v2
+make -f makefiles/Makefile.npu validate_streaming NPU_VERSION=v2 SIM_BUILD=/tmp/npu-v2-check
+make -f makefiles/Makefile.npu simulate_SA_Ctrl NPU_VERSION=v2 SIM_BUILD=/tmp/npu-v2-controller
+make -f makefiles/Makefile.npu simulate_SA_4x4 NPU_VERSION=v2 SIM_BUILD=/tmp/npu-v2-core
+make -f makefiles/Makefile.yosys yosys_npu NPU_VERSION=v2
+make -f makefiles/Makefile.nextpnr.npu timing NPU_VERSION=v2 BUILD_DIR=/tmp/npu-v2-timing
+make -f makefiles/Makefile.nextpnr.chip timing CPU_VERSION=v1 NPU_VERSION=v2 BUILD_DIR=/tmp/chip-npu-v2
 ```
 
 CPU／OSでも従来のコマンドに `NPU_VERSION=v2` を追加して選択できる。

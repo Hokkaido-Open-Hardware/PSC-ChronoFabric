@@ -1,4 +1,4 @@
-"""Run a single SV2Rust design on CPU_V1 and compare each tick with Icarus."""
+"""Run a single SV2Rust design on the CPU_V1 SoC and compare each tick with Icarus."""
 import argparse
 import os
 import shutil
@@ -29,6 +29,16 @@ def source_file(name):
     raise ValueError(f"Cannot resolve {name!r}, specify an explicit .sv path")
 
 
+def soc_ple_lanes():
+    # PSC_ONE_Chip instantiates this SoC with its default PLE_PE_COUNT.
+    path = ROOT / 'hardware/rtl/soc/soc_top/PSC_ONE_SOC.v'
+    code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', path.read_text(), flags=re.S)
+    match = re.search(r'\bparameter\s+(?:(?:integer|int)\s+)?PLE_PE_COUNT\s*=\s*(\d+)\s*[,)]', code)
+    if match is None or int(match[1]) not in (1, 2, 4, 8):
+        raise ValueError(f'{path}: expected PLE_PE_COUNT to be 1, 2, 4, or 8')
+    return int(match[1])
+
+
 def stimulus(model, ticks, *, continuous_count=False):
     rng = random.Random(473)
     for i in range(ticks):
@@ -45,7 +55,7 @@ def stimulus(model, ticks, *, continuous_count=False):
         yield row
 
 
-def firmware(work, model, rows, mode):
+def firmware(work, model, rows, mode, *, use_ple):
     (work / 'circuit.rs').write_text(model.rust())
     shutil.copyfile(BENCH / 'simulate_soc.rs', work / 'simulate.rs')
     code = [f'static VECTORS: [Inputs; {len(rows)}] = [']
@@ -57,6 +67,8 @@ def firmware(work, model, rows, mode):
         (work / 'vectors.rs').write_text('\n'.join(code))
         build_app(work, mode)
         return
+    constructor = 'unsafe { Circuit::attach() }' if use_ple else 'Circuit::default()'
+    code.append(f'fn open_circuit() -> Circuit {{ {constructor} }}')
     code.append('fn report(out: circuit::Outputs) {')
     for name, bits in model.outputs.items():
         code.append(f'    emit(out.p_{name} as u32);')
@@ -161,7 +173,20 @@ def main():
     base.mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = str(base)
     print(f'SV2Rust: {source} (top={top})')
-    model = compile_model(source, top, {})
+    lanes = 0
+    if mode is None and os.getenv('ENABLE_PLE', '1') == '1' and os.getenv('CPU_VERSION', 'v1') == 'v1':
+        lanes = soc_ple_lanes()
+        print(f'SV2Rust target: PSC_ONE_SOC.PLE_PE_COUNT={lanes}')
+    model = compile_model(source, top, {}, mode='PLE' if lanes else 'RV32IM', ple_lanes=lanes)
+    use_ple = bool(lanes and not model.fallback)
+    backend = 'CPU_V1 Rust'
+    if use_ple:
+        instruction_format = 'VLIW' if model.lanes else 'legacy format'
+        backend = f'PLE ({lanes} PE, {instruction_format})'
+        if model.scalar_reason:
+            print(f'SV2Rust PLE format: {model.scalar_reason}')
+    if mode is None:
+        print(f'SV2Rust backend: {backend}')
     if not model.outputs:
         raise ValueError('No output ports to compare')
     work = base / "designs" / top
@@ -169,7 +194,7 @@ def main():
     print(f'Build: {work}')
     continuous_count = source == ROOT / "user_rtl/counter/counter.sv" and top == "counter"
     rows = list(stimulus(model, ticks, continuous_count=continuous_count))
-    firmware(work, model, rows, mode)
+    firmware(work, model, rows, mode, use_ple=use_ple)
     if mode:
         return
     expected = reference(work, source, top, model, rows)
@@ -194,7 +219,7 @@ def main():
             raise ValueError(f'RTL output contains X/Z at tick {i}: {ref}')
         if list(values.values()) != [int(v, 16) for v in ref]:
             raise ValueError(f'Mismatch at tick {i}, RTL (hex): {ref}')
-    print(f'PASS: CPU_V1 Rust == SystemVerilog ({ticks} ticks)')
+    print(f'PASS: {backend} == SystemVerilog ({ticks} ticks)')
 
 
 if __name__ == '__main__':

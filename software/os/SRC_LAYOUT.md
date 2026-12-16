@@ -150,7 +150,7 @@ OSテストとNPUモデル評価script、TFLiteローカル統合script/patch、
 TFLite manifestはpathを変更したローカル統合3ファイルのSHA-256のみ更新し、vendor検証を維持した。
 `.gitignore`には移動したboot assembly 2ファイルの例外を追加した（既存の`*.S`除外対策）。
 
-`hardware/sim/Makefile.pscos`、`hardware/bootloader/Makefile`のimageコピー先と、
+`hardware/sim/makefiles/Makefile.pscos`、`hardware/bootloader/Makefile`のimageコピー先と、
 `PSC_ONE_Boot_axi.v`の`mem/bootrom.mem`・`mem/kernel.mem`・`mem/user.mem`参照は変更不要。
 RTL、testbench、生成物の名称・配置、clean targetの内容は変更していない。
 
@@ -159,7 +159,7 @@ RTL、testbench、生成物の名称・配置、clean targetの内容は変更�
 - `.gitignore`
 - `PSC-ONE/hardware/rtl/soc/npu_v2/README.md`
 - `PSC-ONE/hardware/rtl/soc/npu_v2/reference/evaluate_model.py`
-- `PSC-ONE/hardware/sim/Makefile.coremark`
+- `PSC-ONE/hardware/sim/makefiles/Makefile.coremark`
 - `PSC-ONE/software/os/micropython/ports/psc/modpsc.c`
 - `PSC-ONE/software/os/micropython/ports/psc/mphalport.c`
 - `PSC-ONE/software/os/Makefile`
@@ -238,7 +238,7 @@ Git indexは変更せず、add / commit / pushは実行していない。
 `hardware/sim`で次を実行した:
 
 ```sh
-make -f Makefile.pscos simulate_PSCOS CPU_VERSION=v1 SIM_FAST=1 RUN_CYCLES=30000000
+make -f makefiles/Makefile.pscos simulate_PSCOS CPU_VERSION=v1 SIM_FAST=1 RUN_CYCLES=30000000
 ```
 
 Boot ROM完了・CPU起動・OSの起動ロゴ描画開始を確認。

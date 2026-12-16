@@ -33,4 +33,4 @@ test: all
 	build/sdcard-tests/sdcard-host-check "$(IMAGE)" "$(KERNEL_MEM)" "$(USER_MEM)"
 
 test-model:
-	$(MAKE) -f Makefile.mmio.sd simulate_PSC_SD
+	$(MAKE) -f makefiles/Makefile.mmio.sd simulate_PSC_SD

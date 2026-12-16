@@ -74,6 +74,10 @@ module ple_sdram #(
     wire vector_op = !bundle && op == VECTOR;
     wire [28:0] half_op = second || lane != 0 ? insn[28:0] : insn[57:29];
     wire [5:0] fn = bundle ? slot[63:58] : op;
+    wire no_operands = fn == NOP || fn == IMM;
+    wire load_state = fn == LD || fn == LD_NEXT;
+    wire read_a_only = fn == OUT || fn == IN_PORT ||
+                       (fn == ST && (bundle || !insn[34]));
     wire [31:0] lane_no = {29'd0, lane};
     // DECODE checks all state indices before any memory request.
     wire [8:0] vector_index = PE_COUNT == 1 ? cursor * imm[23:16] : cursor + 9'(lane);
@@ -252,7 +256,10 @@ module ple_sdram #(
                 word_offset = {1'b0, fetch_slot, phase == FETCH_HI};
             VECTOR_INIT: word_offset = PORT;
             VECTOR_MODE: word_offset = PORT | 14'd1;
-            READ_A, READ_B, READ_C: word_offset = (src_is_port ? PORT : TEMP) | 14'(src_index);
+            READ_A, READ_B, READ_C: begin
+                mem_valid = phase != READ_A || (!no_operands && !load_state);
+                word_offset = (src_is_port ? PORT : TEMP) | 14'(src_index);
+            end
             READ_OLD: word_offset = (fn == LD_NEXT ? next_base : current_base) | 14'(index);
             READ_SEED: word_offset = SEED | 14'(index);
             STORE: begin
@@ -286,10 +293,10 @@ module ple_sdram #(
     end
 
     // 読み出し完了後に次のPEへ進む。同じパケットの全入力が揃うまで書き込まない。
-    wire need_old = vector_op || fn == LD || fn == LD_NEXT ||
-                    (!bundle && op == ST && insn[34]);
-    wire finish_read = mem_done && ((phase == READ_C && !need_old) ||
-                       (phase == READ_OLD && !(vector_op && use_seed)) || phase == READ_SEED);
+    wire need_old = vector_op || (!bundle && op == ST && insn[34]);
+    wire finish_read = (phase == READ_A && no_operands) ||
+        (mem_done && ((phase == READ_A && read_a_only) || (phase == READ_C && !need_old) ||
+                     (phase == READ_OLD && !(vector_op && use_seed)) || phase == READ_SEED));
 
     always @(posedge clock) begin
         if (!reset_n || (ready && wr && addr == 12)) begin
@@ -388,7 +395,8 @@ module ple_sdram #(
                 end
                 FETCH_HI: if (mem_done) begin
                     packet[lane*64+32 +: 32] <= mem_rdata;
-                    if (wide && lane_no != PE_COUNT-1) begin
+                    // END uses only slot zero, even in a VLIW row.
+                    if (wide && lane_no != PE_COUNT-1 && (lane != 0 || mem_rdata[31:26] != END_OP)) begin
                         lane <= lane + 1;
                         phase <= FETCH_LO;
                     end else begin
@@ -425,9 +433,12 @@ module ple_sdram #(
                     use_seed <= mem_rdata[0];
                     phase <= READ_C;
                 end
-                READ_A: if (mem_done) begin
-                    arg_a[lane*32 +: 32] <= mem_rdata;
-                    phase <= READ_B;
+                READ_A: begin
+                    if (load_state) phase <= READ_OLD;
+                    else if (mem_done && !no_operands) begin
+                        arg_a[lane*32 +: 32] <= mem_rdata;
+                        phase <= READ_B;
+                    end
                 end
                 READ_B: if (mem_done) begin
                     arg_b[lane*32 +: 32] <= mem_rdata;

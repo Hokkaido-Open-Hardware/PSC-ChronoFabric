@@ -21,7 +21,7 @@
 ```bash
 git submodule update --init --recursive
 cd PSC-ONE/hardware/sim
-make -f Makefile.coremark
+make -f makefiles/Makefile.coremark
 ```
 
 CoreMark本体は公式リポジトリ <https://github.com/eembc/coremark.git> の
@@ -30,7 +30,7 @@ CoreMark本体は公式リポジトリ <https://github.com/eembc/coremark.git> �
 
 ```text
 sim/
-├── Makefile.coremark
+├── makefiles/Makefile.coremark
 ├── coremark/                         # EEMBC公式submodule
 ├── coremark_psc/                     # porting code、結果集計
 ├── cocotb_tb/coremark/coremark_test.py
@@ -48,19 +48,19 @@ cocotb 2、Verilator、`hexdump`です。リポジトリの`myenv/bin`をPATHへ
 以下は`PSC-ONE/hardware/sim`で実行します。
 
 ```bash
-make -f Makefile.coremark build
-make -f Makefile.coremark run
-make -f Makefile.coremark clean
-make -f Makefile.coremark check-source
+make -f makefiles/Makefile.coremark build
+make -f makefiles/Makefile.coremark run
+make -f makefiles/Makefile.coremark clean
+make -f makefiles/Makefile.coremark check-source
 
 # 実験版CPU
-make -f Makefile.coremark CPU_VERSION=v2
+make -f makefiles/Makefile.coremark CPU_VERSION=v2
 
 # もう一方の公式seed設定
-make -f Makefile.coremark COREMARK_RUN=VALIDATION
+make -f makefiles/Makefile.coremark COREMARK_RUN=VALIDATION
 
 # 反復回数、実行タイムアウトを明示
-make -f Makefile.coremark ITERATIONS=400 RUN_CYCLES=3000000000
+make -f makefiles/Makefile.coremark ITERATIONS=400 RUN_CYCLES=3000000000
 ```
 
 `clean`は`build/coremark/`だけを削除します。submodule、UARTログ、既存の

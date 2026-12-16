@@ -1,12 +1,11 @@
 # ============================================================
-# PSC-ONE Cache DMA Controller IO timing flow
-# with nextpnr / Himbaechel
+# PSC-ONE NPU timing flow with nextpnr / Himbaechel
 #
 # Usage:
-#   make -f Makefile.nextpnr.cache.io timing
+#   make -f makefiles/Makefile.nextpnr.npu timing
 #
 # Optional:
-#   make -f Makefile.nextpnr.cache.io timing FREQ=81
+#   make -f makefiles/Makefile.nextpnr.npu timing FREQ=81
 #
 # Target FPGA:
 #   Tang Nano 20K
@@ -15,11 +14,11 @@
 #
 # Notes:
 #   - Gowin IDE is not used.
-#   - cache_dma_controller_io_TimingTop.sv is used as synthesis TOP.
-#   - cache_dma_controller_io.sv is instantiated as the DUT.
-#   - SystemVerilog sources are read directly by Yosys.
-#   - This flow is intended to measure logic utilisation and timing
-#     of the cache DMA controller IO block independently.
+#   - PSC_NPU_Timing.sv is used as the synthesis top-level wrapper.
+#   - The wrapper drives PSC_NPU_Controller with pseudo stimulus so the
+#     controller / read path / systolic array datapaths are preserved.
+#   - NPU SystemVerilog/Verilog sources are read directly by Yosys.
+#   - No board-level CST is required for this standalone timing flow.
 # ============================================================
 
 SHELL := /bin/bash
@@ -31,44 +30,99 @@ DEVICE ?= GW2AR-LV18QN88C8/I7
 FAMILY ?= GW2A-18C
 FREQ   ?= 81
 
+#--------------------------------------------------
+# NPU_V1 FILES
+#--------------------------------------------------
+
+NPU_SRC_DIR := ../rtl/soc/npu_v1/src
+
+NPU_DATAPATH_FILES := \
+	$(NPU_SRC_DIR)/PSC_NPU_MACScheduler.sv \
+	$(NPU_SRC_DIR)/PSC_NPU_Mul4.sv \
+	$(NPU_SRC_DIR)/PSC_NPU_AccBank.sv
+
+NPU_V1_RTL_FILES := \
+	$(NPU_SRC_DIR)/PSC_NPU_Controller.v \
+	$(NPU_SRC_DIR)/PSC_NPU_ReadController.v \
+	$(NPU_SRC_DIR)/PSC_NPU_SystolicArray4x4.v \
+	$(NPU_DATAPATH_FILES)
+
+NPU_V2_DIR := ../rtl/soc/npu_v2/src
+
+# NPU V2: selector 8 lanes, two signed power-of-two terms per weight byte.
+NPU_V2_FILES = \
+	$(NPU_V2_DIR)/PSC_NPU_Controller.v \
+	$(NPU_V2_DIR)/PSC_NPU_ReadController.v \
+	$(NPU_V2_DIR)/PSC_NPU_SystolicArray4x4.v \
+	$(NPU_V2_DIR)/PSC_NPU_MACScheduler.sv \
+	$(NPU_V2_DIR)/PSC_NPU_PotLanes.sv \
+	$(NPU_V2_DIR)/PSC_NPU_AccBank.sv
+
+#--------------------------------------------------
+# NPU legacy FILES
+#--------------------------------------------------
+
+LEGACY_SRC_DIR := ../rtl/soc/npu/src
+
+# Preserve the standalone legacy PE and 2x2 tests, including atomic commit.
+PE_FILE = $(LEGACY_SRC_DIR)/PSC_NPU_PE_INT.sv \
+          $(LEGACY_SRC_DIR)/PSC_NPU_PE_Mult.sv \
+          $(LEGACY_SRC_DIR)/PSC_NPU_PE_SimTop.v
+
+VERILOG_FILE_SA_2x2 = $(LEGACY_SRC_DIR)/PSC_NPU_SystolicArray2x2.v $(PE_FILE)
+VERILOG_FILE_SA_4x4 = $(LEGACY_SRC_DIR)/PSC_NPU_SystolicArray4x4.v $(PE_FILE)
+NPU_CTRL_FILE 	    = $(LEGACY_SRC_DIR)/PSC_NPU_Controller.v \
+	$(LEGACY_SRC_DIR)/PSC_NPU_Engine.sv \
+	$(LEGACY_SRC_DIR)/PSC_NPU_Requantize.sv \
+	$(LEGACY_SRC_DIR)/PSC_NPU_TilePost.sv \
+	$(LEGACY_SRC_DIR)/PSC_LPU_Controller.sv \
+					  $(LEGACY_SRC_DIR)/PSC_NPU_ReadController.v
+
+NPU_RTL_FILES		= $(NPU_CTRL_FILE) $(VERILOG_FILE_SA_4x4)
+
 # ------------------------------------------------------------
-# Cache DMA Controller IO source
+# NPU timing wrapper and source files
 # ------------------------------------------------------------
 
 TIMING_DIR  := ../rtl/tang20k/timing
-CACHE_SRC_DIR := ../rtl/soc/cache/src
 
-CACHE_FILES := \
-	$(CACHE_SRC_DIR)/cache_dma_controller_io.sv \
-	$(CACHE_SRC_DIR)/dm_cache_data.v \
-	$(CACHE_SRC_DIR)/dm_cache_tag.v
+# PSC_NPU_Timing.sv is expected in the same directory as this Makefile.
+TIMING_WRAPPER := $(TIMING_DIR)/PSC_NPU_TimingTop.sv
+TIMING_CST     := $(TIMING_DIR)/PSC_NPU_TimingTop.cst
 
-# Timing wrapper
-TIMING_WRAPPER := $(TIMING_DIR)/cache_dma_controller_io_TimingTop.sv
-TIMING_CST     := $(TIMING_DIR)/cache_dma_controller_io_TimingTop.cst
 
-TOP := cache_dma_controller_io_TimingTop
+# ============================================================
+# NPUコアの切り替え（v1 / v2 / legacy）
+# ============================================================
+# デフォルトはV1
+NPU_VERSION ?= v1
 
-ALL_FILES := \
-	$(CACHE_FILES) \
-	$(TIMING_WRAPPER)
+ifeq ($(NPU_VERSION),v1)
+NPU_FILES := $(TIMING_WRAPPER) $(NPU_V1_RTL_FILES)
+else ifeq ($(NPU_VERSION),v2)
+NPU_FILES := $(TIMING_WRAPPER) $(NPU_V2_FILES)
+else ifeq ($(NPU_VERSION),legacy)
+NPU_FILES := $(TIMING_WRAPPER) $(NPU_RTL_FILES)
+else
+$(error NPU_VERSION=$(NPU_VERSION) は不正です。v1 / v2 / legacy を指定してください)
+endif
+
+TOP := PSC_NPU_Timing
 
 # ------------------------------------------------------------
 # Build files
 # ------------------------------------------------------------
 
-BUILD_DIR   ?= build_nextpnr_cache_io
-JSON        := $(BUILD_DIR)/cache_io.json
-PNR_JSON    := $(BUILD_DIR)/cache_io_pnr.json
-YOSYS_LOG   := $(BUILD_DIR)/yosys_cache_io.log
-NEXTPNR_LOG := $(BUILD_DIR)/nextpnr_cache_io.log
-REPORT      := $(BUILD_DIR)/timing_cache_io.json
-
+BUILD_DIR   ?= build_nextpnr_npu
+JSON        := $(BUILD_DIR)/npu.json
+PNR_JSON    := $(BUILD_DIR)/npu_pnr.json
+YOSYS_LOG   := $(BUILD_DIR)/yosys_npu.log
+NEXTPNR_LOG := $(BUILD_DIR)/nextpnr_npu.log
+REPORT      := $(BUILD_DIR)/timing_npu.json
 
 .PHONY: all check-tools check-files synth pnr timing report clean
 
 all: timing
-
 
 # ------------------------------------------------------------
 # Tool checks
@@ -83,25 +137,22 @@ check-tools:
 	@echo "[OK] nextpnr : $$(command -v $(NEXTPNR))"
 	@$(NEXTPNR) --version
 
-
 # ------------------------------------------------------------
 # Source checks
 # ------------------------------------------------------------
 
 check-files:
-	@for f in $(ALL_FILES); do \
+	@for f in $(NPU_FILES); do \
 		test -f "$$f" || { \
 			echo "[ERROR] source file not found: $$f"; \
 			exit 1; \
 		}; \
 	done
-	@test -f "$(TIMING_CST)" || { \
-		echo "[ERROR] CST not found: $(TIMING_CST)"; \
-		exit 1; \
-	}
 	@echo "[OK] TOP     : $(TOP)"
-	@echo "[OK] wrapper : $(TIMING_WRAPPER)"
-	@echo "[OK] CST     : $(TIMING_CST)"
+	@echo "[OK] source files:"
+	@for f in $(NPU_FILES); do \
+		echo "     $$f"; \
+	done
 
 # ------------------------------------------------------------
 # Yosys synthesis
@@ -110,24 +161,20 @@ check-files:
 synth: check-tools check-files
 	@mkdir -p $(BUILD_DIR)
 	@echo "============================================================"
-	@echo " Cache DMA Controller IO"
 	@echo " TOP         : $(TOP)"
 	@echo " DEVICE      : $(DEVICE)"
 	@echo " FAMILY      : $(FAMILY)"
 	@echo " TARGET FREQ : $(FREQ) MHz"
 	@echo "============================================================"
-
 	$(YOSYS) -l $(YOSYS_LOG) -p " \
-		read_verilog -sv $(ALL_FILES); \
+		read_verilog -sv $(NPU_FILES); \
 		hierarchy -check -top $(TOP); \
 		flatten; \
 		synth_gowin -top $(TOP) -family gw2a -json $(JSON); \
 		stat \
 	"
-
 	@echo "[OK] JSON : $(JSON)"
 	@echo "[OK] LOG  : $(YOSYS_LOG)"
-
 
 # ------------------------------------------------------------
 # nextpnr place and route
@@ -145,11 +192,9 @@ pnr: synth
 		--freq $(FREQ) \
 		--report $(REPORT) \
 		2>&1 | tee $(NEXTPNR_LOG)
-
 	@echo "[OK] P&R JSON : $(PNR_JSON)"
 	@echo "[OK] REPORT   : $(REPORT)"
 	@echo "[OK] LOG      : $(NEXTPNR_LOG)"
-
 
 # ------------------------------------------------------------
 # Timing summary
@@ -157,35 +202,26 @@ pnr: synth
 
 timing: pnr
 	@echo "============================================================"
-	@echo " cache_dma_controller_io nextpnr timing summary"
+	@echo " PSC_NPU_Timing nextpnr timing summary"
 	@echo "============================================================"
-
 	@grep -Ei \
 		'Max frequency|MHz|critical path|slack|timing|logic utilisation|utilization|Device utilisation' \
 		$(NEXTPNR_LOG) | tail -n 200 || true
-
 	@echo "Full log:    $(NEXTPNR_LOG)"
 	@echo "JSON report: $(REPORT)"
-
-
-# ------------------------------------------------------------
-# Report only
-# ------------------------------------------------------------
 
 report:
 	@if [ ! -f "$(NEXTPNR_LOG)" ]; then \
 		echo "[ERROR] $(NEXTPNR_LOG) not found. Run timing first."; \
 		exit 1; \
 	fi
-
 	@grep -Ei \
 		'Max frequency|MHz|critical path|slack|timing|logic utilisation|utilization|Device utilisation' \
 		$(NEXTPNR_LOG) | tail -n 240 || true
-
 
 # ------------------------------------------------------------
 # Clean
 # ------------------------------------------------------------
 
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf build_nextpnr_npu

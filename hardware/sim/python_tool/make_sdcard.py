@@ -17,7 +17,7 @@ NAMES = (b"KERNEL  MEM", b"USER    MEM")
 BUILD_HELP = (
     "Build from hardware/sim with:\n"
     "  make -C ../../software/os MODE=sim kernel_mem ./build/user.mem\n"
-    "  make -f Makefile.sdcard INPUT_DIR=../../software/os/build\n"
+    "  make -f makefiles/Makefile.sdcard INPUT_DIR=../../software/os/build\n"
     "Or use the mem/ copies retained by Makefile.pscos, or specify "
     "KERNEL_MEM=... USER_MEM=... ."
 )

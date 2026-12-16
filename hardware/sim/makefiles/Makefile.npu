@@ -228,7 +228,7 @@ simulate_PE:
 # Preserve the original one-MUL regression on the unmodified legacy NPU.
 # The v1 production design always has four multipliers.
 simulate_SA_multicycle_Ctrl:
-	$(MAKE) -f Makefile.npu NPU_VERSION=legacy \
+	$(MAKE) -f makefiles/Makefile.npu NPU_VERSION=legacy \
 	    simulate_SA_Ctrl \
 	    SIM_BUILD=$(SIM_BUILD)/$@ \
 	    $(if $(filter icarus,$(SIM)), \

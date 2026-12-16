@@ -2,7 +2,7 @@
 
 ## 既存環境と実装方針
 
-既存の [V1コア](../hardware/rtl/soc/cpu_v1/src/PSC_RV32_core.sv) はRV32Iと整数乗除算に対応する。[CPU単体シミュレータ](../hardware/sim/Makefile.cpu.core) はV1を選択でき、[CoreMarkのコア単体テスト](../hardware/sim/cocotb_tb/coremark/coremark_cpucore_test.py) は命令バーストとデータポートにメモリを接続する。[Rust OSのボード設定](../software/os_rust/src/board/psc_one/board.mk) と同じ `riscv32im-unknown-none-elf` を採用した。性能測定ではV1本体とコミット信号を直接使用し、ベアメタルの小さいファームウェアをRAMにロードする。
+既存の [V1コア](../hardware/rtl/soc/cpu_v1/src/PSC_RV32_core.sv) はRV32Iと整数乗除算に対応する。[CPU単体シミュレータ](../hardware/sim/makefiles/Makefile.cpu.core) はV1を選択でき、[CoreMarkのコア単体テスト](../hardware/sim/cocotb_tb/coremark/coremark_cpucore_test.py) は命令バーストとデータポートにメモリを接続する。[Rust OSのボード設定](../software/os_rust/src/board/psc_one/board.mk) と同じ `riscv32im-unknown-none-elf` を採用した。性能測定ではV1本体とコミット信号を直接使用し、ベアメタルの小さいファームウェアをRAMにロードする。
 
 | 段階 | 採用した方法と理由 |
 | --- | --- |
@@ -93,7 +93,7 @@ RV32IMファームウェアを最適化レベル3、fat LTOでビルドする。
 
 UART、SPI、同期FIFO、CPU_V1、CPU_V1＋RAM＋UARTについて、Icarus、Verilator、生成Rustのrelease／nativeビルドを同じ入力で比較する。使用するRTL、クロックごとの照合条件、ホスト実測値、再実行方法は[実用RTLの測定報告](practical/README.md)にまとめた。
 
-## hardware/sim から CPU_V1 で実行する
+## hardware/sim から CPU_V1 と PLE で実行する
 
 Python 3.9以降、Yosys、Icarus Verilog、Verilator、C++ビルド環境、
 Rust の `riscv32im-unknown-none-elf` ターゲット、`riscv64-unknown-elf-objcopy` を使用する。
@@ -111,8 +111,11 @@ SV2Rust が対応する単一モジュールを対象とし、モジュール名
 
 既定は32 tick。最初の tick だけ `rst` / `reset` を1、`rst_n` / `reset_n` を0にする。
 その他のデータ入力には固定シード473の疑似乱数を与える。
-CPU_V1 コア単体の RTL 上で生成した Rust を実行し、各 tick の立ち上がり後
-（組み合わせ回路では入力反映後）の全出力を Icarus の元RTLと比較する。
+チップの RTL シミュレーションで生成した Rust を実行し、各 tick の立ち上がり後
+（組み合わせ回路では入力反映後）の全出力を Icarus の元 RTL と比較する。
+既定の `ENABLE_PLE=1` では、[SoC の `PLE_PE_COUNT`](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v#L56)
+を読み、同じ PE 数で PLE 向けに変換する。変換結果の実行方式は `SV2Rust backend` に表示する。
+`ENABLE_PLE=0` を指定すると CPU_V1 単独で実行する。
 不一致や X/Z はエラーになる。生成コード `circuit.rs`、入力 `vectors.rs`、
 実行イメージ `fw.mem`、`trace.log`、`reference.log` はリポジトリ直下の
 `tmp/psc_fpga/designs/<モジュール名>/` に出力し、同名回路の再実行で上書きする。

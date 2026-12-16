@@ -812,11 +812,11 @@ myenv/bin/python PSC-ONE/hardware/rtl/soc/npu/tests/run_tile.py
 
 # Existing raw PE/array/controller tests; explicitly select this implementation.
 PATH="$PWD/myenv/bin:$PATH" \
-make -C PSC-ONE/hardware/sim -f Makefile.npu validate_streaming \
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.npu validate_streaming \
   NPU_VERSION=legacy SIM_BUILD="$PWD/build/npu-readme-regression"
 
 # NPU-only synthesis/place-and-route; not whole-SoC timing.
-make -C PSC-ONE/hardware/sim -f Makefile.nextpnr.npu timing \
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.nextpnr.npu timing \
   NPU_VERSION=legacy BUILD_DIR="$PWD/build/npu-readme-timing"
 ```
 

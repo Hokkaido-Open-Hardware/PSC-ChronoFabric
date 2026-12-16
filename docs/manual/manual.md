@@ -13,7 +13,7 @@ cd /home/haruhiko/Program/PSC_FPGA
 make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA CPU_VERSION=v1 SV_FILE=counter TICKS=32
 ```
 
-Icarus で元の SystemVerilog を動かし、Verilator 上の CPU_V1 でベアメタルの生成 Rust を動かす。全 tick の出力が一致すると `PASS: CPU_V1 Rust == SystemVerilog` と表示される。ログは `tmp/psc_fpga/designs/counter/reference.log` と `trace.log`。同名モジュールの作業ファイルは再実行時に更新される。
+Icarus で元の SystemVerilog を動かし、Verilator 上の CPU_V1 から SoC の PE 数に合わせて生成した命令を PLE で実行する。たとえば 2 PE 構成ですべての出力が一致すると `PASS: PLE (2 PE, VLIW) == SystemVerilog (32 ticks)` と表示される。`ENABLE_PLE=0` を付けると CPU_V1 単独で実行する。ログは `tmp/psc_fpga/designs/counter/reference.log` と `trace.log`。同名モジュールの作業ファイルは再実行時に更新される。
 
 このテストの外部クロックは `PLE_CLK_PERIOD_NS` で指定し、既定は 20,000 ns。次の立ち上がりまでに出力が揃わないとテストが失敗する。周期を変えた結果を比較するときは変更前後の条件を記録する。
 
@@ -22,17 +22,17 @@ Icarus で元の SystemVerilog を動かし、Verilator 上の CPU_V1 でベア�
 起動だけの検査には次を使う。プロンプトが出ると終了する。
 
 ```sh
-make -C hardware/sim -f Makefile.pscos.rust smoke_sd CPU_VERSION=v1
+make -C hardware/sim -f makefiles/Makefile.pscos.rust smoke_sd CPU_VERSION=v1
 ```
 
 回路を含むカードで対話する場合は、作業場所を分けて OS を準備し、回路入りの HEX を配置してから `run_rust` を呼ぶ。通常の `simulate_SD_PSCOS` は準備段階で SD イメージを作り直す。以下は 10 ns 周期のモデル用で、実機用の COUNTER を上書きしないよう SIMCNT という名前を使う。
 
 ```sh
 RUN="$PWD/tmp/psc_os_timing_sim"
-make -C hardware/sim -f Makefile.pscos.rust prepare_rust CPU_VERSION=v1 RUST_RUN_DIR="$RUN"
+make -C hardware/sim -f makefiles/Makefile.pscos.rust prepare_rust CPU_VERSION=v1 RUST_RUN_DIR="$RUN"
 make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=SIMCNT CPU_CLOCK_HZ=100000000
 cp tmp/psc_fpga/sd/SIMCNT/sdcard.hex "$RUN/sdcard/sdcard.hex"
-make -C hardware/sim -f Makefile.pscos.rust run_rust CPU_VERSION=v1 RUST_RUN_DIR="$RUN" \
+make -C hardware/sim -f makefiles/Makefile.pscos.rust run_rust CPU_VERSION=v1 RUST_RUN_DIR="$RUN" \
     CLK_PERIOD_NS=10 PSC_UART_GUI=0 PSC_UART_INTERACTIVE=1 PSC_UART_AUTO_PROMPT=0
 ```
 

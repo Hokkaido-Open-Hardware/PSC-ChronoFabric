@@ -98,5 +98,5 @@ PSC_OS> teapot
 リポジトリのルートから次のコマンドで検証できる。DDR3 に格納された VRAM と HDMI からの可視画素を独立した参照画像に照合し、A/B 両面、CPU・DMA 競合、エラー応答後の復帰を検証する。
 
 ```sh
-make -C PSC-ONE/hardware/sim -f Makefile.tang138k.cpu simulate_RGBZ
+make -C PSC-ONE/hardware/sim -f makefiles/Makefile.tang138k.cpu simulate_RGBZ
 ```

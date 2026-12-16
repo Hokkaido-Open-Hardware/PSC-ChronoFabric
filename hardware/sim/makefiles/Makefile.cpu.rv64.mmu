@@ -1,8 +1,8 @@
 # Standalone RV64 Sv39 MMU tests (cocotb 2.x).
-# Usage: make -f Makefile.cpu.rv64.mmu simulate_MMU [MODE=icarus] [SIM_FAST=1]
+# Usage: make -f makefiles/Makefile.cpu.rv64.mmu simulate_MMU [MODE=icarus] [SIM_FAST=1]
 .DEFAULT_GOAL := simulate_MMU
 MMU_MAKEFILE := $(abspath $(lastword $(MAKEFILE_LIST)))
-MMU_SIM_DIR := $(dir $(MMU_MAKEFILE))
+MMU_SIM_DIR := $(abspath $(dir $(MMU_MAKEFILE))/..)
 MMU_SRC_DIR := $(abspath $(MMU_SIM_DIR)/../rtl/soc/cpu_rv64/src)
 MMU_TOP := MMU
 MMU_FILES := $(MMU_SRC_DIR)/MMU.sv

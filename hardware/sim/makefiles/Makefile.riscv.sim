@@ -3,10 +3,10 @@
 # ============================================================
 
 # デフォルト: rv32ui rv32um
-# make -f Makefile.riscv.sim simulate_CPU_CORE CPU_VERSION=legacy
-# make -f Makefile.riscv.sim simulate_CPU_CORE CPU_VERSION=v1
+# make -f makefiles/Makefile.riscv.sim simulate_CPU_CORE CPU_VERSION=legacy
+# make -f makefiles/Makefile.riscv.sim simulate_CPU_CORE CPU_VERSION=v1
 # RV64UIテスト（CPU_VERSION未指定ならrv64コアを選択）
-# make -f Makefile.riscv.sim simulate_CPU_CORE ISA=rv64ui
+# make -f makefiles/Makefile.riscv.sim simulate_CPU_CORE ISA=rv64ui
 
 .DEFAULT_GOAL := simulate_CPU_CORE
 
@@ -157,7 +157,7 @@ CPU_V2_CORE_FILES = \
 	$(CPU_V2_SRC_DIR)/Csr.sv \
 	$(CPU_V2_SRC_DIR)/PSC_RV32_Monitor.v
 
-# Same standalone dependencies as Makefile.cpu_rv64.core; package first.
+# Same standalone dependencies as Makefile.cpu.rv64.core; package first.
 CPU_RV64_SRC_DIR = ../rtl/soc/cpu_rv64/src
 CPU_RV64_CORE_FILES = \
 	$(CPU_RV64_SRC_DIR)/PSC_Types.sv \
@@ -321,7 +321,7 @@ simulate_CPU_CORE: simulate_RISCV_TESTS
 
 .PHONY: simulate_RISCV_TESTS
 simulate_RISCV_TESTS:
-	$(MAKE) -f Makefile.riscv all ISA="$(ISA)" ABI="$(ABI)" RISCV_BUILD_DIR="$(RISCV_BUILD_DIR)"
+	$(MAKE) -f makefiles/Makefile.riscv all ISA="$(ISA)" ABI="$(ABI)" RISCV_BUILD_DIR="$(RISCV_BUILD_DIR)"
 	@echo "MODE=$(MODE)"
 	@echo "SIM=$(SIM)"
 	@echo "CPU_VERSION=$(CPU_VERSION) ISA=$(ISA) ABI=$(ABI) ENV=p"
@@ -419,7 +419,7 @@ run_RISCV_TEST_PARALLEL:
 .PHONY: simulate_RISCV_TESTS_PARALLEL
 simulate_RISCV_TESTS_PARALLEL:
 	@mkdir -p "$(PARALLEL_RUN_DIR)/tmp"
-	TMPDIR="$(abspath $(PARALLEL_RUN_DIR))/tmp" $(MAKE) -f Makefile.riscv all ISA="$(ISA)" ABI="$(ABI)" RISCV_BUILD_DIR="$(RISCV_BUILD_DIR)"
+	TMPDIR="$(abspath $(PARALLEL_RUN_DIR))/tmp" $(MAKE) -f makefiles/Makefile.riscv all ISA="$(ISA)" ABI="$(ABI)" RISCV_BUILD_DIR="$(RISCV_BUILD_DIR)"
 	@echo ""
 	@echo "========================================"
 	@echo " Parallel RISC-V tests"
@@ -434,7 +434,7 @@ simulate_RISCV_TESTS_PARALLEL:
 	@printf '%s\n' $(RISCV_TESTS) | \
 	xargs -P $(JOBS) -I {} \
 	$(MAKE) --no-print-directory \
-		-f Makefile.riscv.sim \
+		-f makefiles/Makefile.riscv.sim \
 		run_RISCV_TEST_PARALLEL \
 		MODE="$(MODE)" \
 		CPU_VERSION="$(CPU_VERSION)" ISA="$(ISA)" ABI="$(ABI)" \

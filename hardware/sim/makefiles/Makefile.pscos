@@ -3,28 +3,28 @@
 # ============================================================
 
 # task切り替えテスト
-#make -f Makefile.pscos simulate_PSCOS_MULTITASK SIM_USER=minimal SIM_FAST=1 RUN_CYCLES=30000000 
+#make -f makefiles/Makefile.pscos simulate_PSCOS_MULTITASK SIM_USER=minimal SIM_FAST=1 RUN_CYCLES=30000000
 
 # ブートのみ高速確認テスト
-#make -f Makefile.pscos simulate_PSCOS SIM_USER=minimal SIM_FAST=1
+#make -f makefiles/Makefile.pscos simulate_PSCOS SIM_USER=minimal SIM_FAST=1
 
 # micropythonリンクしないモード
-#make -f Makefile.pscos simulate_PSCOS SIM_FAST=1
+#make -f makefiles/Makefile.pscos simulate_PSCOS SIM_FAST=1
 
 # 通常テスト
-#make -f Makefile.pscos simulate_PSCOS
+#make -f makefiles/Makefile.pscos simulate_PSCOS
 
 # 通常テスト（UART GUI OFF）
-#make -f Makefile.pscos simulate_PSCOS PSC_UART_GUI=0
+#make -f makefiles/Makefile.pscos simulate_PSCOS PSC_UART_GUI=0
 
 # FST Dump
-#make -f Makefile.pscos simulate_PSCOS DUMP_FST=1
+#make -f makefiles/Makefile.pscos simulate_PSCOS DUMP_FST=1
 
 # GATE SIM
-#make -f Makefile.pscos simulate_PSCOS SIM_LEVEL=GATE
+#make -f makefiles/Makefile.pscos simulate_PSCOS SIM_LEVEL=GATE
 
 # GATE SIM (SDF; Questa/ModelSim required)
-#make -f Makefile.pscos simulate_PSCOS SIM_LEVEL=TIMING
+#make -f makefiles/Makefile.pscos simulate_PSCOS SIM_LEVEL=TIMING
 # Optional: MODELSIM_BIN_DIR=/path/to/bin SDF_CORNER=max (default: typ)
 # GATE/TIMING boot from SD; the CPU and boot ROM come from the netlist.
 # Icarus 12 supports scalar SDF IOPATH delays, but not this full Gowin SDF.
@@ -369,7 +369,7 @@ ifneq ($(filter $(SIM_LEVEL),GATE TIMING),)
 # Gate-level configuration for SIM_LEVEL=GATE / TIMING.
 # Run from hardware/sim. The CPU and boot ROM are fixed by the Gowin netlist;
 # both modes boot the C OS from SD, without RTL hierarchical memory loading.
-PSCOS_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+PSCOS_SIM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 GOWIN_IMPL ?= /home/haruhiko/Program/Gowin/PSC-ONE_RV32/impl
 GATE_CLOCK_PERIOD_NS ?= 37.038
 GATE_UART_BIT_NS ?= 8568
@@ -436,7 +436,7 @@ PSCOS_GATE_SOURCES := $(abspath $(GATE_NETLIST)) $(abspath $(GOWIN_SIMLIB)) \
 
 # Keep the same default entry point as the RTL Makefile.
 simulate_PSCOS: prepare_pscos_gate
-	$(MAKE) -f $(PSCOS_SIM_DIR)/Makefile.pscos run_pscos_gate
+	$(MAKE) -f $(PSCOS_SIM_DIR)/makefiles/Makefile.pscos run_pscos_gate
 
 simulate_SD_PSCOS: simulate_PSCOS
 
@@ -457,7 +457,7 @@ prepare_pscos_gate: check_pscos_gate_inputs
 	$(MAKE) -C $(PSCOS_SIM_DIR)/../../software/os MODE=fpga_mem \
 		Build=$(PSCOS_GATE_OS_BUILD) KERNEL_USER_FROM_SD=1 \
 		$(if $(SIM_USER),SIM_USER=$(SIM_USER),) fpga_mem
-	$(MAKE) -C $(PSCOS_SIM_DIR) -f Makefile.sdcard \
+	$(MAKE) -C $(PSCOS_SIM_DIR) -f makefiles/Makefile.sdcard \
 		INPUT_DIR=$(PSCOS_GATE_OS_BUILD) SDCARD_DIR=$(abspath $(GATE_RUN_DIR))/sdcard all
 
 # Track settings and source selection as well as file timestamps.
@@ -556,7 +556,7 @@ simulate_SD_PSCOS:
 	cp $(PSCOS_SD_BUILD)/kernel.mem ./mem/
 	cp $(PSCOS_SD_BUILD)/user.mem ./mem/
 	# all verifies both FAT32 files byte-for-byte and exports sdcard.hex.
-	$(MAKE) -f Makefile.sdcard INPUT_DIR=mem all
+	$(MAKE) -f makefiles/Makefile.sdcard INPUT_DIR=mem all
 
 	test -f ./mem/bootrom.mem
 	test -f ./mem/bootloader_fat32.mem
