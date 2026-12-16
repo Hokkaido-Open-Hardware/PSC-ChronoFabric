@@ -1,0 +1,120 @@
+# PSC-ChronoFabric の評価結果
+
+| 評価 | 実行環境 |
+| --- | --- |
+| [Phase 4B の VLIW 性能](#ple-vliw) | CPU_V1 と内部メモリ版 PLE の RTL シミュレーション |
+| [Tang Nano 20K の合成・配置配線](#tang-nano-20k) | Gowin EDA の資源集計と静的タイミング解析 |
+| [外部クロックと GPIO の検証](#gpio-counter) | CPU_V1 を搭載したチップの RTL シミュレーション |
+| [Rust 版 PSC-OS の FAT32 一覧表示](#fat32-ls) | Tang Nano 20K の実機 |
+| [CPU_V1 上での回路ごとの性能](../SV2Rust/results/benchmark.md) | CPU_V1 単体の RTL シミュレーション |
+| [ホスト上でのシミュレータ比較](../SV2Rust/practical/README.md) | Icarus Verilog、Verilator、生成 Rust のホスト実行 |
+
+<a name="ple-vliw"></a>
+
+## Phase 4B の VLIW 性能
+
+2026-12-14 の測定では、同じモーター制御回路を RV32IM と 1・2・4・8 PE の VLIW で実行した。軸数ごとに同じ入力列を与え、元の SystemVerilog を実行した Icarus Verilog と、4,096 tick の全出力および全論理状態を照合した。すべて一致した。先頭の 256 tick は初期化や過電流などを含むため、性能の集計には残る 3,840 tick を使った。測定区間には CPU が入力を渡して出力を受け取る処理が含まれる。起動時の命令転送は集計から外した。 [評価対象の RTL](../user_rtl/motor_control/motor_control_soc.sv)
+
+| 軸数 | RV32IM | VLIW 1 PE | VLIW 2 PE | VLIW 4 PE | VLIW 8 PE |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 1,766.02 | 712 | 417 | 271 | 199 |
+| 8 | 4,040.59 | 1,382 | 787 | 490 | 345 |
+| 16 | 9,919.17 | 2,652 | 1,521 | 962 | 694 |
+| 32 | 18,987.60 | 5,454 | 3,230 | 2,135 | 1,589 |
+
+単位は平均 CPU クロック/tick。32 軸・8 PE では最大 8 演算を同時に実行し、PE の算術・論理演算の平均稼働率は 78.24% だった。1,589 クロックのうち PLE の稼働が 590 クロック、CPU 側の付帯処理が 999 クロックで、RV32IM に対して 11.95 倍の処理量だった。1 GHz を仮定した全軸同時更新の換算値は約 629.3 kHz。8 PE 版の実機周波数と更新性能は未測定。
+
+<a name="vliw-format"></a>
+
+### 命令形式と発行タイミング
+
+- 1 スロットは 64 ビット。1・2・4・8 PE の命令幅は 64・128・256・512 ビットで、命令行の形式タグは別に保持する。未使用のスロットには NOP を入れる。
+- コンパイラはデータ依存関係と状態 RAM のバンク割り当てから、演算を発行する命令行とスロットを決める。PLE では F（命令取得）、P（オペランドの準備）、E（演算・書き戻し）の 3 段で処理する。
+- 同じ状態 RAM バンクへの要求が重なった場合は P 段で分割する。演算結果は全グループがそろってから書き戻し、後続の命令は転送経路から結果を受け取れる。通常の状態読み出しは更新前の面を参照し、tick の END で次状態の面を公開する。
+
+[スケジューラ](../SV2Rust/ple/compiler/schedule.py) · [PLE の RTL](../hardware/rtl/accelerator/ple/src/ple.sv)
+
+<a name="vliw-reproduction"></a>
+
+### 再測定と命令の検証
+
+リポジトリのルートで実行する。最初のコマンドは Phase 4B の測定と参照照合を実行し、各構成の `result.json` を生成する。記録済みの比較値を使う CSV 集計は別工程。測定には [SV2Rust のツールチェーン](../SV2Rust/README.md) と sv2v が必要。
+
+```sh
+mkdir -p tmp
+work=$(mktemp -d "$PWD/tmp/phase4b.XXXXXX")
+PYTHONPATH=SV2Rust/ple/benchmark:SV2Rust python3 -B - "$work/measure" <<'PY'
+from pathlib import Path
+import sys
+
+from phase4b import measure
+
+measure(Path(sys.argv[1]))
+PY
+```
+
+同一バンクへのアクセス調停、書き戻しの結果転送、状態面の切り替えは、以下の命令単体試験でも確認できる。 [試験の RTL](../SV2Rust/ple/benchmark/vliw.sv)
+
+```sh
+mkdir -p tmp
+iverilog -g2012 -s vliw -o tmp/ple-vliw \
+    hardware/rtl/accelerator/ple/src/*.sv SV2Rust/ple/benchmark/vliw.sv
+vvp tmp/ple-vliw
+```
+
+<a name="tang-nano-20k"></a>
+
+## Tang Nano 20K の合成・配置配線
+
+| 評価構成 | CPU クロック制約 | 静的タイミング解析の Fmax | 結果 |
+| --- | ---: | ---: | --- |
+| SDRAM 版 2 PE（2026-12-15） | 60 MHz | 60.264 MHz | `cpu_clk` のセットアップ・ホールド違反はいずれも 0 件 |
+| 内部メモリ版 1 PE（2026-12-14） | 81 MHz | 48.611 MHz | 最悪セットアップスラック −8.226 ns |
+
+旧 1 PE 版は CPU_V1 と SD ブートを含み、命令と状態の深さは各 512、NPU・LPU・I2S 受信・PFE を除外した構成。配置配線後の使用量は Logic 17,420 / 20,736、BSRAM 45 / 46。旧内部メモリ版の 2 PE 試作（512 命令行）は合成時に SoC 全体の Logic が 73,824 / 20,736 となり、容量上限を超えた。各行の Fmax は EDA の解析値で、どちらも PLE 実機性能は未測定。
+
+<a name="ple-sdram"></a>
+
+### SDRAM 版の構成と検証
+
+SoC の `PLE_PE_COUNT` は PLE 1 基あたりの PE 数で、既定値は 2。RTL は 1・2・4・8 PE に対応する。既定の `PLE_SDRAM=1` では、命令、状態の 2 面、一時レジスタ、入出力データをキャッシュ経由で SDRAM に置く。命令領域は 512 行で、1 行に PE 数分の 64 ビットスロットがある。CPU_V1 が MMIO でコマンドを送ると、PLE は同じキャッシュへ 32 ビット単位でアクセスする。 [SoC の設定](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v) · [SDRAM 版の RTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+
+実キャッシュと外部メモリの応答モデルを使った RTL 試験では、1・2・4・8 PE と 1-way・2-way の全 8 構成で、状態面の切り替え、VECTOR・PAIR・VLIW、異常番地の扱い、キャッシュの書き戻しを検証した。CPU_V1 に 2 PE を接続した別の RTL 試験では、Rust から MMIO で実行した加算の 33 件が一致した。 [SDRAM 版の試験](../hardware/rtl/accelerator/ple/tb/sdram_test.sv)
+
+<a name="gpio-counter"></a>
+
+## 外部クロックと GPIO の検証
+
+2026-12-15 のチップ RTL シミュレーションでは、CPU_V1 を 100 MHz で動かした。SoC は外部の `PLE_CLK` を同期し、立ち上がりを数える。CPU 上の Rust プログラムはそのカウントを待って仮想回路を 1 tick 進め、結果を GPIO に書く。カウンターの入力はファームウェア内の固定列で、初回に同期リセットし、全 32 tick で `en=1` とした。
+
+`PLE_CLK` の周期が 20 µs のとき、GPIO の出力は 0 から 31 まで順に変化し、元の SystemVerilog の 32 出力と一致した。立ち上がりから GPIO 更新までのシミュレーション上の遅延は 0.50～1.27 µs だった。 [チップのテストベンチ](../hardware/sim/cocotb_tb/cpu/sv2rust_chip.py)
+
+| 回路 | 試した周期 | 換算周波数 | 判定 |
+| --- | ---: | ---: | --- |
+| 8 ビットカウンター | 2,006 ns | 498.504 kHz | 32 tick の全出力が一致し、期限内 |
+| 8 ビットカウンター | 2,005 ns | 498.753 kHz | 2 回目の立ち上がりまでに初回の GPIO 出力を観測できず |
+| 4 レーン画像処理 | 46,093 ns | 21.696 kHz | 8 tick の全出力が一致し、期限内 |
+| 4 レーン画像処理 | 45,702 ns | 21.881 kHz | tick 1 で出力期限を超過 |
+
+画像処理はシード 473 の入力列で初回を同期リセットとし、`out_valid` と全 4 レーンの `rgb_out` を照合した。期限判定には初回のリセット出力も含めた。表は所定の入力列と開始位相での試験結果。実機での最大更新周波数は未測定。
+
+<a name="gpio-reproduction"></a>
+
+### GPIO 試験の再実行
+
+リポジトリのルートで実行する。計測時と同じ CPU 単独の構成にするため `ENABLE_PLE=0` を指定する。期限超過を再現するには、カウンターの周期を `2005`、画像処理の周期を `45702` に変更する。
+
+```sh
+make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter \
+    ENABLE_PLE=0 TICKS=32 PLE_CLK_PERIOD_NS=2006
+make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA SV_FILE=image_processor \
+    ENABLE_PLE=0 TICKS=8 PLE_CLK_PERIOD_NS=46093
+```
+
+チップの波形は `hardware/sim/wave/PSC_ONE_Chip_test.fst` に出力される。GTKWave で `PSC_ONE_Chip_sim` の `PLE_CLK` と `PLE_GPIO` を表示すると、外部クロックと結果出力の時刻を確認できる。 [Makefile の使い方](../hardware/sim/Makefile.psc_fpga)
+
+<a name="fat32-ls"></a>
+
+## Rust 版 PSC-OS の FAT32 一覧表示
+
+2026-12-15 に Tang Nano 20K 実機で、試験版 `test_1.8.2` の `fat32_ls` が正常動作したと報告された。Rust 版 PSC-OS のシェルでこのコマンドを実行すると、SD カードの FAT32 ボリュームのファイル一覧が表示される。 [Rust 版 PSC-OS のビルドと起動](../software/os_rust/README.md) · [シェルの実装](../software/os_rust/src/shell/shell.rs)

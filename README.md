@@ -40,11 +40,9 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 ## 6. 性能評価と実機動作実績
 
-- **8 PE の VLIW シミュレーション**では、32 軸モーター制御回路で 8 演算の同時実行を確認しました。同じ回路と入力を使った比較では、CPU 単独の場合の約 12 倍の速さで 1 tick を処理しました。[Phase 4B の評価レポート](report/20261214_PLE_VLIW_Phase4B.md)
-- **実機**では、Tang Nano 20K 上で CPU_V1 が **60 MHz** の設定で動作しています。Rust 版 PSC-OS で算術・論理演算回路（ALU）を 32 tick 実行し、正常終了を確認しました。このときの処理時間は平均 **703.28 CPU クロック/tick** で、更新周波数に換算すると **85.31 kHz** です。SD カード内のファイルを一覧表示する `fat32_ls` も、試験版 `test_1.8.2` で正常動作が報告されています。[`fabric_run` の実機ログ](#psc-os-での-fabric_run-実機ログ) · [Tang Nano 20K のクロック設定](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [実機の確認記録](report/20261215_fat32_ls.md)
+- **8 PE の VLIW シミュレーション**では、32 軸モーター制御回路で 8 演算の同時実行を確認しました。同じ回路と入力を使った比較では、CPU 単独の場合の約 12 倍の速さで 1 tick を処理しました。[Phase 4B の評価結果](docs/evaluation.md#ple-vliw)
+- **実機**では、Tang Nano 20K 上で CPU_V1 が **60 MHz** の設定で動作しています。Rust 版 PSC-OS で算術・論理演算回路（ALU）を 32 tick 実行し、正常終了を確認しました。このときの処理時間は平均 **703.28 CPU クロック/tick** で、更新周波数に換算すると **85.31 kHz** です。SD カード内のファイルを一覧表示する `fat32_ls` も、試験版 `test_1.8.2` で正常動作が報告されています。[`fabric_run` の実機ログ](#psc-os-での-fabric_run-実機ログ) · [Tang Nano 20K のクロック設定](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [FAT32 一覧表示の実機確認](docs/evaluation.md#fat32-ls)
 - **現行構成の設計評価**では、外部メモリ（SDRAM）を使う PLE の演算器 2 基を含めて合成と配置配線が完了しました。CPU の 60 MHz の周期に対して、設計ツールによるタイミング検査で違反はありませんでした。[CPU と PLE の構成](hardware/rtl/soc/soc_top/PSC_ONE_SOC.v)
-
-`report/` へのリンクはローカルの作業レポートを参照します。このディレクトリは Git の管理対象外です。
 
 ## 7. 想定される応用分野
 
@@ -57,9 +55,9 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 ## 8. 現在の開発状況
 
-対応する SystemVerilog 回路を Rust に変換して CPU_V1 で実行する経路と、PLE 向けに VLIW 命令を生成するコンパイラを実装しています。PSC-OS の周波数測定と期限監視は、テスト用の入力列を使う Rust アプリで利用できます。外部クロックに合わせて GPIO に出力する経路は、カウンターを使ってチップのシミュレーションで検証しています。[タイミング測定の操作マニュアル](docs/manual/manual.md) · [GPIO の検証記録](report/2026-12-15-ple-gpio-counter.md)
+対応する SystemVerilog 回路を Rust に変換して CPU_V1 で実行する経路と、PLE 向けに VLIW 命令を生成するコンパイラを実装しています。PSC-OS の周波数測定と期限監視は、テスト用の入力列を使う Rust アプリで利用できます。外部クロックに合わせて GPIO に出力する経路は、カウンターを使ってチップのシミュレーションで検証しています。[タイミング測定の操作マニュアル](docs/manual/manual.md) · [GPIO の検証結果](docs/evaluation.md#gpio-counter)
 
-SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使った回路演算の実機での動作・性能は未確認です。今後は、実機で入出力を含めた更新周期と期限超過を評価し、さらに演算器を増やす場合の回路規模を調べます。[2 PE 版の容量と SDRAM 版の設計](report/20261214_PSC_FPGA_work.md) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使った回路演算の実機での動作・性能は未確認です。今後は、実機で入出力を含めた更新周期と期限超過を評価し、さらに演算器を増やす場合の回路規模を調べます。[SDRAM 版の構成と検証](docs/evaluation.md#ple-sdram) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
 
 ## 技術者向けの詳細
 
@@ -73,25 +71,25 @@ SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使�
 
 ### VLIW の命令形式とスケジューリング
 
-コンパイラは演算間のデータ依存関係と状態 RAM のバンク割り当てを考慮し、各演算をどの命令行・スロットで実行するかを静的に決めます。1 スロットは 64 ビットで、1・2・4・8 PE 構成の命令幅は形式タグを除いてそれぞれ 64・128・256・512 ビットです。後続の演算は、先行する演算の結果を書き戻し経路から受け取れます。同じメモリバンクへのアクセスが競合すると、PLE は要求を分けて処理します。[VLIW スケジューラ](SV2Rust/ple/compiler/schedule.py) · [命令形式と発行タイミング](report/20261214_PLE_VLIW_Phase4B.md)
+コンパイラは演算間のデータ依存関係と状態 RAM のバンク割り当てを考慮し、各演算をどの命令行・スロットで実行するかを静的に決めます。1 スロットは 64 ビットで、1・2・4・8 PE 構成の命令幅は形式タグを除いてそれぞれ 64・128・256・512 ビットです。後続の演算は、先行する演算の結果を書き戻し経路から受け取れます。同じメモリバンクへのアクセスが競合すると、PLE は要求を分けて処理します。[VLIW スケジューラ](SV2Rust/ple/compiler/schedule.py) · [命令形式と発行タイミング](docs/evaluation.md#vliw-format)
 
 ### 測定結果
 
 #### 右下の性能表の読み方
 
-図の `clk/tick` は、仮想回路を 1 tick 進めるのに必要な実行基盤のクロック数です。Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[1・2・4・8 PE の比較と再現手順](report/20261214_PLE_VLIW_Phase4B.md)
+図の `clk/tick` は、仮想回路を 1 tick 進めるのに必要な実行基盤のクロック数です。Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[1・2・4・8 PE の比較](docs/evaluation.md#ple-vliw) · [再測定手順](docs/evaluation.md#vliw-reproduction)
 
 実行基盤のクロックを 1 GHz と仮定すると、1,589 クロック/tick は約 629.3 kHz の更新周波数に相当します。これは仮定に基づく換算値です。[CPU_V1 単独での性能・合成規模・メモリ使用量](SV2Rust/results/benchmark.md)
 
 #### Tang Nano 20K の配置配線結果
 
-- **現行の SDRAM 版 2 PE（2026-12-15）**。Gowin の配置配線レポート（`impl/pnr/PSC-ChronoFabric_tr_content.html`）では、CPU クロック `cpu_clk` の設定が **60.000 MHz**、静的タイミング解析の Fmax が **60.264 MHz** です。`cpu_clk` のセットアップ違反とホールド違反はともに 0 件です。
-- **旧内部メモリ版 1 PE（2026-12-14）**。静的タイミング解析の Fmax は **48.611 MHz** で、当時の 81 MHz 制約を満たしていませんでした。この試作版の実機動作は未確認です。[1 PE 版の配置配線結果](report/20261214_PLE_1PE_Tang20K.md)
+- **現行の SDRAM 版 2 PE（2026-12-15）**。Gowin の配置配線結果では、CPU クロック `cpu_clk` の設定が **60.000 MHz**、静的タイミング解析の Fmax が **60.264 MHz** です。`cpu_clk` のセットアップ違反とホールド違反はともに 0 件です。
+- **旧内部メモリ版 1 PE（2026-12-14）**。静的タイミング解析の Fmax は **48.611 MHz** で、当時の 81 MHz 制約を満たしていませんでした。この試作版の実機動作は未確認です。[1 PE・2 PE の配置配線結果](docs/evaluation.md#tang-nano-20k)
 
 #### 周波数と期限の検証
 
 - **PSC-OS の Rust 実行経路**では、CPU_V1 の `cycle` / `cycleh` で入力取得から出力取得までの処理を測ります。`--bench` は 10,000 tick を測定し、`--auto` は観測した最長の処理時間に対応する周波数の 80%（Safe Fmax）を目標に設定します。`--freq` で目標を指定でき、`--monitor` で連続実行して期限超過を集計できます。この経路はビルド時に決まる入力列を使います。期限判定には処理の開始遅延も含むため、処理時間に基づく判定が PASS でも期限超過の件数を確認します。[測定区間とレポートの読み方](docs/manual/manual.md#6-レポートの読み方)
-- **チップの RTL シミュレーション**では、CPU クロックを 100 MHz に設定し、模擬の外部クロック `PLE_CLK` の各周期内に CPU 単独で結果を GPIO へ書き終えるかを調べました。所定の入力列で、8 ビットカウンターは約 498.5 kHz で 32 tick、4 レーンの画像処理回路は約 21.7 kHz で 8 tick の出力が一致し、期限に間に合いました。[カウンターの周波数試験](report/2026-12-15-counter-frequency.md) · [画像処理回路の周波数試験](report/2026-12-15-image-processor-frequency.md)
+- **チップの RTL シミュレーション**では、CPU クロックを 100 MHz に設定し、模擬の外部クロック `PLE_CLK` の各周期内に CPU 単独で結果を GPIO へ書き終えるかを調べました。所定の入力列で、8 ビットカウンターは約 498.5 kHz で 32 tick、4 レーンの画像処理回路は約 21.7 kHz で 8 tick の出力が一致し、期限に間に合いました。[カウンターと画像処理回路の試験結果](docs/evaluation.md#gpio-counter) · [再実行手順](docs/evaluation.md#gpio-reproduction)
 
 #### PSC-OS での fabric_run 実機ログ
 
@@ -174,7 +172,7 @@ cd hardware/sim
 make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter
 ```
 
-CPU_V1 の RTL シミュレーションで、元の回路と変換後のプログラムの全出力を 1 tick ごとに比較します。既定は 32 tick です。`TICKS=64` を追加すると 64 tick まで比較できます。
+CPU_V1 の RTL シミュレーションで、元の回路と変換後のプログラムの全出力を 1 tick ごとに比較します。PLE 本体は既定で有効です。`ENABLE_PLE=0` を付けると省略できます。既定は 32 tick です。`TICKS=64` を追加すると 64 tick まで比較できます。
 
 <details>
 <summary>SD カードから Rust 版 PSC-OS を起動して実行する</summary>
@@ -210,4 +208,4 @@ make -f Makefile.psc_fpga elf_FPGA SV_FILE=alu APP_NAME=ALU CPU_CLOCK_HZ=6000000
 | CPU、メモリ、周辺回路の構成 | [ハードウェア概要](hardware/README.md) |
 | OS のビルドとアプリの実行 | [ソフトウェア概要](software/README.md) · [Rust 版 PSC-OS](software/os_rust/) |
 | 変換できる回路と検証方法 | [回路例](user_rtl/) · [SV2Rust ガイド](SV2Rust/README.md) |
-| 回路ごとの性能 | [CPU_V1 での測定](SV2Rust/results/benchmark.md) · [ホスト上での比較](SV2Rust/practical/README.md) · [測定レポート一覧](report/) |
+| 回路ごとの性能 | [CPU_V1 での測定](SV2Rust/results/benchmark.md) · [ホスト上での比較](SV2Rust/practical/README.md) · [評価結果の一覧](docs/evaluation.md) |

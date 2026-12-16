@@ -39,6 +39,7 @@ hardware/sim/log/test_result_*.log
 **/build_nextpnr*/
 
 # codex
+AGENTS.md
 **/tests/
 tmp/
 report/
