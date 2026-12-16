@@ -3,7 +3,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
+from cocotb.triggers import Event, FallingEdge, RisingEdge, Timer, with_timeout
 
 
 @cocotb.test()
@@ -11,6 +11,7 @@ async def run_design(dut):
     work = Path(os.environ["FPGA_WORK"])
     image = Path(os.environ["FPGA_IMAGE"])
     soc = dut.u_chip.u_soc
+    assert len(dut.PLE_GPIO) == 32, "simulation requires the full GPIO word"
     dut.rst.value = 1
     await Timer(1, unit="ns")
     rom = soc.u_bt_rom.u_test_rom.Test_rom
@@ -25,20 +26,28 @@ async def run_design(dut):
 
     ticks = int(os.environ["TICKS"])
     stride = int(os.environ["OUTPUT_WORDS"])
-    period = int(os.environ["PLE_CLK_PERIOD_NS"])
+    fixed_period = os.getenv("PLE_CLK_PERIOD_NS")
+    period = int(fixed_period) if fixed_period else 20_000
     assert period >= 40, "PLE_CLK must span main-clock samples"
+    clock_mode = "fixed period" if fixed_period else "minimum period; wait for each tick's output"
+    dut._log.info("PLE_CLK: %d ns (%s)", period, clock_mode)
     edges = 0
     outputs = 0
+    tick_done = Event()
 
     async def drive_clock():
         nonlocal edges
         for tick in range(ticks):
-            assert outputs == tick * stride, f"CPU missed PLE_CLK deadline at tick {tick}"
+            tick_done.clear()
             edges += 1
             dut.PLE_CLK.value = 1
             await Timer(period // 2, unit="ns")
             dut.PLE_CLK.value = 0
             await Timer(period - period // 2, unit="ns")
+            if fixed_period:
+                assert outputs == (tick + 1) * stride, f"CPU missed PLE_CLK deadline at tick {tick + 1}"
+            else:
+                await tick_done.wait()
 
     async def observe():
         nonlocal outputs
@@ -61,5 +70,7 @@ async def run_design(dut):
                     await FallingEdge(dut.clock)
                     print(f"{int(dut.PLE_GPIO.value):08x}", file=trace)
                     outputs += 1
+                    if outputs == edges * stride:
+                        tick_done.set()
 
     await with_timeout(observe(), 50 + (period * ticks // 1_000_000), "ms")

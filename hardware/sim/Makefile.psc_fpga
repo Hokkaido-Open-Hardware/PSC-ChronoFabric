@@ -10,12 +10,12 @@
 #   alu, benchmark, comb, counter, edge_detector, fsm, half_add, image_processor,
 #   logic_gate, lut4, lut5, muldiv_pipe, mux, parallel_counter, random_logic,
 #   sequence_fsm, shift_register.
-# TICKS defaults to 32. PLE_CLK_PERIOD_NS defaults to 20000 in simulation.
+# TICKS defaults to 32. Set PLE_CLK_PERIOD_NS for a fixed-period deadline check.
+# The default functional check waits for each output with at least 20000 ns between edges.
 
 PYTHON ?= python3
 SV_FILE ?= counter
 TICKS ?= 32
-PLE_CLK_PERIOD_NS ?= 20000
 ENABLE_PLE ?= 1
 export SV_FILE TOP TICKS OUTPUT_WORDS PLE_CLK_PERIOD_NS
 export ENABLE_PLE

@@ -40,7 +40,7 @@ module PSC_ONE_Chip_sim #(
 
     // ---------------- PSC-FPGA ----------------
     input wire          PLE_CLK,
-    inout wire [7:0]    PLE_GPIO
+    inout wire [31:0]   PLE_GPIO
 );
 
 
@@ -86,6 +86,7 @@ module PSC_ONE_Chip_sim #(
     // DUT 本体
     // ------------------------------
     PSC_ONE_Chip #(
+        .PLE_GPIO_WIDTH     (32),
         `ifdef COCOTB_SIM
         .CLK_FREQ           (100)
         `else
