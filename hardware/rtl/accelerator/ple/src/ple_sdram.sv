@@ -3,7 +3,8 @@
 // mem_validと要求内容はmem_doneまで保持する。未完了の要求は最大1件。
 module ple_sdram #(
     parameter integer PE_COUNT = 1,
-    parameter [31:0] BASE = 32'h0012_0000
+    parameter [31:0] BASE = 32'h0012_0000,
+    parameter PARALLEL_MEM = 1'b0
 )(
     input  wire        clock,
     input  wire        reset_n,
@@ -21,7 +22,12 @@ module ple_sdram #(
     input  wire [31:0] mem_rdata,
     input  wire [255:0] mem_rline, // addressed cache line, valid with read completion
     output wire        mem_line_read,
-    output wire        quiescent
+    output wire        quiescent,
+    output wire [PE_COUNT-1:0] lane_valid,
+    output wire        lane_write,
+    output wire [PE_COUNT*32-1:0] lane_addr, lane_wdata,
+    input  wire [PE_COUNT-1:0] lane_done,
+    input  wire [PE_COUNT*32-1:0] lane_rdata
 );
 
     if (PE_COUNT != 1 && PE_COUNT != 2 && PE_COUNT != 4 && PE_COUNT != 8) begin : unsupported
@@ -47,7 +53,8 @@ module ple_sdram #(
                PUT_LO = 5, PUT_HI = 6, PUT_TAG = 7, FETCH_TAG = 8, FETCH_CODE = 9,
                DECODE = 11, READ_A = 12, READ_B = 13, READ_C = 14,
                READ_OLD = 15, READ_SEED = 16, EXEC = 17, STORE = 18, RETIRE = 19,
-               VECTOR_INIT = 20, VECTOR_MODE = 21, CHECKSUM = 22, SHIFT_ALIGN = 23;
+               VECTOR_INIT = 20, VECTOR_MODE = 21, CHECKSUM = 22, SHIFT_ALIGN = 23,
+               BUNDLE_A = 24, BUNDLE_B = 25, BUNDLE_C = 26, BUNDLE_STATE = 27, BUNDLE_STORE = 28;
 
     reg [4:0] phase;
     // Invalid host cursors stay out of range until the next address write.
@@ -146,6 +153,72 @@ module ple_sdram #(
     wire [31:0] calculated [0:PE_COUNT-1];
     wire [PE_COUNT-1:0] arithmetic, state_op;
     wire [PE_COUNT-1:0] shift_op;
+    wire parallel_bundle = PARALLEL_MEM && bundle;
+    wire bundle_memory = PARALLEL_MEM && phase >= BUNDLE_A && phase <= BUNDLE_STORE;
+    wire bundle_memory_done = (lane_valid & ~lane_done) == 0;
+    reg [PE_COUNT-1:0] completed_lanes;
+    assign lane_write = phase == BUNDLE_STORE;
+
+    // A bundle reads every source before any slot writes back. Each memory
+    // phase holds a lane's request until its bank acknowledges that lane.
+    for (genvar g = 0; g < PE_COUNT; g++) begin : bundle_memory_port
+        if (PARALLEL_MEM) begin : enabled
+            wire [63:0] u = packet[64*g +: 64];
+            wire [5:0] operation = opcode[g];
+            wire state_load = operation == LD || operation == LD_NEXT;
+            wire uses_a = operation != NOP && operation != IMM && !state_load;
+            wire uses_b = uses_a && operation != ST && operation != OUT &&
+                          operation != 0 && operation != 4 && operation != 22 && operation != 33;
+            wire uses_c = operation == 19 || operation == 20 || operation == 22 || operation == 23;
+            wire [7:0] source = phase == BUNDLE_A ? u[45:38] :
+                               phase == BUNDLE_B ? u[37:30] : u[29:22];
+            wire [14:0] source_word = source[7] ? PORT | 15'(source[5:0]) : TEMP | 15'(source[6:0]);
+            reg request;
+            reg [14:0] address_word;
+            reg [31:0] data;
+
+            always @* begin
+                request = 0;
+                address_word = source_word;
+                data = result[32*g +: 32];
+                case (phase)
+                    BUNDLE_A: request = uses_a;
+                    BUNDLE_B: request = uses_b;
+                    BUNDLE_C: request = uses_c;
+                    BUNDLE_STATE: begin
+                        request = state_load;
+                        address_word = (operation == LD_NEXT ? next_base : current_base) | 15'(u[8:0]);
+                    end
+                    BUNDLE_STORE: begin
+                        request = operation != NOP;
+                        address_word = TEMP | 15'(u[52:46]);
+                        case (operation)
+                            IMM: data = u[31:0];
+                            LD, LD_NEXT: data = old_word[32*g +: 32];
+                            ST: begin
+                                address_word = next_base | 15'(u[8:0]);
+                                data = arg_a[32*g +: 32];
+                            end
+                            OUT: begin
+                                address_word = OUTS | 15'(u[51:46]);
+                                data = arg_a[32*g +: 32];
+                            end
+                            default: ;
+                        endcase
+                    end
+                    default: ;
+                endcase
+            end
+
+            assign lane_valid[g] = request && !completed_lanes[g];
+            assign lane_addr[32*g +: 32] = BASE + {15'b0, address_word, 2'b00};
+            assign lane_wdata[32*g +: 32] = data;
+        end else begin : disabled
+            assign lane_valid[g] = 0;
+            assign lane_addr[32*g +: 32] = 0;
+            assign lane_wdata[32*g +: 32] = 0;
+        end
+    end
     reg malformed;
     always @* begin
         malformed = 0;
@@ -360,6 +433,7 @@ module ple_sdram #(
             vector_cycles <= 0;
             stalls        <= 0;
             flushes       <= 0;
+            completed_lanes <= 0;
         end else begin
             if (ready && wr) begin
                 case (addr)
@@ -393,7 +467,8 @@ module ple_sdram #(
             if (ready && !wr && addr == 52 && !state_in_range) error <= 4;
             if (busy) begin
                 cycles <= cycles + 1;
-                if (mem_valid && !mem_done) stalls <= stalls + 1;
+                if ((mem_valid && !mem_done) || (bundle_memory && !bundle_memory_done))
+                    stalls <= stalls + 1;
                 if (phase == FETCH_TAG || phase == FETCH_CODE)
                     fetch_cycles <= fetch_cycles + 1;
             end
@@ -457,7 +532,30 @@ module ple_sdram #(
                         cursor <= 0;
                         reduction <= 0;
                         phase <= VECTOR_INIT;
-                    end else phase <= READ_A;
+                    end else phase <= parallel_bundle ? BUNDLE_A : READ_A;
+                end
+                BUNDLE_A, BUNDLE_B, BUNDLE_C, BUNDLE_STATE, BUNDLE_STORE: begin
+                    for (integer g = 0; g < PE_COUNT; g++) begin
+                        if (lane_valid[g] && lane_done[g]) begin
+                            case (phase)
+                                BUNDLE_A: arg_a[32*g +: 32] <= lane_rdata[32*g +: 32];
+                                BUNDLE_B: arg_b[32*g +: 32] <= lane_rdata[32*g +: 32];
+                                BUNDLE_C: arg_c[32*g +: 32] <= lane_rdata[32*g +: 32];
+                                BUNDLE_STATE: old_word[32*g +: 32] <= lane_rdata[32*g +: 32];
+                                default: ;
+                            endcase
+                        end
+                    end
+                    completed_lanes <= bundle_memory_done ? '0 : completed_lanes | (lane_valid & lane_done);
+                    if (bundle_memory_done) begin
+                        case (phase)
+                            BUNDLE_A: phase <= BUNDLE_B;
+                            BUNDLE_B: phase <= BUNDLE_C;
+                            BUNDLE_C: phase <= BUNDLE_STATE;
+                            BUNDLE_STATE: phase <= (|shift_op) ? SHIFT_ALIGN : EXEC;
+                            default: phase <= RETIRE;
+                        endcase
+                    end
                 end
                 VECTOR_INIT: if (mem_done) begin
                     previous <= mem_rdata << 16;
@@ -508,7 +606,7 @@ module ple_sdram #(
                         accesses <= accesses + 1;
                     else if (op != IMM && op != OUT && op != IN_PORT)
                         active <= active + 32'(lanes);
-                    phase <= STORE;
+                    phase <= parallel_bundle ? BUNDLE_STORE : STORE;
                 end
                 STORE: if (fn == NOP || mem_done) begin
                     if (vector_op) reduction <= reduction ^ value;

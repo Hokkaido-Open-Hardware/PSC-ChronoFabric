@@ -411,12 +411,17 @@ module PSC_ONE_RV32_core #(
     wire         ple_flush_valid, ple_flush_done;
 
     if (PLE_SDRAM_LANES != 0) begin : sdram_ple
+        localparam BANKED_CACHE = PRIVATE_PLE_CACHE && PLE_SDRAM_LANES > 1;
         wire valid, write, ready, line_read, quiescent;
         wire [31:0] addr, wdata, rdata;
         wire [255:0] rline;
+        wire [PLE_SDRAM_LANES-1:0] lane_valid, lane_ready;
+        wire lane_write;
+        wire [PLE_SDRAM_LANES*32-1:0] lane_addr, lane_wdata, lane_rdata;
         ple_sdram #(
             .PE_COUNT (PLE_SDRAM_LANES),
-            .BASE     (PLE_RAM_BASE)
+            .BASE     (PLE_RAM_BASE),
+            .PARALLEL_MEM (BANKED_CACHE)
         ) u_ple (
             .clock     (clock),
             .reset_n   (reset_n),
@@ -434,37 +439,79 @@ module PSC_ONE_RV32_core #(
             .mem_rdata (rdata),
             .mem_rline (rline),
             .mem_line_read (line_read),
-            .quiescent (quiescent)
+            .quiescent (quiescent),
+            .lane_valid (lane_valid),
+            .lane_write (lane_write),
+            .lane_addr  (lane_addr),
+            .lane_wdata (lane_wdata),
+            .lane_done  (lane_ready),
+            .lane_rdata (lane_rdata)
         );
         if (PRIVATE_PLE_CACHE) begin : private_cache
-            ple_cache #(
-                .CACHE_KIB  (PLE_CACHE_KIB),
-                .BASE       (PLE_RAM_BASE)
-            ) u_cache (
-                .clock      (clock),
-                .reset_n    (reset_n),
-                .valid      (valid),
-                .write      (write),
-                .line_read  (line_read),
-                .addr       (addr),
-                .wdata      (wdata),
-                .ready      (ready),
-                .rdata      (rdata),
-                .rline      (rline),
-                .flush      (ple_flush_valid && quiescent),
-                .flush_done (ple_flush_done),
-                .axi_valid  (ple_axi_valid),
-                .axi_write  (ple_axi_write),
-                .axi_addr   (ple_axi_addr),
-                .axi_wdata  (ple_axi_wdata),
-                .axi_ready  (ple_axi_ready),
-                .axi_rdata  (ple_axi_rdata)
-            );
+            if (BANKED_CACHE) begin : banked
+                ple_banked_cache #(
+                    .CACHE_KIB (PLE_CACHE_KIB),
+                    .PE_COUNT  (PLE_SDRAM_LANES),
+                    .BASE      (PLE_RAM_BASE)
+                ) u_cache (
+                    .clock      (clock),
+                    .reset_n    (reset_n),
+                    .valid      (valid),
+                    .write      (write),
+                    .addr       (addr),
+                    .wdata      (wdata),
+                    .ready      (ready),
+                    .rdata      (rdata),
+                    .rline      (rline),
+                    .lane_valid (lane_valid),
+                    .lane_write (lane_write),
+                    .lane_addr  (lane_addr),
+                    .lane_wdata (lane_wdata),
+                    .lane_ready (lane_ready),
+                    .lane_rdata (lane_rdata),
+                    .flush      (ple_flush_valid && quiescent),
+                    .flush_done (ple_flush_done),
+                    .axi_valid  (ple_axi_valid),
+                    .axi_write  (ple_axi_write),
+                    .axi_addr   (ple_axi_addr),
+                    .axi_wdata  (ple_axi_wdata),
+                    .axi_ready  (ple_axi_ready),
+                    .axi_rdata  (ple_axi_rdata)
+                );
+            end else begin : single
+                ple_cache #(
+                    .CACHE_KIB  (PLE_CACHE_KIB),
+                    .BASE       (PLE_RAM_BASE)
+                ) u_cache (
+                    .clock      (clock),
+                    .reset_n    (reset_n),
+                    .valid      (valid),
+                    .write      (write),
+                    .line_read  (line_read),
+                    .addr       (addr),
+                    .wdata      (wdata),
+                    .ready      (ready),
+                    .rdata      (rdata),
+                    .rline      (rline),
+                    .flush      (ple_flush_valid && quiescent),
+                    .flush_done (ple_flush_done),
+                    .axi_valid  (ple_axi_valid),
+                    .axi_write  (ple_axi_write),
+                    .axi_addr   (ple_axi_addr),
+                    .axi_wdata  (ple_axi_wdata),
+                    .axi_ready  (ple_axi_ready),
+                    .axi_rdata  (ple_axi_rdata)
+                );
+                assign lane_ready = 0;
+                assign lane_rdata = 0;
+            end
             assign ple_mem_valid = 0;
             assign ple_mem_rw = 0;
             assign ple_mem_addr = 0;
             assign ple_mem_wdata = 0;
         end else begin : shared_cache
+            assign lane_ready = 0;
+            assign lane_rdata = 0;
             assign ple_mem_valid = valid;
             assign ple_mem_rw = write;
             assign ple_mem_addr = addr;
