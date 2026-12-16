@@ -1,5 +1,7 @@
 """Run a single SV2Rust design on the CPU_V1 SoC and compare each tick with Icarus."""
 import argparse
+from contextlib import ExitStack
+import fcntl
 import os
 import shutil
 from pathlib import Path
@@ -12,6 +14,7 @@ from benchmark import BENCH, HERE, build_image
 from sv2rust import IDENT, compile_model
 
 ROOT = HERE.parent
+SIM = ROOT / 'hardware/sim'
 
 
 def source_file(name):
@@ -156,6 +159,51 @@ def reference(work, source, top, model, rows):
     return [line.split()[1:] for line in output.splitlines() if line.startswith('REF ')]
 
 
+def publish_simulation_artifacts(work, top):
+    rust_source = SIM / 'sv-model' / f'{top}.rs'
+    image = SIM / 'sv-bin' / f'{top}.mem'
+    with ExitStack() as staging:
+        copies = []
+        for filename, destination in (('circuit.rs', rust_source), ('fw.mem', image)):
+            destination.parent.mkdir(exist_ok=True)
+            directory = staging.enter_context(tempfile.TemporaryDirectory(dir=destination.parent))
+            copy = Path(directory) / destination.name
+            shutil.copyfile(work / filename, copy)
+            copies.append((copy, destination))
+        for copy, destination in copies:
+            copy.replace(destination)
+    print(f'Generated Rust: {rust_source}')
+    return image
+
+
+def run_simulation(work, source, top, model, rows, backend):
+    expected = reference(work, source, top, model, rows)
+    image = publish_simulation_artifacts(work, top)
+    print(f'Running PSC_ONE_Chip_sim (CPU_V1, Verilator): {image}')
+    ticks = len(rows)
+    stride = sum((len(bits)+31)//32 for bits in model.outputs.values())
+    subprocess.run(['make', '-f', 'Makefile.psc_fpga', 'run_chip',
+                    f'TICKS={ticks}', f'OUTPUT_WORDS={stride}',
+                    f'FPGA_WORK={work}', f'FPGA_IMAGE={image}'], cwd=SIM, check=True)
+    words = (work / 'trace.log').read_text().splitlines()
+    if len(expected) != ticks or len(words) != ticks * stride:
+        raise ValueError('Incomplete trace, see reference.log and trace.log')
+    stream = iter(int(w, 16) for w in words)
+    for i, ref in enumerate(expected):
+        values = {}
+        for name, bits in model.outputs.items():
+            value = next(stream)
+            if len(bits) > 32:
+                value |= next(stream) << 32
+            values[name] = value
+        print(f'tick {i}: {rows[i]} -> {values}')
+        if any(re.search('[xz]', v, re.I) for v in ref):
+            raise ValueError(f'RTL output contains X/Z at tick {i}: {ref}')
+        if list(values.values()) != [int(v, 16) for v in ref]:
+            raise ValueError(f'Mismatch at tick {i}, RTL (hex): {ref}')
+    print(f'PASS: {backend} == SystemVerilog ({ticks} ticks)')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -190,36 +238,16 @@ def main():
     if not model.outputs:
         raise ValueError('No output ports to compare')
     work = base / "designs" / top
-    work.mkdir(parents=True, exist_ok=True)
-    print(f'Build: {work}')
     continuous_count = source == ROOT / "user_rtl/counter/counter.sv" and top == "counter"
     rows = list(stimulus(model, ticks, continuous_count=continuous_count))
-    firmware(work, model, rows, mode, use_ple=use_ple)
-    if mode:
-        return
-    expected = reference(work, source, top, model, rows)
-    print('Running PSC_ONE_Chip_sim (CPU_V1, Verilator)')
-    stride = sum((len(bits)+31)//32 for bits in model.outputs.values())
-    subprocess.run(['make', '-f', 'Makefile.psc_fpga', 'run_chip',
-                    f'TICKS={ticks}', f'OUTPUT_WORDS={stride}',
-                    f'FPGA_WORK={work}'], cwd=ROOT / 'hardware/sim', check=True)
-    words = (work / 'trace.log').read_text().splitlines()
-    if len(expected) != ticks or len(words) != ticks * stride:
-        raise ValueError('Incomplete trace, see reference.log and trace.log')
-    stream = iter(int(w, 16) for w in words)
-    for i, ref in enumerate(expected):
-        values = {}
-        for name, bits in model.outputs.items():
-            value = next(stream)
-            if len(bits) > 32:
-                value |= next(stream) << 32
-            values[name] = value
-        print(f'tick {i}: {rows[i]} -> {values}')
-        if any(re.search('[xz]', v, re.I) for v in ref):
-            raise ValueError(f'RTL output contains X/Z at tick {i}: {ref}')
-        if list(values.values()) != [int(v, 16) for v in ref]:
-            raise ValueError(f'Mismatch at tick {i}, RTL (hex): {ref}')
-    print(f'PASS: {backend} == SystemVerilog ({ticks} ticks)')
+    # The firmware work directories, simulator build, and waveform path are shared.
+    with (base / '.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        work.mkdir(parents=True, exist_ok=True)
+        print(f'Build: {work}')
+        firmware(work, model, rows, mode, use_ple=use_ple)
+        if mode is None:
+            run_simulation(work, source, top, model, rows, backend)
 
 
 if __name__ == '__main__':

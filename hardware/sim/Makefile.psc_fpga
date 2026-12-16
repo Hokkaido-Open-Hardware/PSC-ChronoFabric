@@ -3,7 +3,8 @@
 #   make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter ENABLE_PLE=0
 #   make -f Makefile.psc_fpga elf_FPGA SV_FILE=counter APP_NAME=COUNTER
 #   make -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=COUNTER
-# simulate_FPGA targets the SoC's PLE_PE_COUNT by default. ENABLE_PLE=0 uses CPU_V1 alone.
+# simulate_FPGA loads sv-bin/<module>.mem and targets the SoC's PLE_PE_COUNT by default.
+# ENABLE_PLE=0 uses CPU_V1 alone.
 # SV_FILE accepts a circuit name or a .sv path. TOP can override the module name.
 # SV_FILE values verified for conversion:
 #   alu, benchmark, comb, counter, edge_detector, fsm, half_add, image_processor,
@@ -40,7 +41,8 @@ include makefiles/Makefile.cpu
 .PHONY: run_chip
 run_chip:
 	@mkdir -p wave
-	FPGA_WORK="$(FPGA_WORK)" TOPLEVEL=$(PSCONE_TOP) TOPLEVEL_LANG=verilog SIM=verilator \
+	FPGA_WORK="$(FPGA_WORK)" FPGA_IMAGE="$(FPGA_IMAGE)" \
+	TOPLEVEL=$(PSCONE_TOP) TOPLEVEL_LANG=verilog SIM=verilator \
 	COCOTB_TEST_MODULES=cocotb_tb.cpu.sv2rust_chip VERILOG_SOURCES="$(INPUT_FILE_PSCONE)" \
 	COMPILE_ARGS="$(TOP_COMPILE_ARGS) -DDUMP_FST" EXTRA_ARGS="$(EXTRA_ARGS)" \
 	SIM_BUILD="$(abspath ../../tmp/psc_fpga/chip_build)" COCOTB_RESULTS_FILE="$(FPGA_WORK)/results.xml" \

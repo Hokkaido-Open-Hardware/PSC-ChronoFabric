@@ -116,9 +116,12 @@ SV2Rust が対応する単一モジュールを対象とし、モジュール名
 既定の `ENABLE_PLE=1` では、[SoC の `PLE_PE_COUNT`](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v#L56)
 を読み、同じ PE 数で PLE 向けに変換する。変換結果の実行方式は `SV2Rust backend` に表示する。
 `ENABLE_PLE=0` を指定すると CPU_V1 単独で実行する。
-不一致や X/Z はエラーになる。生成コード `circuit.rs`、入力 `vectors.rs`、
-実行イメージ `fw.mem`、`trace.log`、`reference.log` はリポジトリ直下の
-`tmp/psc_fpga/designs/<モジュール名>/` に出力し、同名回路の再実行で上書きする。
+不一致や X/Z はエラーになる。`tmp/psc_fpga/designs/<モジュール名>/` に
+生成コード `circuit.rs`、入力 `vectors.rs`、実行イメージ `fw.mem` を出力する。
+`circuit.rs` を `hardware/sim/sv-model/<モジュール名>.rs` にコピーする。
+`fw.mem` を `hardware/sim/sv-bin/<モジュール名>.mem` にコピーし、シミュレータは
+コピー先のイメージをブート ROM にロードする。`trace.log` と `reference.log` は
+`tmp/psc_fpga/designs/<モジュール名>/` に保存する。同名回路の再実行で各出力を上書きする。
 
 ## PSC-OS（Rust）のSDカードから実行する
 

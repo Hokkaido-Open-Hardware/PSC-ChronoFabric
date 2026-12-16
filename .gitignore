@@ -34,6 +34,7 @@ parallel_run/
 
 # yosys
 hardware/sim/log/test_result_*.log
+/hardware/sim/log_yosys/
 
 # nextpnr / synthesis generated files
 **/build_nextpnr*/
@@ -53,3 +54,5 @@ vosk-model*/
 # Simulation logs and RISC-V test build outputs
 hardware/sim/log/
 hardware/sim/riscv_build/
+/hardware/sim/sim_build_pscos_multitask/
+/hardware/sim/sv-bin/

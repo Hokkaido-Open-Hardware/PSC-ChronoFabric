@@ -9,11 +9,12 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
 @cocotb.test()
 async def run_design(dut):
     work = Path(os.environ["FPGA_WORK"])
+    image = Path(os.environ["FPGA_IMAGE"])
     soc = dut.u_chip.u_soc
     dut.rst.value = 1
     await Timer(1, unit="ns")
     rom = soc.u_bt_rom.u_test_rom.Test_rom
-    words = (work / "fw.mem").read_text().splitlines()
+    words = image.read_text().splitlines()
     assert len(words) <= len(rom), "firmware exceeds boot ROM capacity"
     for index, word in enumerate(words):
         rom[index].value = int(word, 16)
