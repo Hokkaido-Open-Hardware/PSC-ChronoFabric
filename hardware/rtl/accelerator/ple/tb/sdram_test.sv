@@ -96,7 +96,11 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         .PLE_BASE (MMIO),
         .PLE_RAM_BASE (BASE),
         .PLE_SDRAM_LANES (PE_COUNT)
-    ) dut (.*);
+    ) dut (
+        .ple_flush_valid (),
+        .ple_flush_done  (1'b0),
+        .*
+    );
 
     reg [255:0] memory [0:4095];
     integer delay_count = 0;

@@ -78,7 +78,11 @@ vvp tmp/ple-vliw
 
 ### SDRAM 版の構成と検証
 
-SoC の `PLE_PE_COUNT` は PLE 1 基あたりの PE 数。リポジトリの RTL は既定で 8 PE、Tang Nano 20K 向け Gowin プロジェクトは 2 PE を使う。RTL は 1・2・4・8 PE に対応する。`PLE_SDRAM=1` では命令、状態の 2 面、一時レジスタ、入出力データをキャッシュ経由で SDRAM に置く。命令は **1,024 行**、状態は **各面 512 ワード**。1 行に PE 数分の 64 ビットスロットがあり、8 PE の命令本体は 64 KiB。ローカルRAM版の既定は 512 命令行。 [SoC の設定](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v) · [SDRAM 版の RTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+SoC の `PLE_PE_COUNT` は PLE 1 基あたりの PE 数。SoC の既定は 8 PE。Tang Nano 20K 向けトップは合成時に 1 PE、cocotb 用ビルド（`COCOTB_SIM`）で 8 PE を既定とする。RTL は 1・2・4・8 PE に対応する。`PLE_SDRAM=1` では命令、状態の 2 面、一時レジスタ、入出力データをキャッシュ経由で SDRAM に置く。命令は **1,024 行**、状態は **各面 512 ワード**。1 行に PE 数分の 64 ビットスロットがあり、8 PE の命令本体は 64 KiB。ローカルRAM版の既定は 512 命令行。 [SoC の設定](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v) · [SDRAM 版の RTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+
+Tang Nano 20K 向けトップの既定容量は I-Cache 8 KiB、D-Cache 4 KiB、PLE キャッシュ 8 KiB。`COCOTB_SIM` では PLE キャッシュの既定容量を 64 KiB にする。PLE の専用ラインポートは既存の AXI ブリッジを CPU の I/D キャッシュと共有し、CSR `0x7f0` の `cpu_cache_wb` で PLE キャッシュと D-Cache を順に書き戻す。 [ボードトップ](../hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [PSC-OS Rust のキャッシュ保守](../software/os_rust/src/drivers/cache.rs)
+
+現行の SDRAM 版の平均 CPU クロック/tick は、1 PE と 8 PE のキャッシュ容量別レポートに掲載する。 [1 PE の比較](ple-cache-performance.md) · [8 PE の比較](ple-cache-performance-8pe.md)
 
 ```mermaid
 flowchart LR
@@ -96,7 +100,7 @@ PLE 専用領域は `0x0012_0000` から `0x0013_2bff` までの 75 KiB。Rust �
 
 SDRAM版のシフト系命令は、シフタの入力整列とシフト本体の間をレジスタで区切る。シフト系演算を発行するたびに1クロックを加え、入力選択から演算結果までの組み合わせ経路を短くする。 [PEの演算器](../hardware/rtl/accelerator/ple/src/ple_pe.sv)
 
-2026-12-17のCPU_V1・SDRAM 8 PEの比較では、880段VECTORは5,817から3,171クロック/tick、32軸VLIWは平均129,326から89,754クロック/tickに短縮した。32軸VLIWの命令行数は586行で、同じSDRAM構成のRV32IMは平均31,124クロック/tickだった。いずれもデータキャッシュを備えたRTLシミュレーションの値。FPGA実機の更新周波数は未測定。
+2026-12-17 に SDRAM 8 PE の共有 D-Cache 構成で行った RTL 最適化前後の比較では、880 段 VECTOR は 5,817 から 3,171 クロック/tick、32 軸 VLIW は平均 129,326 から 89,754 クロック/tick に短縮した。32 軸 VLIW の命令行数は 586 行で、同じ SDRAM 構成の RV32IM は平均 31,124 クロック/tick だった。I/D キャッシュを 8/4 KiB に揃えた PLE 専用キャッシュの評価では、880 段 VECTOR は 8・16・64 KiB のいずれでも 1,763 クロック/tick だった。FPGA 実機の更新周波数は未測定。 [880 段連鎖のキャッシュ容量別結果](ple-cache-performance-8pe.md#880-段連鎖)
 
 <a name="gpio-counter"></a>
 

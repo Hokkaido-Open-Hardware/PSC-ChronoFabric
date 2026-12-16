@@ -1,0 +1,9 @@
+workload,memory,backend,pe,verified_ticks,verified_output_words,warmup_ticks,measured_ticks,cpu_min,cpu_mean,cpu_max,retired_mean,ple_busy_mean,code_rows,state_words,rate_Hz_at_1GHz,i_kib,d_kib,ple_kib
+vector-880,sdram,RV32IM,0,33,33,1,32,99105,99105,99105,17343,,,,10090.308,8,4,0
+vector-880,sdram,VECTOR,8,33,33,1,32,3329,3362.875,3993,13,3232.875,2,440,297364.606,8,4,0
+vector-880,sdram,RV32IM,0,33,33,1,32,99105,99105,99105,17343,,,,10090.308,8,4,8
+vector-880,sdram,VECTOR,8,33,33,1,32,1763,1763,1763,13,1664.0,2,440,567214.974,8,4,8
+vector-880,sdram,RV32IM,0,33,33,1,32,99105,99105,99105,17343,,,,10090.308,8,4,16
+vector-880,sdram,VECTOR,8,33,33,1,32,1763,1763,1763,13,1664.0,2,440,567214.974,8,4,16
+vector-880,sdram,RV32IM,0,33,33,1,32,99105,99105,99105,17343,,,,10090.308,8,4,64
+vector-880,sdram,VECTOR,8,33,33,1,32,1763,1763,1763,13,1664.0,2,440,567214.974,8,4,64

@@ -19,7 +19,9 @@ module ple_sdram #(
     output reg  [31:0] mem_wdata,
     input  wire        mem_done,
     input  wire [31:0] mem_rdata,
-    input  wire [255:0] mem_rline // addressed cache line, valid with read completion
+    input  wire [255:0] mem_rline, // addressed cache line, valid with read completion
+    output wire        mem_line_read,
+    output wire        quiescent
 );
 
     if (PE_COUNT != 1 && PE_COUNT != 2 && PE_COUNT != 4 && PE_COUNT != 8) begin : unsupported
@@ -215,6 +217,10 @@ module ple_sdram #(
                        (addr == 44 && code_addr[0] && upload_pc < CODE_DEPTH) :
                        addr == 36 || (addr == 52 && state_in_range);
     wire immediate = (!wr && !host_memory && addr != 52) || (wr && addr == 20 && !queued);
+    assign quiescent = !valid && ((phase == IDLE && !queued) ||
+                                 (phase == CLEAR_OUT && !initialized));
+    assign mem_line_read = phase == FETCH_CODE ||
+                           (vector_line_read && (phase == READ_OLD || phase == READ_SEED));
     assign ready = valid && (phase == HOST_DONE ||
                    (phase == IDLE && !queued && !host_memory) ||
                    (phase != CLEAR_OUT && (busy || queued) && immediate));

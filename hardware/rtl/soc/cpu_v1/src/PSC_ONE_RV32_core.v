@@ -52,12 +52,15 @@ module PSC_ONE_RV32_core #(
     parameter [ADDR_WIDTH-1:0]  I2C_ADDR_SEQ            = 32'h1000_9010,
     parameter [ADDR_WIDTH-1:0]  RGBZ_CONTROL            = 32'h1000_A000,
     parameter [ADDR_WIDTH-1:0]  RGBZ_STATUS             = 32'h1000_A004,
-    parameter PLE_SDRAM_LANES = 0,
-    parameter PLE_LOCAL_LANES = 0,
-    parameter PLE_BANKED_RF = 0,
-    parameter [31:0] PLE_RAM_BASE = 32'h0012_0000,
+    // PSC Logic Engine
+    parameter integer           PLE_SDRAM_LANES         = 0,
+    parameter integer           PLE_LOCAL_LANES         = 0,
+    parameter                   PLE_BANKED_RF           = 0,
+    parameter integer           PLE_CACHE_KIB           = 0,
+    parameter [31:0]            PLE_RAM_BASE            = 32'h0012_0000,
     parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS        = 32'h1000_C000,
     parameter [ADDR_WIDTH-1:0]  PLE_BASE                = 32'h1000_B000,
+    // CPU caches
     parameter integer PSC_CACHE_2WAY                    = 0,
     parameter integer PSC_CACHE_IO_2WAY                 = 0,
     parameter ICACHE_TAGLSB                             = 12,
@@ -390,33 +393,27 @@ module PSC_ONE_RV32_core #(
     );
 
     // ===========================================================
-    //  Data キャッシュ（D-Cache 相当）
+    //  PSC Logic Engine（PLE）と専用キャッシュ
     // ===========================================================
-    wire         d_mem_valid256;
-    wire         d_mem_rw256;
-    wire         d_mem_ready256;
-    wire [255:0] d_mem_rdata256;
-    wire [31:0]  d_mem_addr256;
-    wire [255:0] d_mem_wdata256;
+    localparam integer PRIVATE_PLE_CACHE = PLE_SDRAM_LANES != 0 && PLE_CACHE_KIB > 0;
 
-    wire dcache_ready;
-
-    // コアへ返す ready（READ/WRITE 共通）
-    assign data_mem_read_ready  = dcache_ready;
-    assign data_mem_write_ready = dcache_ready;
-
-    // clear, WB
-    wire    cpu_cache_clear = csr_DCACHE_CTRL[0];
-    wire    cpu_cache_wb    = csr_DCACHE_CTRL[1];
-
-    // PLE専用の制御ポートと、共有データキャッシュへのメモリ要求
-    wire        ple_valid, ple_rw, ple_ready;
-    wire [31:0] ple_addr, ple_wdata, ple_rdata;
-    wire        ple_mem_valid, ple_mem_rw, ple_mem_ready;
-    wire [31:0] ple_mem_addr, ple_mem_wdata, ple_mem_rdata;
+    // CPU からの MMIO と、共有 D-Cache を使う構成のアクセス
+    wire         ple_valid, ple_rw, ple_ready;
+    wire [31:0]  ple_addr, ple_wdata, ple_rdata;
+    wire         ple_mem_valid, ple_mem_rw, ple_mem_ready;
+    wire [31:0]  ple_mem_addr, ple_mem_wdata, ple_mem_rdata;
     wire [255:0] ple_mem_rline;
 
+    // 専用キャッシュの AXI ライン要求と cpu_cache_wb による書き戻し
+    wire         ple_axi_valid, ple_axi_write, ple_axi_ready;
+    wire [31:0] ple_axi_addr;
+    wire [255:0] ple_axi_wdata, ple_axi_rdata;
+    wire         ple_flush_valid, ple_flush_done;
+
     if (PLE_SDRAM_LANES != 0) begin : sdram_ple
+        wire valid, write, ready, line_read, quiescent;
+        wire [31:0] addr, wdata, rdata;
+        wire [255:0] rline;
         ple_sdram #(
             .PE_COUNT (PLE_SDRAM_LANES),
             .BASE     (PLE_RAM_BASE)
@@ -429,14 +426,53 @@ module PSC_ONE_RV32_core #(
             .wdata     (ple_wdata),
             .ready     (ple_ready),
             .rdata     (ple_rdata),
-            .mem_valid (ple_mem_valid),
-            .mem_write (ple_mem_rw),
-            .mem_addr  (ple_mem_addr),
-            .mem_wdata (ple_mem_wdata),
-            .mem_done  (ple_mem_ready),
-            .mem_rdata (ple_mem_rdata),
-            .mem_rline (ple_mem_rline)
+            .mem_valid (valid),
+            .mem_write (write),
+            .mem_addr  (addr),
+            .mem_wdata (wdata),
+            .mem_done  (ready),
+            .mem_rdata (rdata),
+            .mem_rline (rline),
+            .mem_line_read (line_read),
+            .quiescent (quiescent)
         );
+        if (PRIVATE_PLE_CACHE) begin : private_cache
+            ple_cache #(
+                .CACHE_KIB  (PLE_CACHE_KIB),
+                .BASE       (PLE_RAM_BASE)
+            ) u_cache (
+                .clock      (clock),
+                .reset_n    (reset_n),
+                .valid      (valid),
+                .write      (write),
+                .line_read  (line_read),
+                .addr       (addr),
+                .wdata      (wdata),
+                .ready      (ready),
+                .rdata      (rdata),
+                .rline      (rline),
+                .flush      (ple_flush_valid && quiescent),
+                .flush_done (ple_flush_done),
+                .axi_valid  (ple_axi_valid),
+                .axi_write  (ple_axi_write),
+                .axi_addr   (ple_axi_addr),
+                .axi_wdata  (ple_axi_wdata),
+                .axi_ready  (ple_axi_ready),
+                .axi_rdata  (ple_axi_rdata)
+            );
+            assign ple_mem_valid = 0;
+            assign ple_mem_rw = 0;
+            assign ple_mem_addr = 0;
+            assign ple_mem_wdata = 0;
+        end else begin : shared_cache
+            assign ple_mem_valid = valid;
+            assign ple_mem_rw = write;
+            assign ple_mem_addr = addr;
+            assign ple_mem_wdata = wdata;
+            assign ready = ple_mem_ready;
+            assign rdata = ple_mem_rdata;
+            assign rline = ple_mem_rline;
+        end
     end else begin : local_ple
         assign ple_mem_valid = 0;
         assign ple_mem_rw    = 0;
@@ -463,9 +499,36 @@ module PSC_ONE_RV32_core #(
             assign ple_rdata = 0;
         end
     end
+    if (!PRIVATE_PLE_CACHE) begin : no_private_cache
+        assign ple_axi_valid = 0;
+        assign ple_axi_write = 0;
+        assign ple_axi_addr = 0;
+        assign ple_axi_wdata = 0;
+        assign ple_flush_done = 0;
+    end
+
+    // ===========================================================
+    //  Data キャッシュ（D-Cache 相当）
+    // ===========================================================
+    wire         d_mem_valid256;
+    wire         d_mem_rw256;
+    wire         d_mem_ready256;
+    wire [255:0] d_mem_rdata256;
+    wire [31:0]  d_mem_addr256;
+    wire [255:0] d_mem_wdata256;
+    wire         dcache_ready;
+
+    // コアへ返す ready（READ/WRITE 共通）
+    assign data_mem_read_ready  = dcache_ready;
+    assign data_mem_write_ready = dcache_ready;
+
+    // CSR 0x7f0 のキャッシュ保守
+    wire cpu_cache_clear = csr_DCACHE_CTRL[0];
+    wire cpu_cache_wb    = csr_DCACHE_CTRL[1];
 
     cache_dma_controller_io #(
         .PSC_CACHE_IO_2WAY   (PSC_CACHE_IO_2WAY),
+        .PLE_PRIVATE_CACHE   (PRIVATE_PLE_CACHE),
         .PROTECT_MODE        (PROTECT_MODE),
         .PROTECT_ADDR        (PROTECT_ADDR),
         .ADDR_WIDTH          (32),
@@ -561,6 +624,9 @@ module PSC_ONE_RV32_core #(
         .ple_mem_ready      (ple_mem_ready),
         .ple_mem_rdata      (ple_mem_rdata),
         .ple_mem_rline      (ple_mem_rline),
+        // PLE 専用キャッシュを先に書き戻す
+        .ple_flush_valid    (ple_flush_valid),
+        .ple_flush_done     (ple_flush_done),
         // 256b 側
         .mem_req_ready      (1'b1),             // 1'b1 fix
         .mem_valid          (d_mem_valid256),
@@ -596,7 +662,8 @@ module PSC_ONE_RV32_core #(
     PSC_RV32_CacheAXI #(
         .ADDR_WIDTH         (SYS_ADDR_WIDTH),
         .ID_WIDTH           (AXI_ID_WIDTH),
-        .DATA_WIDTH         (AXI_DATA_WIDTH)
+        .DATA_WIDTH         (AXI_DATA_WIDTH),
+        .ENABLE_PLE_PORT    (PRIVATE_PLE_CACHE)
     ) shared_axi_bridge (
         .clock              (clock),
         .reset_n            (reset_n),
@@ -614,6 +681,13 @@ module PSC_ONE_RV32_core #(
         .d_write_ready      (d_cache_wr_ready),
         .d_write_addr       (d_mem_addr256),
         .d_write_data       (d_mem_wdata256),
+        // PLE 専用キャッシュのライン転送ポート
+        .ple_valid          (ple_axi_valid),
+        .ple_write          (ple_axi_write),
+        .ple_addr           (ple_axi_addr),
+        .ple_wdata          (ple_axi_wdata),
+        .ple_ready          (ple_axi_ready),
+        .ple_rdata          (ple_axi_rdata),
 
         // AXI4 Master (to SDRAM AXI-S)
         .m_axi_awid         (p_axi_awid),

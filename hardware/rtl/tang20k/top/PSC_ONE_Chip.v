@@ -11,7 +11,7 @@
 //
 //      PLE 有効時は、CPU_V1 が MMIO を通じて PLE を制御する。
 //      PLE は SV2Rust が生成した命令を実行し、対象回路の状態と出力を更新する。
-//      PE 数と SDRAM の使用は PSC_ONE_SOC の PLE_PE_COUNT と PLE_SDRAM で指定する。
+//      PE 数とキャッシュ容量はこのトップの PLE_PE_COUNT と PLE_CACHE_KIB で指定する。
 //
 //  Main Components
 //      - CPU_V1 (RV32IM) と PLE
@@ -44,6 +44,15 @@ module PSC_ONE_Chip #(
     parameter integer DATA_WIDTH         = 32,   // AXI Data bus. fixed 32bit Bus
     parameter integer PSC_CACHE_IO_2WAY  = 0,
     parameter integer PSC_CACHE_2WAY     = 0,
+    parameter integer ICACHE_TAGLSB      = 13,
+    parameter integer DCACHE_TAGLSB      = 12,
+`ifdef COCOTB_SIM
+    parameter integer PLE_PE_COUNT       = 8,
+    parameter integer PLE_CACHE_KIB      = 64,
+`else
+    parameter integer PLE_PE_COUNT       = 1,
+    parameter integer PLE_CACHE_KIB      = 8,
+`endif
     parameter integer PLE_GPIO_WIDTH     = 8
 )(
     // ==== RV32IS CPU IF ====
@@ -591,6 +600,10 @@ module PSC_ONE_Chip #(
         .PLE_GPIO_WIDTH      (PLE_GPIO_WIDTH),
         .PSC_CACHE_2WAY     (PSC_CACHE_2WAY),
         .PSC_CACHE_IO_2WAY  (PSC_CACHE_IO_2WAY),
+        .ICACHE_TAGLSB      (ICACHE_TAGLSB),
+        .DCACHE_TAGLSB      (DCACHE_TAGLSB),
+        .PLE_PE_COUNT      (PLE_PE_COUNT),
+        .PLE_CACHE_KIB     (PLE_CACHE_KIB),
         .CLK_FREQ           (CLK_FREQ),
         .ADDR_WIDTH         (32),
         .ID_WIDTH           (ID_WIDTH),

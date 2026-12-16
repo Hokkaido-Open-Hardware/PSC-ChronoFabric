@@ -49,11 +49,14 @@ module PSC_ONE_SOC #(
     parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS    = 32'h1000_C000,
     parameter integer PSC_CACHE_2WAY                = 0,
     parameter integer PSC_CACHE_IO_2WAY             = 0,
+    parameter integer ICACHE_TAGLSB                 = 12,
+    parameter integer DCACHE_TAGLSB                 = 10,
+    parameter integer PLE_CACHE_KIB                = 0,
     parameter ENABLE_SV32_TLB                       = 1'b0,
     parameter ENABLE_RGBZ                           = 1'b0,
     parameter DECODE_RGBZ_MMIO                      = ENABLE_RGBZ,
     parameter integer PLE_GPIO_WIDTH                = 32,
-    parameter PLE_PE_COUNT                          = 8,     // PE = 1,2,4,8. tang20k=2.
+    parameter PLE_PE_COUNT                          = 8,     // Supported PE counts: 1, 2, 4, 8. Board tops may override.
     parameter PLE_BANKED_RF                         = 0,
     parameter PLE_SDRAM                             = 1,
     parameter [31:0] PLE_RAM_BASE                   = 32'h0012_0000
@@ -346,6 +349,9 @@ module PSC_ONE_SOC #(
         .PLE_LOCAL_LANES     (PLE_SDRAM ? 0 : PLE_PE_COUNT),
         .PLE_BANKED_RF       (PLE_BANKED_RF),
         .PLE_RAM_BASE        (PLE_RAM_BASE),
+        .PLE_CACHE_KIB       (PLE_CACHE_KIB),
+        .ICACHE_TAGLSB       (ICACHE_TAGLSB),
+        .DCACHE_TAGLSB       (DCACHE_TAGLSB),
 `endif
 `endif
         .PSC_CACHE_2WAY      (PSC_CACHE_2WAY),

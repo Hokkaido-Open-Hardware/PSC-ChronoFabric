@@ -10,7 +10,8 @@ module PSC_RV32_CacheAXI #(
     parameter integer ADDR_WIDTH   = 32,
     parameter integer ID_WIDTH     = 1,
     parameter integer DATA_WIDTH   = 32,
-    parameter integer FENCE_CYCLES = 2
+    parameter integer FENCE_CYCLES = 2,
+    parameter integer ENABLE_PLE_PORT = 0
 )(
     input  wire                     clock,
     input  wire                     reset_n,
@@ -31,6 +32,14 @@ module PSC_RV32_CacheAXI #(
     output reg                      d_write_ready,
     input  wire [ADDR_WIDTH-1:0]    d_write_addr,
     input  wire [255:0]             d_write_data,
+
+    // PLE ラインポート
+    input  wire                     ple_valid,
+    input  wire                     ple_write,
+    input  wire [ADDR_WIDTH-1:0]    ple_addr,
+    input  wire [255:0]             ple_wdata,
+    output wire                     ple_ready,
+    output wire [255:0]             ple_rdata,
 
     output reg  [ID_WIDTH-1:0]      m_axi_awid,
     output reg  [ADDR_WIDTH-1:0]    m_axi_awaddr,
@@ -95,25 +104,39 @@ module PSC_RV32_CacheAXI #(
     reg [FENCE_CNT_WIDTH-1:0]    fence_cnt;
 
     // owner also records the last grant for round-robin arbitration.
-    // 0 = I-Cache, 1 = D-Cache. Hold it through the entire transaction/fence.
-    reg owner;
-    reg i_pending, d_pending, d_pending_write;
-    reg read_done;
+    // Hold the owner through the entire transaction and any write fence.
+    localparam [1:0] OWNER_I = 0, OWNER_D = 1, OWNER_PLE = 2;
+    reg [1:0] owner;
+    reg i_pending, d_pending, d_pending_write, ple_pending, ple_pending_write;
+    reg read_done, ple_write_done;
     // The caches emit one pulse per outstanding request. No busy-state
     // feedback is needed on the direct IDLE arbitration/address-mux path.
     wire i_new = i_read_valid;
     wire d_new = d_read_valid || d_write_valid;
     wire i_request = i_pending || i_new;
     wire d_request = d_pending || d_new;
-    wire select_d = d_request && (!i_request || !owner);
-    wire select_write = select_d && (d_pending ? d_pending_write : d_write_valid);
-    wire [ADDR_WIDTH-1:0] selected_read_addr = select_d ? d_read_addr : i_read_addr;
+    wire ple_new = ENABLE_PLE_PORT != 0 && ple_valid;
+    wire ple_request = ple_pending || ple_new;
+    reg [1:0] grant;
+    always @* begin
+        case (owner)
+            OWNER_I:   grant = d_request ? OWNER_D : ple_request ? OWNER_PLE : OWNER_I;
+            OWNER_D:   grant = ple_request ? OWNER_PLE : i_request ? OWNER_I : OWNER_D;
+            default:   grant = i_request ? OWNER_I : d_request ? OWNER_D : OWNER_PLE;
+        endcase
+    end
+    wire select_write = grant == OWNER_PLE ? (ple_pending ? ple_pending_write : ple_write) :
+                        grant == OWNER_D && (d_pending ? d_pending_write : d_write_valid);
+    wire [ADDR_WIDTH-1:0] selected_read_addr = grant == OWNER_PLE ? ple_addr :
+                                              grant == OWNER_D ? d_read_addr : i_read_addr;
 
-    assign i_read_ready = read_done && !owner;
-    assign d_read_ready = read_done && owner;
+    assign i_read_ready = read_done && owner == OWNER_I;
+    assign d_read_ready = read_done && owner == OWNER_D;
+    assign ple_ready = ENABLE_PLE_PORT != 0 && owner == OWNER_PLE && (read_done || ple_write_done);
     // One shared line buffer, including the final beat. Data is meaningful only with that port's ready.
     assign i_read_data = rbuf;
     assign d_read_data = rbuf;
+    assign ple_rdata = rbuf;
 
     wire aw_fire = m_axi_awvalid & m_axi_awready;
     wire w_fire  = m_axi_wvalid  & m_axi_wready;
@@ -123,10 +146,13 @@ module PSC_RV32_CacheAXI #(
 
     always @(posedge clock or negedge reset_n) begin
         if (!reset_n) begin
-            owner         <= 1'b1; // First simultaneous request favors I.
+            owner         <= ENABLE_PLE_PORT != 0 ? OWNER_PLE : OWNER_D;
             i_pending     <= 1'b0;
             d_pending     <= 1'b0;
             d_pending_write <= 1'b0;
+            ple_pending     <= 1'b0;
+            ple_pending_write <= 1'b0;
+            ple_write_done  <= 1'b0;
             st            <= ST_IDLE;
             rbuf          <= 256'h0;
             wbuf          <= 256'h0;
@@ -161,6 +187,7 @@ module PSC_RV32_CacheAXI #(
         end else begin
             read_done  <= 1'b0;
             d_write_ready <= 1'b0;
+            ple_write_done <= 1'b0;
 
             // Preserve a losing pulse or a request arriving while AXI is busy.
             // Payload stays in the requesting cache, not in a second datapath.
@@ -168,6 +195,10 @@ module PSC_RV32_CacheAXI #(
             if (d_new) begin
                 d_pending <= 1'b1;
                 d_pending_write <= d_write_valid;
+            end
+            if (ple_new) begin
+                ple_pending <= 1'b1;
+                ple_pending_write <= ple_write;
             end
 
             if (m_axi_wvalid) begin
@@ -186,13 +217,14 @@ module PSC_RV32_CacheAXI #(
 
                     if (fence_cnt != 0) begin
                         st <= ST_FENCE;
-                    end else if (select_write) begin
-                        owner         <= 1'b1;
-                        d_pending     <= 1'b0;
-                        wbuf          <= d_write_data;
+                    end else if ((i_request || d_request || ple_request) && select_write) begin
+                        owner         <= grant;
+                        if (grant == OWNER_PLE) ple_pending <= 1'b0;
+                        else                    d_pending <= 1'b0;
+                        wbuf          <= grant == OWNER_PLE ? ple_wdata : d_write_data;
 
                         m_axi_awid    <= {ID_WIDTH{1'b0}};
-                        m_axi_awaddr  <= align32(d_write_addr);
+                        m_axi_awaddr  <= align32(grant == OWNER_PLE ? ple_addr : d_write_addr);
                         m_axi_awlen   <= 8'd7;
                         m_axi_awsize  <= 3'd2;
                         m_axi_awburst <= 2'b01;
@@ -200,10 +232,13 @@ module PSC_RV32_CacheAXI #(
 
                         st            <= ST_W_AW;
 
-                    end else if (i_request || d_request) begin
-                        owner <= select_d;
-                        if (select_d) d_pending <= 1'b0;
-                        else          i_pending <= 1'b0;
+                    end else if (i_request || d_request || ple_request) begin
+                        owner <= grant;
+                        case (grant)
+                            OWNER_PLE: ple_pending <= 1'b0;
+                            OWNER_D: d_pending <= 1'b0;
+                            default: i_pending <= 1'b0;
+                        endcase
                         m_axi_arid    <= {ID_WIDTH{1'b0}};
                         m_axi_araddr  <= align32(selected_read_addr);
                         m_axi_arlen   <= 8'd7;
@@ -257,7 +292,8 @@ module PSC_RV32_CacheAXI #(
                 ST_W_B: begin
                     if (b_fire) begin
                         m_axi_bready <= 1'b0;
-                        d_write_ready <= 1'b1;
+                        d_write_ready <= owner == OWNER_D;
+                        ple_write_done <= owner == OWNER_PLE;
 
                         fence_cnt    <= (FENCE_CYCLES == 0)
                                       ? {FENCE_CNT_WIDTH{1'b0}}

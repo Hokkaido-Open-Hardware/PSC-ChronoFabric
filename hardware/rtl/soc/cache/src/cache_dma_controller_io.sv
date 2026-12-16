@@ -11,6 +11,7 @@
 `timescale 1ns/1ps
 module cache_dma_controller_io #(
     parameter int PSC_CACHE_IO_2WAY = 0, // 1: two ways at the same total capacity
+    parameter integer PLE_PRIVATE_CACHE = 0,
     parameter PROTECT_MODE        = 1,
     parameter PROTECT_ADDR        = 32'h0001_0000,
     parameter ADDR_WIDTH          = 32,
@@ -121,6 +122,8 @@ module cache_dma_controller_io #(
     output logic                            ple_mem_ready,
     output logic [31:0]                     ple_mem_rdata,
     output wire [CACHE_DATA_WIDTH-1:0]      ple_mem_rline,
+    output wire                             ple_flush_valid,
+    input  wire                             ple_flush_done,
 
     // --------- 外部メモリ（ライン転送） ---------
     input  wire                             mem_ready,       // 1ライン応答
@@ -161,7 +164,7 @@ module cache_dma_controller_io #(
     // Req Ready
     assign  mmu_req_ready      = (state == S_IDLE);                 // I-MMU port.
     assign  sa_req_ready       = (state == S_IDLE);                 // SA port.
-    assign  cpu_req_ready      = (state == S_IDLE) && !ple_valid;                 // Data port(Main)
+    assign  cpu_req_ready      = (state == S_IDLE) && !ple_valid && !private_wb_pending;
 
     // FSM ステート
     localparam [4:0]
@@ -180,7 +183,12 @@ module cache_dma_controller_io #(
         S_CACHE_WB_CHECK        = 5'd15,
         S_CACHE_WB_WRITE_REQ    = 5'd16,
         S_CACHE_WB_WRITE_WAIT   = 5'd17,
-        S_CACHE_WB_NEXT         = 5'd18;
+        S_CACHE_WB_NEXT         = 5'd18,
+        S_PRIVATE_WB            = 5'd19;
+
+    wire private_wb_pending = PLE_PRIVATE_CACHE != 0 &&
+                              (cpu_cache_wb_latch || (cpu_cache_wb && !cpu_cache_wb_d1));
+    assign ple_flush_valid = PLE_PRIVATE_CACHE != 0 && state == S_PRIVATE_WB;
 
     // ---------------- wire ----------------
     // 書き込む位置
@@ -786,7 +794,10 @@ module cache_dma_controller_io #(
                 // ---------------- IDLE ----------------
                 // state = 1
                 S_IDLE: begin
-                    if (request_pending) begin
+                    if (private_wb_pending) begin
+                        cpu_cache_wb_latch <= 1'b0;
+                        state <= S_PRIVATE_WB;
+                    end else if (request_pending) begin
                         req_from_mmu    <= select_mmu;
                         req_from_sa     <= select_sa;
                         req_from_ple    <= select_ple;
@@ -813,6 +824,8 @@ module cache_dma_controller_io #(
                         cpu_cache_wb_latch <= 1'b0;
                     end
                 end
+
+                S_PRIVATE_WB: if (ple_flush_done) state <= S_CACHE_WB_START;
 
                 // Registered request lookup: accepting edge = clock 1,
                 // REG data and ready are registered here at clock 2.

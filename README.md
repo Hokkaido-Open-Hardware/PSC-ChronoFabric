@@ -4,11 +4,11 @@
 
 **PSC-ChronoFabric は、FPGA の中に専用の回路として作る論理回路を、コンピュータ上で仮想的に動かすプロジェクトです。** たとえば、合図を受けるたびに数を一つ増やすカウンターは、今の数と入力から次の数を計算すれば、プログラムでも同じように動かせます。
 
-その計算を担当するのが、RISC-V を採用した CPU_V1 です。専用アクセラレータ **PSC Logic Engine（PLE）** は、**VLIW（Very Long Instruction Word、超長命令語）** 方式で回路の演算を並列に処理します。VLIW は、同時に進められる複数の演算を一つの命令に束ねる方式です。PLE の評価構成では、**1 基の PLE に最大 8 基の演算器（PE）** を備え、最大 8 演算を同時に実行します。過去の図や資料では、旧名称の「PSC-FPGA」を使っています。
+その計算を担当するのが、RISC-V を採用した CPU_V1 です。専用アクセラレータ **PSC Logic Engine（PLE）** は、**VLIW（Very Long Instruction Word、超長命令語）** 形式の命令を実行します。PLE の RTL は 1・2・4・8 PE に対応します。Tang Nano 20K 向けの SD ブート構成は、**PLE 1 基、内部の演算器 1 PE** です。過去の図や資料では、旧名称の「PSC-FPGA」を使っています。
 
 [![Phase 4B の構成図。RISC-V CPU が PLE を制御し、最大 8 基の演算器が回路の次の状態を計算する。](docs/PSC-FPGA.png)](docs/PSC-FPGA.png)
 
-現行の SDRAM 版 PLE は **1,024 命令行**を持ち、8 PE では 1 行に 64 ビットの命令スロットが 8 個並びます。命令、状態、作業データへのアクセスには CPU_V1 のデータキャッシュを共有します。[現行の SDRAM 構成図とメモリマップ](docs/evaluation.md#ple-sdram)
+現行の SDRAM 版 PLE は **1,024 命令行**を持ち、1 PE では 1 行につき 64 ビットの命令スロットを 1 個使います。Tang Nano 20K 向けの既定容量は **I-Cache 8 KiB、D-Cache 4 KiB、PLE 専用キャッシュ 8 KiB** です。PLE 専用キャッシュと CPU の I/D キャッシュは、共通の AXI ブリッジから SDRAM にアクセスします。 [ボードトップの RTL](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [SDRAM のメモリマップ](docs/evaluation.md#ple-sdram)
 
 ## 2. 開発の背景と目的
 
@@ -46,9 +46,10 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 ## 6. 性能評価と実機動作実績
 
-- **8 PE の VLIW シミュレーション**では、32 軸モーター制御回路で 8 演算の同時実行を確認しました。同じ回路と入力を使った比較では、CPU 単独の場合の約 12 倍の速さで 1 tick を処理しました。[Phase 4B の評価結果](docs/evaluation.md#ple-vliw)
+- **8 PE の RTL シミュレーション**では、20 回路について PLE キャッシュ 8・16・64 KiB を比較しました。I/D キャッシュ 8/4 KiB の共有 D-Cache 経由に比べ、PLE 専用 8 KiB は PLE で実行した 19 回路すべてでクロック数を削減しました。削減率の中央値は **17.2%** でした。880 段連鎖は専用キャッシュ 8・16・64 KiB のいずれでも **1,763 CPU クロック/tick** でした。 [8 PE の回路別・880 段連鎖・モーター制御の結果](docs/ple-cache-performance-8pe.md)
+- **Tang Nano 20K と同じ 1 PE の RTL シミュレーション**では、PLE 専用 8 KiB が共有 D-Cache 経由に比べて 19 回路中 17 回路でクロック数を削減しました。削減率の中央値は **12.5%** でした。 [1 PE のキャッシュ容量別の評価](docs/ple-cache-performance.md)
 - **実機**では、Tang Nano 20K 上で CPU_V1 が **60 MHz** の設定で動作しています。Rust 版 PSC-OS で算術・論理演算回路（ALU）を 32 tick 実行し、正常終了を確認しました。このときの処理時間は平均 **703.28 CPU クロック/tick** で、更新周波数に換算すると **85.31 kHz** です。SD カード内のファイルを一覧表示する `fat32_ls` も、試験版 `test_1.8.2` で正常動作が報告されています。[`fabric_run` の実機ログ](#psc-os-での-fabric_run-実機ログ) · [Tang Nano 20K のクロック設定](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [FAT32 一覧表示の実機確認](docs/evaluation.md#fat32-ls)
-- **現行構成の設計評価**では、外部メモリ（SDRAM）を使う PLE の演算器 2 基を含めて合成と配置配線が完了しました。CPU の 60 MHz の周期に対して、設計ツールによるタイミング検査で違反はありませんでした。[CPU と PLE の構成](hardware/rtl/soc/soc_top/PSC_ONE_SOC.v)
+- **現行の SD ブート構成**は、Tang Nano 20K への配置配線で Logic **17,097 / 20,736**、BSRAM **43 / 46** を使用しました。CPU の 60 MHz 制約で、セットアップ・ホールド違反はともに 0 件です。 [配置配線結果](#tang-nano-20k-の配置配線結果)
 
 ## 7. 想定される応用分野
 
@@ -63,13 +64,13 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 対応する SystemVerilog 回路を Rust に変換して CPU_V1 で実行する経路と、PLE 向けに VLIW 命令を生成するコンパイラを実装しています。PSC-OS の周波数測定と期限監視は、テスト用の入力列を使う Rust アプリで利用できます。外部クロックに合わせて GPIO に出力する経路は、カウンターを使ってチップのシミュレーションで検証しています。[タイミング測定の操作マニュアル](docs/manual/manual.md) · [GPIO の検証結果](docs/evaluation.md#gpio-counter)
 
-SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使った回路演算の実機での動作・性能は未確認です。今後は、実機で入出力を含めた更新周期と期限超過を評価し、さらに演算器を増やす場合の回路規模を調べます。[SDRAM 版の構成と検証](docs/evaluation.md#ple-sdram) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+Tang Nano 20K 向けの構成は、CPU_V1 と 1 PE の SDRAM 版 PLE、8 KiB の PLE 専用キャッシュで固定しています。CSR `0x7f0` の `cpu_cache_wb` で PLE キャッシュと D-Cache を順に書き戻します。現行 PLE 構成の実機動作と更新性能は未測定です。 [PLE 専用キャッシュの RTL](hardware/rtl/accelerator/ple/src/ple_cache.sv) · [PSC-OS Rust のキャッシュ保守](software/os_rust/src/drivers/cache.rs)
 
 ## 技術者向けの詳細
 
-### 図で追う、回路の 1 tick
+### Phase 4B の構成図で追う、回路の 1 tick
 
-[概要の構成図](#1-プロジェクト概要) · [構成図の原画像を開く（3072 × 2048）](docs/PSC-FPGA.png) · [CPU_V1 の RTL](hardware/rtl/soc/cpu_v1/) · [PLE の RTL](hardware/rtl/accelerator/ple/src/)
+この図は Phase 4B の内部メモリ版 8 PE を示しています。 [概要の構成図](#1-プロジェクト概要) · [構成図の原画像（3072 × 2048）](docs/PSC-FPGA.png) · [CPU_V1 の RTL](hardware/rtl/soc/cpu_v1/) · [PLE の RTL](hardware/rtl/accelerator/ple/src/)
 
 1. **左上｜CPU_V1 が入力を渡す**。32 ビットのメモリマップド I/O（MMIO）を通じて PLE に入力を書き込み、実行を指示します。
 2. **左中央｜VLIW 命令を各 PE に発行する**。PLE は命令の取得（F）、オペランドの準備（P）、演算と書き戻し（E）の 3 段階で処理します。8 PE 構成の図では、命令内の各スロットが PE 0〜7 に対応します。
@@ -77,11 +78,11 @@ SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使�
 
 ### VLIW の命令形式とスケジューリング
 
-コンパイラは演算間のデータ依存関係と状態 RAM のバンク割り当てを考慮し、各演算をどの命令行・スロットで実行するかを静的に決めます。1 スロットは 64 ビットで、1・2・4・8 PE 構成の命令幅は形式タグを除いてそれぞれ 64・128・256・512 ビットです。後続の演算は、先行する演算の結果を書き戻し経路から受け取れます。同じメモリバンクへのアクセスが競合すると、PLE は要求を分けて処理します。[VLIW スケジューラ](SV2Rust/ple/compiler/schedule.py) · [命令形式と発行タイミング](docs/evaluation.md#vliw-format)
+コンパイラは演算間のデータ依存関係と状態 RAM のバンク割り当てを考慮し、各演算をどの命令行・スロットで実行するかを静的に決めます。1 スロットは 64 ビットで、1・2・4・8 PE 構成の命令幅は形式タグを除いてそれぞれ 64・128・256・512 ビットです。内部メモリ版では結果を後続の演算に転送し、同じバンクへのアクセスが競合した場合は要求を分けて処理します。 [VLIW スケジューラ](SV2Rust/ple/compiler/schedule.py) · [内部メモリ版の発行タイミング](docs/evaluation.md#vliw-format) · [SDRAM 版の RTL](hardware/rtl/accelerator/ple/src/ple_sdram.sv)
 
 ### 測定結果
 
-#### 右下の性能表の読み方
+#### Phase 4B の内部メモリ版の性能
 
 図の `clk/tick` は、仮想回路を 1 tick 進めるのに必要な実行基盤のクロック数です。Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[1・2・4・8 PE の比較](docs/evaluation.md#ple-vliw) · [再測定手順](docs/evaluation.md#vliw-reproduction)
 
@@ -89,8 +90,8 @@ SDRAM 版 PLE の 2 PE 構成は合成・配置配線済みです。PLE を使�
 
 #### Tang Nano 20K の配置配線結果
 
-- **命令取得とシフタの高速化後の SDRAM 版 2 PE（2026-12-17）**。Gowin の配置配線結果では、CPU クロック `cpu_clk` の設定が **60.000 MHz**、静的タイミング解析の Fmax が **60.267 MHz** です。`cpu_clk` のセットアップ違反とホールド違反はともに 0 件です。
-- **旧内部メモリ版 1 PE（2026-12-14）**。静的タイミング解析の Fmax は **48.611 MHz** で、当時の 81 MHz 制約を満たしていませんでした。この試作版の実機動作は未確認です。[1 PE・2 PE の配置配線結果](docs/evaluation.md#tang-nano-20k)
+- **現行の SD ブート版 1 PE・PLE 専用キャッシュ 8 KiB**。Gowin プロジェクトのピン制約を使った静的タイミング解析では、CPU の **60.000 MHz** 制約に対する Fmax が **60.739 MHz** です。セットアップ違反とホールド違反はともに 0 件です。 [現行構成の評価](docs/ple-cache-performance.md#配置配線と実機測定の範囲)
+- SDRAM 版 2 PE や旧内部メモリ版 1 PE の結果は、過去の評価構成として記録しています。 [過去の配置配線結果](docs/evaluation.md#tang-nano-20k)
 
 #### 周波数と期限の検証
 
@@ -167,9 +168,9 @@ fabric_run: exit 0
 
 <a name="systemverilog回路をcpu_v1で実行する"></a>
 
-#### SystemVerilog のカウンターを CPU_V1 と PLE で動かす
+#### SystemVerilog のカウンターを CPU_V1 で照合する
 
-[SV2Rust](SV2Rust/README.md) は単一クロックの SystemVerilog 回路を、CPU_V1 で動く `no_std` Rust と PLE 命令に変換します。PLE 命令の幅は SoC の `PLE_PE_COUNT` に合わせます。
+[SV2Rust](SV2Rust/README.md) は単一クロックの SystemVerilog 回路を、CPU_V1 で動く `no_std` Rust と PLE 命令に変換します。
 
 [必要なツール](SV2Rust/README.md)を準備し、リポジトリ直下から実行します。
 
@@ -178,7 +179,15 @@ cd hardware/sim
 make -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter
 ```
 
-チップの RTL シミュレーションで、元の回路と変換後のプログラムの全出力を 1 tick ごとに比較します。`ENABLE_PLE=0` を付けると CPU_V1 単独で実行します。既定は 32 tick です。`TICKS=64` を追加すると 64 tick まで比較できます。
+チップの RTL シミュレーションで、元の回路と CPU_V1 上のプログラムの全出力を 1 tick ごとに比較します。既定は 32 tick です。`TICKS=64` を追加すると 64 tick を比較できます。
+
+`simulate_FPGA` は PLE の命令を 8 PE 向けに生成し、cocotb 用ビルド（`COCOTB_SIM`）の 8 PE・PLE キャッシュ 64 KiB で実行します。CPU 単独で実行するには `ENABLE_PLE=0` を指定します。Tang Nano 20K の合成用ビルドは 1 PE・PLE キャッシュ 8 KiB です。合成用の 1 PE 向け Rust ソースは、リポジトリ直下で PE 数と命令行数を指定して生成できます。 [PE 数の自動選択](SV2Rust/simulate.py) · [Tang Nano 20K 向けの RTL](hardware/rtl/tang20k/top/PSC_ONE_Chip.v)
+
+```sh
+mkdir -p tmp
+python3 -B SV2Rust/sv2rust.py user_rtl/counter/counter.sv --top counter \
+    --mode PLE --ple-lanes 1 --ple-code-depth 1024 -o tmp/counter-1pe.rs
+```
 
 `hardware/sim` からほかのシミュレーションを起動するときは、`make -f makefiles/Makefile.cpu` のように指定します。従来の掃除ターゲットは `make -f makefiles/Makefile clean` で実行できます。
 
@@ -216,4 +225,4 @@ make -f Makefile.psc_fpga elf_FPGA SV_FILE=alu APP_NAME=ALU CPU_CLOCK_HZ=6000000
 | CPU、メモリ、周辺回路の構成 | [ハードウェア概要](hardware/README.md) |
 | OS のビルドとアプリの実行 | [ソフトウェア概要](software/README.md) · [Rust 版 PSC-OS](software/os_rust/) |
 | 変換できる回路と検証方法 | [回路例](user_rtl/) · [SV2Rust ガイド](SV2Rust/README.md) |
-| 回路ごとの性能 | [CPU_V1 での測定](SV2Rust/results/benchmark.md) · [ホスト上での比較](SV2Rust/practical/README.md) · [評価結果の一覧](docs/evaluation.md) |
+| 回路ごとの性能 | [8 PE のキャッシュ容量別の測定](docs/ple-cache-performance-8pe.md) · [1 PE のキャッシュ容量別の測定](docs/ple-cache-performance.md) · [CPU_V1 での測定](SV2Rust/results/benchmark.md) · [ホスト上での比較](SV2Rust/practical/README.md) · [評価結果の一覧](docs/evaluation.md) |

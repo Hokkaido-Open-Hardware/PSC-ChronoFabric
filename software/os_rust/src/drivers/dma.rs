@@ -1,13 +1,4 @@
 //! drivers/dma.c/.h. Identity mapped nonoverlapping buffers, no concurrent DMA.
-#[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
-/// Publish dirty cache lines before DMA; optionally invalidate stale destination lines.
-unsafe fn cache_sync(addr: *const u8, invalidate: bool) {
-    if invalidate {
-        core::arch::asm!("fence rw, rw", "li t0, 2", "csrw 0x7f0, t0", "csrw 0x7f0, zero", "lw zero, 0({p})", "li t0, 1", "csrw 0x7f0, t0", "csrw 0x7f0, zero", "lw zero, 0({p})", "fence rw, rw", p=in(reg) addr, out("t0") _);
-    } else {
-        core::arch::asm!("fence rw, rw", "li t0, 2", "csrw 0x7f0, t0", "csrw 0x7f0, zero", "lw zero, 0({p})", p=in(reg) addr, out("t0") _);
-    }
-}
 
 /// Transfer aligned whole words with DMA and copy any remaining bytes with the CPU.
 pub unsafe fn memcpy_dma(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
@@ -16,7 +7,7 @@ pub unsafe fn memcpy_dma(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
     if (dst as usize | src as usize) & 3 == 0 && n >= 4 {
         bytes = n & !3;
         // DMA bypasses the write-back cache, so publish source and dirty destination lines.
-        cache_sync(src, false);
+        super::cache::write_back(src);
         core::arch::asm!("csrw 0x7e4, {words}","csrw 0x7e8, {src}","csrw 0x7ec, {dst}","csrw 0x7e0, {start}",words=in(reg) bytes/4,src=in(reg) src,dst=in(reg) dst,start=in(reg) 1u32);
         // Hold START until BUSY acknowledges it, including a restart from DONE state.
         loop {
@@ -36,7 +27,7 @@ pub unsafe fn memcpy_dma(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
             }
         }
         // Preserve unrelated dirty data before discarding stale cached DMA results.
-        cache_sync(src, true);
+        super::cache::write_back_and_invalidate(src);
     }
     // Short/unaligned transfers and the trailing 1..3 bytes use ordinary CPU accesses.
     while bytes < n {

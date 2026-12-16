@@ -1,3 +1,5 @@
+#[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
+pub mod cache;
 pub mod dma;
 pub mod font;
 pub mod lcd_api;
