@@ -1,35 +1,30 @@
 // ============================================================================
-//  PSC_ONE_Chip  —  PSC-ONE SoC Top Module
+//  PSC_ONE_Chip  —  PSC-ChronoFabric Tang Nano 20K Top Module
 // ----------------------------------------------------------------------------
 //  Author : NISHIHARU
 //  File   : PSC_ONE_Chip.v
 //
 //  Brief
-//      PSC-ONE プロジェクト向け SoC トップレベルモジュール。
-//      RV32 CPU コア、SDRAM コントローラ、キャッシュ、Boot ROM、
-//      UART、Timer、LCD、SD Card、および SynapEngine AI
-//      アクセラレータを統合する。
+//      PSC-ChronoFabric の Tang Nano 20K 向けトップレベルモジュール。
+//      CPU_V1 (RV32IM) と PSC Logic Engine (PLE) を統合する SoC を、
+//      GW2AR 内蔵 SDR SDRAM、SD カード、液晶、GPIO などのボード I/O に接続する。
 //
-//      本モジュールは FPGA 実装およびシミュレーションの双方を対象とし、
-//      外部 SDR SDRAM と各種メモリマップド I/O を接続する。
-//      また cocotb テストベンチからアクセス可能な AXI インタフェースを
-//      提供し、メモリ初期化やデバッグを容易にする。
+//      PLE 有効時は、CPU_V1 が MMIO を通じて PLE を制御する。
+//      PLE は SV2Rust が生成した命令を実行し、対象回路の状態と出力を更新する。
+//      PE 数と SDRAM の使用は PSC_ONE_SOC の PLE_PE_COUNT と PLE_SDRAM で指定する。
 //
 //  Main Components
-//      - PSC RV32 CPU Core
-//      - SDR SDRAM Controller
-//      - DMA Cache Controller
-//      - Boot AXI Interface
-//      - UART
-//      - Timer
-//      - LCD Controller
-//      - SD Card Interface
-//      - SynapEngine AI Accelerator
+//      - CPU_V1 (RV32IM) と PLE
+//      - SDR SDRAM コントローラとデータキャッシュ
+//      - ブート ROM、SD カードインタフェース、AXI インタフェース
+//      - UART、タイマー、液晶コントローラ、GPIO
 //
 //  Notes
-//      - GW2AR 内蔵 SDR SDRAM (32bit) 対応
-//      - PSC-ONE FPGA プラットフォーム向け
-//      - cocotb / Verilator / Icarus Verilog シミュレーション対応
+//      - GW2AR 内蔵 32 ビット SDR SDRAM に対応
+//      - 通常はトップレベルの PLE_CLK 入力を使用する
+//      - PLE_IO_TEST 有効時は内部の 10 kHz 分周クロックを使用し、
+//        PLE_GPIO[5:0] をボード上の LED に表示する
+//      - AXI インタフェースはシミュレーション時のメモリ初期化とデバッグに使う
 // ============================================================================
 `timescale 1ns / 1ps
 
