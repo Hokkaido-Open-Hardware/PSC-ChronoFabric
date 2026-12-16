@@ -68,6 +68,7 @@ vvp tmp/ple-vliw
 
 | 評価構成 | CPU クロック制約 | 静的タイミング解析の Fmax | 結果 |
 | --- | ---: | ---: | --- |
+| SDRAM 版 2 PE・命令取得とシフタの高速化後（2026-12-17） | 60 MHz | 60.267 MHz | `cpu_clk` のセットアップ・ホールド違反はいずれも 0 件 |
 | SDRAM 版 2 PE（2026-12-15） | 60 MHz | 60.264 MHz | `cpu_clk` のセットアップ・ホールド違反はいずれも 0 件 |
 | 内部メモリ版 1 PE（2026-12-14） | 81 MHz | 48.611 MHz | 最悪セットアップスラック −8.226 ns |
 
@@ -77,9 +78,25 @@ vvp tmp/ple-vliw
 
 ### SDRAM 版の構成と検証
 
-SoC の `PLE_PE_COUNT` は PLE 1 基あたりの PE 数で、既定値は 2。RTL は 1・2・4・8 PE に対応する。既定の `PLE_SDRAM=1` では、命令、状態の 2 面、一時レジスタ、入出力データをキャッシュ経由で SDRAM に置く。命令領域は 512 行で、1 行に PE 数分の 64 ビットスロットがある。CPU_V1 が MMIO でコマンドを送ると、PLE は同じキャッシュへ 32 ビット単位でアクセスする。 [SoC の設定](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v) · [SDRAM 版の RTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv)
+SoC の `PLE_PE_COUNT` は PLE 1 基あたりの PE 数。リポジトリの RTL は既定で 8 PE、Tang Nano 20K 向け Gowin プロジェクトは 2 PE を使う。RTL は 1・2・4・8 PE に対応する。`PLE_SDRAM=1` では命令、状態の 2 面、一時レジスタ、入出力データをキャッシュ経由で SDRAM に置く。命令は **1,024 行**、状態は **各面 512 ワード**。1 行に PE 数分の 64 ビットスロットがあり、8 PE の命令本体は 64 KiB。ローカルRAM版の既定は 512 命令行。 [SoC の設定](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v) · [SDRAM 版の RTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv)
 
-実キャッシュと外部メモリの応答モデルを使った RTL 試験では、1・2・4・8 PE と 1-way・2-way の全 8 構成で、状態面の切り替え、VECTOR・PAIR・VLIW、異常番地の扱い、キャッシュの書き戻しを検証した。CPU_V1 に 2 PE を接続した別の RTL 試験では、Rust から MMIO で実行した加算の 33 件が一致した。 [SDRAM 版の試験](../hardware/rtl/accelerator/ple/tb/sdram_test.sv)
+```mermaid
+flowchart LR
+    CPU[CPU_V1] -->|32-bit MMIO| PLE[PLE 1・2・4・8 PE]
+    PLE -->|32ビットアクセス・命令とVECTORのライン読み出し| Cache[共有データキャッシュ]
+    CPU --> Cache
+    Cache --> SDRAM["SDRAM<br/>命令 1,024 行・形式タグ 1,024 語<br/>現状態・次状態・初期値 各 512 語<br/>一時値・入力・出力"]
+```
+
+PLE 専用領域は `0x0012_0000` から `0x0013_2bff` までの 75 KiB。Rust 版 PSC-OS の TFLite アリーナとモデル格納領域の間に確保している。キャッシュ消去時はこの全域の汚れたラインを書き戻す。 [キャッシュの RTL](../hardware/rtl/soc/cache/src/cache_dma_controller_io.sv) · [Rust 版 PSC-OS のメモリ配置](../software/os_rust/src/board/psc_one/memory.ld)
+
+実キャッシュと外部メモリの応答モデルを使った RTL 試験では、1・2・4・8 PE と 1-way・2-way の全 8 構成で、状態面の切り替え、VECTOR・PAIR・VLIW、異常番地の扱い、キャッシュの書き戻しを検証する。命令行 511 から 512 をまたぐ実行、最終行 1,023、範囲外の 1,024 も検査する。 [SDRAM 版の試験](../hardware/rtl/accelerator/ple/tb/sdram_test.sv)
+
+命令の読み出しでは1本の32バイトキャッシュラインから最大4スロットを取り込む。8 PEのVLIW行は最大2回のライン読み出しで取得し、形式タグの取得は1回。隣接する状態ワードを使うVECTORでも、現在状態と初期値をグループ単位で取り込む。命令が参照するオペランドだけを読み、PLEによるストアで無効化するレジスタキャッシュは書き込み先のラインに限る。 [SDRAM 版のRTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv) · [共有キャッシュ](../hardware/rtl/soc/cache/src/cache_dma_controller_io.sv)
+
+SDRAM版のシフト系命令は、シフタの入力整列とシフト本体の間をレジスタで区切る。シフト系演算を発行するたびに1クロックを加え、入力選択から演算結果までの組み合わせ経路を短くする。 [PEの演算器](../hardware/rtl/accelerator/ple/src/ple_pe.sv)
+
+2026-12-17のCPU_V1・SDRAM 8 PEの比較では、880段VECTORは5,817から3,171クロック/tick、32軸VLIWは平均129,326から89,754クロック/tickに短縮した。32軸VLIWの命令行数は586行で、同じSDRAM構成のRV32IMは平均31,124クロック/tickだった。いずれもデータキャッシュを備えたRTLシミュレーションの値。FPGA実機の更新周波数は未測定。
 
 <a name="gpio-counter"></a>
 

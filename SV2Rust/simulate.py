@@ -32,14 +32,24 @@ def source_file(name):
     raise ValueError(f"Cannot resolve {name!r}, specify an explicit .sv path")
 
 
-def soc_ple_lanes():
-    # PSC_ONE_Chip instantiates this SoC with its default PLE_PE_COUNT.
-    path = ROOT / 'hardware/rtl/soc/soc_top/PSC_ONE_SOC.v'
+def rtl_integer(path, name):
     code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', path.read_text(), flags=re.S)
-    match = re.search(r'\bparameter\s+(?:(?:integer|int)\s+)?PLE_PE_COUNT\s*=\s*(\d+)\s*[,)]', code)
-    if match is None or int(match[1]) not in (1, 2, 4, 8):
-        raise ValueError(f'{path}: expected PLE_PE_COUNT to be 1, 2, 4, or 8')
+    match = re.search(rf'\b(?:parameter|localparam)\s+(?:(?:integer|int)\s+)?{name}\s*=\s*(\d+)\s*[,);]', code)
+    if match is None:
+        raise ValueError(f'{path}: expected an integer for {name}')
     return int(match[1])
+
+
+def soc_ple_config():
+    # PSC_ONE_Chip instantiates this SoC with its default PLE configuration.
+    rtl = ROOT / 'hardware/rtl'
+    soc = rtl / 'soc/soc_top/PSC_ONE_SOC.v'
+    lanes = rtl_integer(soc, 'PLE_PE_COUNT')
+    if lanes not in (1, 2, 4, 8):
+        raise ValueError(f'{soc}: expected PLE_PE_COUNT to be 1, 2, 4, or 8')
+    engine = 'ple_sdram.sv' if rtl_integer(soc, 'PLE_SDRAM') else 'ple.sv'
+    rows = rtl_integer(rtl / 'accelerator/ple/src' / engine, 'CODE_DEPTH')
+    return lanes, rows
 
 
 def stimulus(model, ticks, *, continuous_count=False):
@@ -182,8 +192,12 @@ def run_simulation(work, source, top, model, rows, backend):
     print(f'Running PSC_ONE_Chip_sim (CPU_V1, Verilator): {image}')
     ticks = len(rows)
     stride = sum((len(bits)+31)//32 for bits in model.outputs.values())
+    # The simulation boot loader copies pairs of words. Size its test ROM
+    # for the firmware, including the SDRAM PLE program embedded in it.
+    rom_words = max(4096, ((work / 'fw.bin').stat().st_size + 7) // 8 * 2)
     subprocess.run(['make', '-f', 'Makefile.psc_fpga', 'run_chip',
                     f'TICKS={ticks}', f'OUTPUT_WORDS={stride}',
+                    f'FPGA_ROM_WORDS={rom_words}',
                     f'FPGA_WORK={work}', f'FPGA_IMAGE={image}'], cwd=SIM, check=True)
     words = (work / 'trace.log').read_text().splitlines()
     if len(expected) != ticks or len(words) != ticks * stride:
@@ -222,10 +236,12 @@ def main():
     tempfile.tempdir = str(base)
     print(f'SV2Rust: {source} (top={top})')
     lanes = 0
+    code_rows = 512
     if mode is None and os.getenv('ENABLE_PLE', '1') == '1' and os.getenv('CPU_VERSION', 'v1') == 'v1':
-        lanes = soc_ple_lanes()
-        print(f'SV2Rust target: PSC_ONE_SOC.PLE_PE_COUNT={lanes}')
-    model = compile_model(source, top, {}, mode='PLE' if lanes else 'RV32IM', ple_lanes=lanes)
+        lanes, code_rows = soc_ple_config()
+        print(f'SV2Rust target: PSC_ONE_SOC.PLE_PE_COUNT={lanes}, code depth={code_rows}')
+    model = compile_model(source, top, {}, mode='PLE' if lanes else 'RV32IM',
+                          ple_lanes=lanes, ple_code_depth=code_rows)
     use_ple = bool(lanes and not model.fallback)
     backend = 'CPU_V1 Rust'
     if use_ple:

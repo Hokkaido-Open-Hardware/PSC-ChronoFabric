@@ -100,6 +100,7 @@ def packed(header, match, stage):
            f'    pub fn set_inputs(&mut self, v: Inputs) {{ self.inputs = Inputs {{ p_{rst}: v.p_{rst} & 1, p_{stim}: v.p_{stim} & 65535 }}; }}',
            f'    pub fn eval_comb(&self) -> Outputs {{ Outputs {{ p_{out}: self.result }} }}',
            '    pub fn get_outputs(&self) -> Outputs { self.eval_comb() }',
+           '    pub fn finish(&mut self) {}',
            '    pub fn tick(&mut self) {', f'        if self.inputs.p_{rst} != 0 {{',
            '            self.q = ['+', '.join(map(str,words))+'];',
            f'            self.result = {reset}; return;', '        }',

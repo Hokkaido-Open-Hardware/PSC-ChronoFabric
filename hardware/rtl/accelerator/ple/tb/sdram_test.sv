@@ -1,8 +1,11 @@
 `timescale 1ns/1ps
 // 実キャッシュにCPUの単発要求を入力し、外部ライン転送まで検証する。
 module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
-    localparam BASE = 32'h0008_0000;
+    localparam BASE = 32'h0012_0000;
     localparam MMIO = 32'h1000_b000;
+    localparam CODE_DEPTH = 1024;
+    localparam OUT_BASE = BASE + 'h12b00;
+    localparam RAM_END = BASE + 'h12c00;
     reg clock = 0; always #5 clock = ~clock;
     reg reset_n = 0;
     reg cpu_rvalid = 0;
@@ -50,6 +53,7 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
     wire [31:0] ple_addr, ple_wdata, ple_rdata;
     wire        ple_mem_valid, ple_mem_rw, ple_mem_ready;
     wire [31:0] ple_mem_addr, ple_mem_wdata, ple_mem_rdata;
+    wire [255:0] ple_mem_rline;
 
     ple_sdram #(
         .PE_COUNT (PE_COUNT),
@@ -68,7 +72,8 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         .mem_addr  (ple_mem_addr),
         .mem_wdata (ple_mem_wdata),
         .mem_done  (ple_mem_ready),
-        .mem_rdata (ple_mem_rdata)
+        .mem_rdata (ple_mem_rdata),
+        .mem_rline (ple_mem_rline)
     );
 
     // 応答待ち中の全アドレス・書き込みデータの保持とMMIOとの分離を検査。
@@ -78,6 +83,9 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         if (waiting && (!ple_valid || held_request !== {ple_rw, ple_addr, ple_wdata}))
             $fatal(1, "PLE request changed before response");
         if (ple_valid && ple_addr[31:8] !== MMIO[31:8]) $fatal(1, "PLE base address lost");
+        if (ple_mem_valid && ple_mem_ready && !ple_mem_rw &&
+            ple_mem_rdata !== ple_mem_rline[ple_mem_addr[4:2]*32 +: 32])
+            $fatal(1, "PLE word and line responses disagree");
         waiting <= ple_valid && !ple_ready;
         held_request <= {ple_rw, ple_addr, ple_wdata};
     end
@@ -86,24 +94,25 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         .PSC_CACHE_IO_2WAY (WAYS),
         .TAGLSB (8),
         .PLE_BASE (MMIO),
+        .PLE_RAM_BASE (BASE),
         .PLE_SDRAM_LANES (PE_COUNT)
     ) dut (.*);
 
-    reg [255:0] memory [0:2047];
+    reg [255:0] memory [0:4095];
     integer delay_count = 0;
     integer writes = 0;
-    reg [10:0] line;
+    reg [11:0] line;
     reg [255:0] data;
     reg write_line;
     always @(posedge clock) begin
         mem_ready <= 0;
         if (mmio_valid) $fatal(1, "unexpected external MMIO");
         if (mem_valid) begin
-            if (delay_count || mem_addr < BASE || mem_addr >= BASE + 'ha400 || mem_addr[4:0])
+            if (delay_count || mem_addr < BASE || mem_addr >= RAM_END || mem_addr[4:0])
                 $fatal(1, "bad SDRAM address %h", mem_addr);
             delay_count <= 3;
             write_line <= mem_rw;
-            line <= mem_addr[15:5];
+            line <= 12'((mem_addr - BASE) >> 5);
             data <= mem_data_out;
         end else if (delay_count > 0) begin
             delay_count <= delay_count - 1;
@@ -158,6 +167,8 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         reset_n = 1;
         check(0, 32'h504c4531);
         check(8, PE_COUNT);
+        check(84, CODE_DEPTH);
+        check(88, 512);
         check(36, 0);
         // 状態メモリから2ワードを読み出し、加算結果を次状態に保存する。
         write_word(48, 0);
@@ -186,9 +197,9 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
 
         // キャッシュ経由で命令と状態を直接参照する。
         access_word(0, BASE + 4, 35 << 26);
-        access_word(0, BASE + 'h8800, 61);
-        access_word(0, BASE + 'h9800, 19);
-        access_word(0, BASE + 'ha300, 61);
+        access_word(0, BASE + 'h11000, 61);
+        access_word(0, BASE + 'h12000, 19);
+        access_word(0, OUT_BASE, 61);
         write_word(12, 1);
         write_word(28, 0);
         write_word(28, 1);
@@ -235,11 +246,80 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         check(56, 2);
         check(72, 0);
 
+        // BEXT consumes A and C. Prime the output line before the PLE replaces it.
+        write_word(12, 1);
+        emit({6'd34, 5'd31, 6'd0, 15'd0, 32'h1234_5678});
+        emit({6'd34, 5'd31, 6'd1, 15'd0, 32'h44});
+        emit({6'd22, 5'd31, 6'd2, 6'd0, 6'd0, 6'd1, 29'd0});
+        emit({6'd37, 5'd31, 6'd0, 6'd2, 41'd0});
+        emit((64'd38 << 58) | 1);
+        access_word(0, OUT_BASE, 0);
+        write_word(20, 0);
+        check(36, 7);
+        access_word(0, OUT_BASE, 7);
+        check(72, 0);
+
+        // A vector ALU operation that consumes C still reads it for each lane.
+        write_word(12, 1);
+        write_word(28, 1);
+        write_word(28, 0);
+        for (integer j = 0; j < 5; j++) write_word(52, j + 100);
+        emit({6'd34, 5'd31, 6'd0, 15'd0, 32'd1});
+        emit((64'd39 << 58) | (64'd19 << 41) | (64'd1 << 16) | 5);
+        emit((64'd38 << 58) | 1);
+        write_word(20, 0);
+        check(36, 1); // 0x00010000 XOR 100..103, folded to 16 bits.
+        write_word(48, 0);
+        check(52, 32'h0001_0000);
+        write_word(48, 4);
+        check(52, 103);
+        check(72, 0);
+
+        if (PE_COUNT == 8) begin
+            // A fault in the second cache line must prevent the first line's OUT.
+            write_word(12, 1);
+            write_word(28, 55);
+            write_word(40, 32'h8000_0000);
+            for (integer j = 0; j < PE_COUNT; j++) begin
+                case (j)
+                    0: emit((64'd37 << 58) | (64'h80 << 38));
+                    4: emit(64'd60 << 58);
+                    default: emit(64'd63 << 58);
+                endcase
+            end
+            write_word(20, 0);
+            check(36, 0);
+            check(72, 6);
+        end
+
         // 不正な状態番地が予約範囲外の書き込みに化けないこと。
         write_word(12, 1);
         emit((64'd36 << 58) | 512);
         write_word(20, 0);
         check(36, 0);
+        check(72, 6);
+
+        // Cross the old PC boundary, then start at the final legal row.
+        write_word(12, 1);
+        write_word(40, 2 * 511);
+        emit((64'd34 << 58) | (64'd31 << 53) | 32'h1357_9bdf);
+        emit(64'd37 << 58);
+        emit((64'd38 << 58) | 1);
+        write_word(20, 511);
+        check(36, 32'h1357_9bdf);
+        check(56, 1);
+        check(72, 0);
+        write_word(40, 2 * (CODE_DEPTH - 1));
+        emit((64'd38 << 58) | 1);
+        write_word(20, CODE_DEPTH - 1);
+        check(36, 32'h1357_9bdf);
+        check(56, 2);
+        write_word(20, CODE_DEPTH);
+        check(72, 1);
+        write_word(40, 2 * (CODE_DEPTH - 1));
+        emit(64'd34 << 58);  // A non-END at the last row must fault before wrapping.
+        write_word(20, CODE_DEPTH - 1);
+        check(36, 32'h1357_9bdf);
         check(72, 6);
 
         // 短縮したアドレスカウンタが最終番地の次で先頭へ戻らないこと。
@@ -253,9 +333,9 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         write_word(52, 17);
         write_word(52, 18);
         check(72, 4);
-        write_word(40, 32'h8000_0000 + 1024 * PE_COUNT - 2);
+        write_word(40, 32'h8000_0000 + 2 * CODE_DEPTH * PE_COUNT - 2);
         emit(64'h01234567_89abcdef);
-        access_word(0, BASE + 4096 * PE_COUNT - 4, 32'h01234567);
+        access_word(0, BASE + 8 * CODE_DEPTH * PE_COUNT - 4, 32'h01234567);
         emit(64'hdeadbeef_87654321);
         check(72, 3);
         write_word(12, 1);
@@ -263,15 +343,32 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         emit(64'hdeadbeef_87654321);
         check(72, 3);
 
+        // Out-of-range reads must not fetch the aliased state word from SDRAM.
+        write_word(12, 1);
+        write_word(48, 0);
+        write_word(52, 32'h1122_3344);
+        write_word(48, 511);
+        write_word(52, 32'h5566_7788);
+        check(52, 0);  // A write to the last word advances the cursor to 512.
+        check(72, 4);
+        write_word(12, 1);
+        write_word(48, 32'hffff_ffff);
+        check(52, 0);
+        check(72, 4);
+        write_word(48, 511);
+        check(52, 32'h5566_7788);
+        write_word(48, 0);
+        check(52, 32'h1122_3344);
+
         // CPUから書いた値をクリア前にSDRAMへ退避し、再充填して照合する。
-        access_word(1, BASE + 'ha300, 32'h87654321);
+        access_word(1, OUT_BASE, 32'h87654321);
         @(negedge clock);
         cpu_cache_clear = 1;
         @(negedge clock);
         cpu_cache_clear = 0;
         wait (!cpu_req_ready);
         wait (cpu_req_ready);
-        if (memory['ha300 >> 5][31:0] !== 32'h87654321) $fatal(1, "clear lost dirty line");
+        if (memory[(OUT_BASE - BASE) >> 5][31:0] !== 32'h87654321) $fatal(1, "clear lost dirty line");
         write_word(32, 0);
         check(36, 32'h87654321);
         if (writes == 0) $fatal(1, "missing dirty evictions");

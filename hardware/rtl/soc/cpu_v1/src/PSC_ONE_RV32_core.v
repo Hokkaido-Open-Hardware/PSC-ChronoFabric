@@ -55,7 +55,7 @@ module PSC_ONE_RV32_core #(
     parameter PLE_SDRAM_LANES = 0,
     parameter PLE_LOCAL_LANES = 0,
     parameter PLE_BANKED_RF = 0,
-    parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
+    parameter [31:0] PLE_RAM_BASE = 32'h0012_0000,
     parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS        = 32'h1000_C000,
     parameter [ADDR_WIDTH-1:0]  PLE_BASE                = 32'h1000_B000,
     parameter integer PSC_CACHE_2WAY                    = 0,
@@ -414,6 +414,7 @@ module PSC_ONE_RV32_core #(
     wire [31:0] ple_addr, ple_wdata, ple_rdata;
     wire        ple_mem_valid, ple_mem_rw, ple_mem_ready;
     wire [31:0] ple_mem_addr, ple_mem_wdata, ple_mem_rdata;
+    wire [255:0] ple_mem_rline;
 
     if (PLE_SDRAM_LANES != 0) begin : sdram_ple
         ple_sdram #(
@@ -433,7 +434,8 @@ module PSC_ONE_RV32_core #(
             .mem_addr  (ple_mem_addr),
             .mem_wdata (ple_mem_wdata),
             .mem_done  (ple_mem_ready),
-            .mem_rdata (ple_mem_rdata)
+            .mem_rdata (ple_mem_rdata),
+            .mem_rline (ple_mem_rline)
         );
     end else begin : local_ple
         assign ple_mem_valid = 0;
@@ -558,6 +560,7 @@ module PSC_ONE_RV32_core #(
         .ple_mem_wdata      (ple_mem_wdata),
         .ple_mem_ready      (ple_mem_ready),
         .ple_mem_rdata      (ple_mem_rdata),
+        .ple_mem_rline      (ple_mem_rline),
         // 256b 側
         .mem_req_ready      (1'b1),             // 1'b1 fix
         .mem_valid          (d_mem_valid256),

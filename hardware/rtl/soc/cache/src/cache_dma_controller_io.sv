@@ -57,7 +57,7 @@ module cache_dma_controller_io #(
     parameter [ADDR_WIDTH-1:0]  PLE_GPIO_ADDRESS    = {ADDR_WIDTH{1'b0}},
     parameter [ADDR_WIDTH-1:0]  PLE_BASE            = {ADDR_WIDTH{1'b0}},
     parameter int PLE_SDRAM_LANES = 0,
-    parameter [31:0] PLE_RAM_BASE = 32'h0008_0000,
+    parameter [31:0] PLE_RAM_BASE = 32'h0012_0000,
     parameter bit ENABLE_PLE = (PLE_SDRAM_LANES != 0)
 )(
     input  wire                             clock,
@@ -120,6 +120,7 @@ module cache_dma_controller_io #(
     input  wire [31:0]                      ple_mem_wdata,
     output logic                            ple_mem_ready,
     output logic [31:0]                     ple_mem_rdata,
+    output wire [CACHE_DATA_WIDTH-1:0]      ple_mem_rline,
 
     // --------- 外部メモリ（ライン転送） ---------
     input  wire                             mem_ready,       // 1ライン応答
@@ -506,6 +507,19 @@ module cache_dma_controller_io #(
         line_cache_fill_match[1] ? 1'b1 : !line_cache_valid[0] ? 1'b0 :
         !line_cache_valid[1] ? 1'b1 : line_cache_lru;
 
+    // The completed read is already in one of the two registered lines.
+    // Return that line alongside ple_mem_ready without duplicating its data FFs.
+    if (PLE_SDRAM_LANES != 0) begin : g_ple_response_line
+        logic response_slot;
+        always_ff @(posedge clock) begin
+            if (read_response && req_from_ple)
+                response_slot <= line_cache_hit ? !line_cache_match[0] : line_cache_fill_slot;
+        end
+        assign ple_mem_rline = line_cache_data[response_slot];
+    end else begin : g_no_ple_response_line
+        assign ple_mem_rline = '0;
+    end
+
     wire [1:0] reg_victim_match;
     wire [INDEX_WIDTH_BA-1:0] data_index;
     wire [ENTRY_WIDTH-1:0] tag0;
@@ -557,18 +571,23 @@ module cache_dma_controller_io #(
         end
     end
 
-    // Stores and maintenance conservatively invalidate both entries. A
-    // backing-cache replacement invalidates only copies of its physical line, so a
-    // fill at another index can keep the other REG line. External DMA still
-    // uses the existing WB/clear software protocol. Maintenance wins over fill.
+    // PLE stores only invalidate the line they modify. This lets a vector
+    // keep reading its source line while writing words to the next-state bank.
+    // Other stores and maintenance retain their conservative invalidation.
     always_ff @(posedge clock or negedge reset_n) begin
         if (!reset_n) begin
             line_cache_valid <= 2'b00;
             line_cache_lru <= 1'b0;
-        end else if (line_cache_maintenance || cache_write_hit ||
-                     (cache_fill && req_is_write)) begin
+        end else if (line_cache_maintenance) begin
             line_cache_valid <= 2'b00;
             line_cache_lru <= 1'b0;
+        end else if (cache_write_hit || (cache_fill && req_is_write)) begin
+            if (req_from_ple)
+                line_cache_valid <= line_cache_valid & ~line_cache_fill_match;
+            else begin
+                line_cache_valid <= 2'b00;
+                line_cache_lru <= 1'b0;
+            end
         end else if (miss_request) begin
             if (reg_victim_match[0])
                 line_cache_valid[0] <= 1'b0;
@@ -987,7 +1006,8 @@ module cache_dma_controller_io #(
 
                     if (tag_read_valid && tag_read_dirty &&
                         (!clear_after_ple_wb || (victim_addr_ba >= PLE_RAM_BASE &&
-                         victim_addr_ba < PLE_RAM_BASE + 32'ha400))) begin
+                         // ple_sdram: through the final output word, aligned to a cache line.
+                         victim_addr_ba < PLE_RAM_BASE + 32'h0001_2c00))) begin
                         state <= S_CACHE_WB_WRITE_REQ;
                     end
                     else begin

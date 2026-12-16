@@ -128,7 +128,8 @@ module ple #(
                        ((op <= LD || op == LD_NEXT || op == MUL16) && dest >= 48) ||
                        (vector_op && bad_vector);
 
-    wire host_state = reset_n && valid && ready && wr && (addr == 52 || addr == 80) && state_addr < STATE_DEPTH;
+    wire state_in_range = state_addr < STATE_DEPTH;
+    wire host_state = reset_n && valid && ready && wr && (addr == 52 || addr == 80) && state_in_range;
     wire [31:0] scalar_result = results[0] & (32'hffffffff >> (31 - width_m1));
     reg [31:0] group_xor;
     integer k;
@@ -570,9 +571,11 @@ module ple #(
             reg [31:0] q_a, q_b, q_seed;
 
             always @(posedge clock) begin
-                if (!rf_wait) q_a <= ram_a[read_idx];
-                if (!rf_wait) q_b <= ram_b[read_idx];
-                if (!rf_wait) q_seed <= seeds[read_idx];
+                if (!rf_wait && (busy || state_in_range)) begin
+                    q_a <= ram_a[read_idx];
+                    q_b <= ram_b[read_idx];
+                    q_seed <= seeds[read_idx];
+                end
             end
 
             assign old[g] = bank ? q_b : q_a;
@@ -589,6 +592,8 @@ module ple #(
             wire [31:0] vb = BANKED ? value_in[1] : operands[pb];
 
             ple_pe alu (
+                .clock (clock),
+                .latch_shift (1'b0),
                 .op (bundle ? opcode[g]   : vector_op ? insn[46:41] : pair_op ? half_insn[28:23] : op),
                 .a  (vector_op ? old[g] : bundle ? src_a[g] : pair_op && PE_COUNT > 1 ? va : a),
                 .b  (vector_op ? feed : bundle ? value_in[1] : pair_op && PE_COUNT > 1 ? vb : b),
@@ -640,7 +645,7 @@ module ple #(
             8:        rdata = PE_COUNT;
             16:       rdata = {30'd0, error != 0, busy || queued};
             36:       rdata = output_data;
-            52:       rdata = host_word[state_addr % PE_COUNT];
+            52:       rdata = state_in_range ? host_word[state_addr % PE_COUNT] : 0;
             56:       rdata = ticks;
             60:       rdata = cycles;
             64:       rdata = active;
@@ -736,12 +741,13 @@ module ple #(
                     end
                     48: state_addr <= wdata;
                     52, 80: begin
-                        if (state_addr < STATE_DEPTH) state_addr <= state_addr + 1;
+                        if (state_in_range) state_addr <= state_addr + 1;
                         else error <= 4;
                     end
                     default: error <= 5;
                 endcase
             end
+            if (valid && ready && !wr && addr == 52 && !state_in_range) error <= 4;
 
             if (queued && !busy) begin
                 fetch_pc       <= queued_pc;

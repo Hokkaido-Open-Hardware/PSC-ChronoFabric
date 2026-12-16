@@ -209,16 +209,19 @@ class Graph:
         # immediately because all LDs read the old bank throughout the tick.
         order=[]
         marked=set()
-        def visit(i):
-            if i<0 or i in marked:
-                return
-            marked.add(i)
-            for a in self.ops[i][1]:
-                visit(a)
-            order.append(i)
         for i,(op,*_) in enumerate(self.ops):
-            if op in ('st','out','end'):
-                visit(i)
+            if op not in ('st','out','end'):
+                continue
+            stack=[(i,False)]
+            while stack:
+                node,leaving=stack.pop()
+                if leaving:
+                    order.append(node)
+                elif node>=0 and node not in marked:
+                    marked.add(node)
+                    # Leave after visiting each operand in its original order.
+                    stack.append((node,True))
+                    stack.extend((arg,False) for arg in reversed(self.ops[node][1]))
         if self.m.lanes:
             assert self.ops[order[-1]][0]=='end'
             for window in (256,64,32):
@@ -399,6 +402,9 @@ class PleModel(Model):
                     lines.append(f'write(32,{i});')
                 lines.append(f'let p_{n}=read(36);')
         fields=', '.join('p_'+n for n in self.outputs)
-        lines+=[f'Outputs {{ {fields} }} }}','pub fn get_outputs(&self)->Outputs {self.eval_comb()}',
-                'pub fn finish(&mut self) {while read(16)&1!=0 {core::hint::spin_loop();}}','}']
+        # The result reads normally wait for execution. Check the sticky
+        # status once afterward, including any fault from a state MMIO read.
+        lines+=['check_completion();',f'Outputs {{ {fields} }} }}',
+                'pub fn get_outputs(&self)->Outputs {self.eval_comb()}',
+                'pub fn finish(&mut self) { check_completion(); }','}']
         return '\n'.join(lines)+'\n'

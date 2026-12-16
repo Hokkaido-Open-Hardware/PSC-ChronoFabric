@@ -1,5 +1,9 @@
 // 演算結果のビット幅は命令発行側で制限する。
-module ple_pe (
+module ple_pe #(
+    parameter PIPELINE_SHIFT = 0
+)(
+    input  wire        clock,
+    input  wire        latch_shift,
     input  wire [5:0]  op,
     input  wire [31:0] a,
     input  wire [31:0] b,
@@ -33,13 +37,39 @@ module ple_pe (
     wire [31:0] ordered, shifted;
     wire [4:0] distance = op == 22 || op == 23 ? c[4:0] : b[4:0];
     wire [31:0] fill = rotate ? ordered : {32{op == 12 && a[31]}};
-    wire [31:0] right = 32'({fill, ordered} >> distance);
+    wire [31:0] mask = 32'hffff_ffff >> (5'd31 - c[9:5]);
+    wire [31:0] field_mask = mask << c[4:0];
+    wire [63:0] shift_data;
+    wire [4:0] shift_distance;
+    wire [31:0] shift_mask, shift_field_mask;
+    if (PIPELINE_SHIFT) begin : g_shift_stage
+        // Separate input ordering/extension from the barrel shifter.
+        reg [63:0] data_q;
+        reg [4:0] distance_q;
+        reg [31:0] mask_q, field_mask_q;
+        always @(posedge clock) begin
+            if (latch_shift) begin
+                data_q <= {fill, ordered};
+                distance_q <= distance;
+                mask_q <= mask;
+                field_mask_q <= field_mask;
+            end
+        end
+        assign shift_data = data_q;
+        assign shift_distance = distance_q;
+        assign shift_mask = mask_q;
+        assign shift_field_mask = field_mask_q;
+    end else begin : g_shift_direct
+        assign shift_data = {fill, ordered};
+        assign shift_distance = distance;
+        assign shift_mask = mask;
+        assign shift_field_mask = field_mask;
+    end
+    wire [31:0] right = 32'(shift_data >> shift_distance);
     for (genvar j = 0; j < 32; j++) begin : shift_bit
         assign ordered[j] = left ? source[31-j] : source[j];
         assign shifted[j] = left ? right[31-j] : right[j];
     end
-    wire [31:0] mask = 32'hffff_ffff >> (5'd31 - c[9:5]);
-    wire [31:0] field_mask = mask << c[4:0];
 
     integer i;
     always @* begin
@@ -55,7 +85,7 @@ module ple_pe (
             6:   y = a | ~b;
             7:   y = ~(a ^ b);
             8, 9, 24, 25, 26, 27, 32: y = arithmetic;
-            10, 11, 12: y = |b[31:5] ? fill : shifted;
+            10, 11, 12: y = |b[31:5] ? shift_data[63:32] : shifted;
             13, 14: y = shifted;
             15:  y[0] = a == b;
             16:  y[0] = a != b;
@@ -64,8 +94,8 @@ module ple_pe (
             19:  y = c != 0 ? b : a;
             20:  y = (a & ~c) | (b & c);
             21:  y[0] = a[{1'b0, b[3:0]}];
-            22:  y = shifted & mask;
-            23:  y = (a & ~field_mask) | (shifted & field_mask);
+            22:  y = shifted & shift_mask;
+            23:  y = (a & ~shift_field_mask) | (shifted & shift_field_mask);
             28: for (i = 0; i < 4; i = i + 1)
                 y[i*8 +: 8] = 8'({2{a[i*8 +: 8]}} >> (3'd0 - b[2:0]));
             29: for (i = 0; i < 2; i = i + 1)

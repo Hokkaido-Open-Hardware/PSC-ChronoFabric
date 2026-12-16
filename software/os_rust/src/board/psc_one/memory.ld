@@ -12,7 +12,11 @@ __kernel_stack_size = 128 * 1024;
 __page_pool_size = 1024 * 1024;
 __arena_start = 0x00040000;
 __arena_end = 0x00100000;
+__ple_ram_start = 0x00120000;
+__ple_ram_end = 0x00132c00;
 __model_low = 0x00140000;
 __model_low_end = 0x00200000;
 __model_high = 0x004c0000;
 __model_high_end = 0x00800000;
+ASSERT(__arena_end <= __ple_ram_start && __ple_ram_end <= __model_low,
+       "PLE SDRAM reservation overlaps the arena or model backing")

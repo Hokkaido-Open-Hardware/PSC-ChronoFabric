@@ -111,6 +111,8 @@ SV2Rust が対応する単一モジュールを対象とし、モジュール名
 
 既定は32 tick。最初の tick だけ `rst` / `reset` を1、`rst_n` / `reset_n` を0にする。
 その他のデータ入力には固定シード473の疑似乱数を与える。
+`simulate_FPGA` は SoC の `PLE_SDRAM` に合わせて命令行数を選ぶ。SDRAM 版は 1,024 行、ローカルRAM版の既定は 512 行。`sv2rust.py` を直接使って SDRAM 版向けに生成する場合は、`--mode PLE --ple-lanes 8 --ple-code-depth 1024` のように実機構成の PE 数と命令行数を指定する。 [SDRAM 版のメモリ配置](../docs/evaluation.md#ple-sdram)
+`simulate_FPGA` のテスト ROM は既定で4096ワード（16 KiB）。生成したファームウェアがこれを超えた場合は、ROM をそのイメージに必要な容量まで広げる。
 チップの RTL シミュレーションで生成した Rust を実行し、各 tick の立ち上がり後
 （組み合わせ回路では入力反映後）の全出力を Icarus の元 RTL と比較する。
 シミュレーションでは `PLE_GPIO` を 32 ビット幅で接続する。

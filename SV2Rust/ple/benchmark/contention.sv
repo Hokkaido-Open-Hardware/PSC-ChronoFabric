@@ -13,6 +13,17 @@ module contention #(parameter PE_COUNT=4);
         @(posedge clock); if (!ready) $fatal;
         @(negedge clock); valid=0;
     endtask
+    task automatic check(input [7:0] offset,input [31:0] expected);
+        @(negedge clock); addr=offset; wr=0; valid=1;
+        @(posedge clock);
+        for (int clocks=0; !ready; clocks++) begin
+            if (clocks==64) $fatal(1,"read at %0d did not complete",offset);
+            @(posedge clock);
+        end
+        if (response_write || rdata!==expected)
+            $fatal(1,"read at %0d got %h expected %h",offset,rdata,expected);
+        @(negedge clock); valid=0;
+    endtask
     task automatic emit(input [63:0] instruction);
         put(44,instruction[31:0]); put(44,instruction[63:32]);
     endtask
@@ -47,7 +58,18 @@ module contention #(parameter PE_COUNT=4);
         if(PE_COUNT>1) begin
             if(bus.core.error!=6 || bus.core.ticks!=1) $fatal(1,"illegal bank stride accepted");
         end else if(bus.core.error!=0 || bus.core.ticks!=2) $fatal;
-        $display("PASS PE=%0d pending state read wait=%0d",PE_COUNT,wait_clocks);
+        put(12,1);
+        put(48,0); put(52,32'h1122_3344);
+        put(48,511); put(52,32'h5566_7788);
+        check(52,0); // The last write advanced the cursor to 512.
+        check(72,4);
+        put(12,1);
+        put(48,32'hffff_ffff);
+        check(52,0);
+        check(72,4);
+        put(48,511); check(52,32'h5566_7788);
+        put(48,0); check(52,32'h1122_3344);
+        $display("PASS PE=%0d pending state read wait=%0d and state bounds",PE_COUNT,wait_clocks);
         $finish;
     end
 endmodule

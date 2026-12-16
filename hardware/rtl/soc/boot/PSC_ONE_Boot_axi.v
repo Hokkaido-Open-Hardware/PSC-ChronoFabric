@@ -37,7 +37,11 @@ module PSC_ONE_Boot_axi #(
     parameter integer KERNEL_ROM_WORD  = 200000,
     parameter integer USER_ROM_WORD    = 180000
 `else
+    `ifdef PSC_SIM_ROM_WORDS
+    parameter integer ROM_WORD         = `PSC_SIM_ROM_WORDS,
+    `else
     parameter integer ROM_WORD         = 4096,
+    `endif
     parameter integer BOOT_LOADER_WORD = ROM_WORD,
     parameter integer KERNEL_ROM_WORD  = ROM_WORD,
     parameter integer USER_ROM_WORD    = ROM_WORD
