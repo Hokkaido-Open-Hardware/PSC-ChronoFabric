@@ -64,6 +64,12 @@ python3 SV2Rust/gpio.py user_rtl/counter/counter.sv --top counter --config SV2Ru
 
 PSC-RV32 V1上で32段（3,632ゲート、512 FF）は983クロック/tick、33段（3,746ゲート、528 FF）は1,007クロック/tickだった。1 GHz仮定でそれぞれ1.0173 MHzと0.9930 MHzに相当する。ホスト比較の8,628時点、V1の6構成198出力が元のRTLと一致した。[全構成の性能・合成規模・メモリ使用量](../README.md#測定結果)
 
+### 2次元 Ising 焼きなまし回路
+
+CPU_V1 の RTL シミュレーションで、`ising_anneal_matrix` の既定の 4×4・混合結合は、CPU 単体の平均 **25,510.068 クロック／半スイープ**から、PLE 8 PE で **6,071.475 クロック／半スイープ**になった。1 スイープは片色ずつ更新する 2 tick で、処理速度は **4.20 倍**だった。CPU 単体は 4 行列サイズの全 4,624 tick、PLE 8 PE は 4×4 の全 2,122 tick で Icarus の全出力と一致した。
+
+既定の 8×8 は CPU 単体で平均 **154,511.814 クロック／半スイープ**だった。8 PE 版は **1,450 命令行**を必要とし、現行 RTL の上限 1,024 行を超えた。 [評価対象 RTL](../user_rtl/ising_anneal_matrix/ising_anneal_matrix.sv) · [測定条件・解の品質・再実行手順](../docs/ising-anneal-performance.md)
+
 ## 再現と測定条件
 
 検証時の環境はYosys 0.52（ABC同梱）、Icarus Verilog 12.0、Verilator 5.050、rustc 1.97.1、GNU RISC-V binutils。VerilatorのビルドにC++コンパイラとmakeが必要。ターゲットの有無は `rustup target list --installed` で確認できる。
