@@ -11,6 +11,7 @@ pub const SYNAP_BASE: u32 = 0x10005000;
 pub const SD_BASE: u32 = 0x10006000;
 pub const MIC_BASE: u32 = 0x10007000;
 pub const I2C_BASE: u32 = 0x10009000;
+pub const PLE_BASE: u32 = 0x1000b000;
 pub const SYNAP_DATA_BASE: u32 = 0x00020000;
 pub const SYNAP_RESULT_BASE: u32 = 0x00030000;
 pub const SYNAP_RESULT_SIZE: u32 = 64 * 64 * 4;

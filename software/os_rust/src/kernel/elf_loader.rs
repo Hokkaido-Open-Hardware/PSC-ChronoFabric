@@ -1,6 +1,8 @@
 //! kernel/elf_loader.c/.h. Bytewise RV32 ELF validation, bounded PT_LOAD list.
 use super::user_memory::*;
-pub const FILE_MAX: usize = 32 * 1024;
+// The shell stages this file in its 128 KiB stack. Mapped segments still
+// have a separate 16-page cap, including zero-filled storage.
+pub const FILE_MAX: usize = 48 * 1024;
 pub const PH_MAX: usize = 8;
 pub const PAGE_SIZE: u32 = 4096;
 pub const LOAD_PAGES: u32 = 16;

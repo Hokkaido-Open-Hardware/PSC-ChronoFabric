@@ -3,11 +3,13 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 import tempfile
 from graphlib import TopologicalSorter
 from pathlib import Path
 
 IDENT = r'[A-Za-z_][A-Za-z_0-9]*'
+DEFAULT_PLE_PROFILE = Path(__file__).resolve().parent / 'ple/results/auto-sdram.json'
 
 
 def validate_source(source):
@@ -364,12 +366,22 @@ class Model:
         return '\n'.join(lines)+'\n'
 
 
-def compile_model(path, top, params, mode='RV32IM', stage='D', *, ple_code_depth=512, ple_state_depth=512, ple_lanes=0):
+def compile_model(path, top, params, mode='RV32IM', stage='D', *, ple_code_depth=512,
+                  ple_state_depth=512, ple_lanes=0, ple_active_lanes=None,
+                  ple_cache_kib=0, i_cache_kib=8, d_cache_kib=4, profile=None):
     with tempfile.TemporaryDirectory() as tmp:
         module = elaborate(path, top, params, Path(tmp))
         if mode == 'PLE':
             from ple.compiler.backend import PleModel
-            return PleModel(module,code_depth=ple_code_depth,state_depth=ple_state_depth,lanes=ple_lanes)
+            return PleModel(module, code_depth=ple_code_depth, state_depth=ple_state_depth,
+                            lanes=ple_lanes, active_lanes=ple_active_lanes)
+        if mode == 'AUTO':
+            from ple.compiler.selection import Target, choose
+            if ple_active_lanes is not None or ple_lanes not in (0, 1, 2, 4, 8):
+                raise ValueError('AUTO requires the physical PE count and chooses the active count itself')
+            target = Target(ple_lanes, ple_cache_kib, ple_code_depth, ple_state_depth,
+                            i_cache_kib, d_cache_kib)
+            return choose(module, target, profile)
         if mode == 'RV32IM':
             return Model(module)
         if mode != 'RV32_V1_ACCEL' or stage not in ('A','B','C','D','PACK','PA'):
@@ -383,15 +395,32 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('--top', required=True)
     parser.add_argument('-P', action='append', default=[], metavar='NAME=INT')
-    parser.add_argument('--mode', choices=['RV32IM','RV32_V1_ACCEL','PLE'], default='RV32IM')
+    parser.add_argument('--mode', choices=['RV32IM','RV32_V1_ACCEL','PLE','AUTO'], default='RV32IM')
     parser.add_argument('--stage', choices=['A','B','C','D','PACK','PA'], default='D')
     parser.add_argument('--ple-lanes', type=int, choices=[1,2,4,8], default=0, help='enable VLIW for this PE count')
-    parser.add_argument('--ple-code-depth', type=int, default=512, help='instruction rows per bank in target PLE')
+    parser.add_argument('--ple-active-lanes', type=int, choices=[1,2,4,8],
+                        help='active PE count for an SDRAM PLE program')
+    parser.add_argument('--ple-cache-kib', type=int, default=0, help='target PLE cache for AUTO')
+    parser.add_argument('--i-cache-kib', type=int, default=8)
+    parser.add_argument('--d-cache-kib', type=int, default=4)
+    parser.add_argument('--profile', type=Path, help='measured SV2Rust profile for AUTO')
+    parser.add_argument('--ple-code-depth', type=int, help='instruction rows in target PLE')
     parser.add_argument('--ple-state-depth', type=int, default=512, help='32-bit words per target PLE state bank')
     parser.add_argument('-o', required=True, type=Path)
     args = parser.parse_args()
+    if args.ple_active_lanes is not None and args.mode != 'PLE':
+        parser.error('--ple-active-lanes requires --mode PLE')
+    if args.ple_code_depth is None:
+        args.ple_code_depth = 1024 if args.mode == 'AUTO' else 512
     try:
-        args.o.write_text(compile_model(args.source, args.top, dict(x.split('=') for x in args.P), args.mode, args.stage,
-                                        ple_code_depth=args.ple_code_depth, ple_state_depth=args.ple_state_depth, ple_lanes=args.ple_lanes).rust())
-    except ValueError as e:
+        model = compile_model(args.source, args.top, dict(x.split('=') for x in args.P),
+                              args.mode, args.stage, ple_code_depth=args.ple_code_depth,
+                              ple_state_depth=args.ple_state_depth, ple_lanes=args.ple_lanes,
+                              ple_active_lanes=args.ple_active_lanes, ple_cache_kib=args.ple_cache_kib,
+                              i_cache_kib=args.i_cache_kib, d_cache_kib=args.d_cache_kib,
+                              profile=args.profile or (DEFAULT_PLE_PROFILE if args.mode == 'AUTO' else None))
+        if args.mode == 'AUTO':
+            print('SV2Rust backend: ' + model.selection, file=sys.stderr)
+        args.o.write_text(model.rust())
+    except (ValueError, OSError) as e:
         parser.exit(1, f'sv2rust: {e}\n')

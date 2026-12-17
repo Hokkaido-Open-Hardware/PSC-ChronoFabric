@@ -364,6 +364,44 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
         write_word(48, 0);
         check(52, 32'h1122_3344);
 
+        // Changing the active width leaves the physical instruction layout intact.
+        check(140, 1);
+        for (integer width = 1; width <= PE_COUNT; width = width * 2) begin
+            write_word(12, 1);
+            check(136, PE_COUNT);
+            write_word(136, width);
+            check(136, width);
+            write_word(28, 0);
+            write_word(28, 0);
+            for (integer j = 0; j < 13; j++)
+                write_word(52, 100 + j);
+            emit((64'd39 << 58) | (64'd4 << 41) | (64'd1 << 16) | 13);
+            emit((64'd38 << 58) | 1);
+            write_word(20, 0);
+            for (integer j = 0; j < 13; j++) begin
+                write_word(48, j);
+                check(52, ~(32'd100 + j));
+            end
+            check(124, (13 + width - 1) / width);
+            check(72, 0);
+        end
+        write_word(12, 1);
+        write_word(136, 3);
+        check(72, 5);
+        check(136, PE_COUNT);
+        if (PE_COUNT > 1) begin
+            write_word(12, 1);
+            write_word(136, 1);
+            write_word(40, 32'h8000_0000);
+            for (integer j = 0; j < PE_COUNT; j++)
+                emit((j == 1 ? 64'd34 : 64'd63) << 58);
+            write_word(20, 0);
+            check(36, 0);
+            check(72, 6);
+        end
+        write_word(12, 1);
+        check(136, PE_COUNT);
+
         // CPUから書いた値をクリア前にSDRAMへ退避し、再充填して照合する。
         access_word(1, OUT_BASE, 32'h87654321);
         @(negedge clock);

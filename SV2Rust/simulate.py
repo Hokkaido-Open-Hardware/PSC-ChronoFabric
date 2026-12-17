@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 from benchmark import BENCH, HERE, build_image
-from sv2rust import IDENT, compile_model
+from sv2rust import DEFAULT_PLE_PROFILE, IDENT, compile_model
 
 ROOT = HERE.parent
 SIM = ROOT / 'hardware/sim'
@@ -32,12 +32,12 @@ def source_file(name):
     raise ValueError(f"Cannot resolve {name!r}, specify an explicit .sv path")
 
 
-def rtl_integer(path, name):
+def rtl_integer(path, name, *, last=False):
     code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', path.read_text(), flags=re.S)
-    match = re.search(rf'\b(?:parameter|localparam)\s+(?:(?:integer|int)\s+)?{name}\s*=\s*(\d+)\s*[,);]', code)
-    if match is None:
+    values = re.findall(rf'\b(?:parameter|localparam)\s+(?:(?:integer|int)\s+)?{name}\s*=\s*(\d+)\s*[,);]', code)
+    if not values:
         raise ValueError(f'{path}: expected an integer for {name}')
-    return int(match[1])
+    return int(values[-1] if last else values[0])
 
 
 def soc_ple_config():
@@ -50,6 +50,16 @@ def soc_ple_config():
     engine = 'ple_sdram.sv' if rtl_integer(soc, 'PLE_SDRAM') else 'ple.sv'
     rows = rtl_integer(rtl / 'accelerator/ple/src' / engine, 'CODE_DEPTH')
     return lanes, rows
+
+
+def board_ple_target(*, simulation=True):
+    board = ROOT / 'hardware/rtl/tang20k/top/PSC_ONE_Chip.v'
+    _, code_rows = soc_ple_config()
+    return dict(ple_lanes=rtl_integer(board, 'PLE_PE_COUNT', last=not simulation),
+                ple_cache_kib=rtl_integer(board, 'PLE_CACHE_KIB', last=not simulation),
+                ple_code_depth=code_rows,
+                i_cache_kib=1 << (rtl_integer(board, 'ICACHE_TAGLSB') - 10),
+                d_cache_kib=1 << (rtl_integer(board, 'DCACHE_TAGLSB') - 10))
 
 
 def stimulus(model, ticks, *, continuous_count=False):
@@ -69,7 +79,7 @@ def stimulus(model, ticks, *, continuous_count=False):
 
 
 def firmware(work, model, rows, mode, *, use_ple):
-    (work / 'circuit.rs').write_text(model.rust())
+    (work / 'circuit.rs').write_text(model.pscos_rust() if mode and use_ple else model.rust())
     shutil.copyfile(BENCH / 'simulate_soc.rs', work / 'simulate.rs')
     code = [f'static VECTORS: [Inputs; {len(rows)}] = [']
     for row in rows:
@@ -77,6 +87,18 @@ def firmware(work, model, rows, mode, *, use_ple):
         code.append('    Inputs { ' + fields + ' },')
     code.append('];')
     if mode:
+        if use_ple:
+            code += ['fn open_circuit() -> Result<Circuit, i32> { Circuit::open() }',
+                     'fn step_circuit(circuit: &mut Circuit, input: Inputs) -> Result<Outputs, i32> {',
+                     '    circuit.step(input)',
+                     '}']
+        else:
+            code += ['fn open_circuit() -> Result<Circuit, i32> { Ok(Circuit::default()) }',
+                     'fn step_circuit(circuit: &mut Circuit, input: Inputs) -> Result<Outputs, i32> {',
+                     '    circuit.set_inputs(input);',
+                     '    circuit.tick();',
+                     '    Ok(circuit.get_outputs())',
+                     '}']
         (work / 'vectors.rs').write_text('\n'.join(code))
         build_app(work, mode)
         return
@@ -118,8 +140,10 @@ def build_app(work, mode):
     data = bytearray((work / 'app.elf').read_bytes())
     data[9:16] = b'PSCTIM1'  # ELF EI_PAD, checked before using the timing ABI
     (work / 'app.elf').write_bytes(data)
-    if len(data) > 32768:
-        raise ValueError(f'PSC-OS ELF exceeds 32 KiB ({len(data)} bytes), reduce TICKS')
+    loader = (os_dir / 'src/kernel/elf_loader.rs').read_text()
+    limit_kib = int(re.search(r'\bFILE_MAX: usize = (\d+) \* 1024;', loader)[1])
+    if len(data) > limit_kib * 1024:
+        raise ValueError(f'PSC-OS ELF exceeds {limit_kib} KiB ({len(data)} bytes), reduce TICKS')
     dest = work.parents[1] / 'sd' / name
     dest.mkdir(parents=True, exist_ok=True)
     app = dest / (name + '.ELF')
@@ -143,7 +167,7 @@ def build_app(work, mode):
     print(f'PSC_OS> fabric_run {name.lower()}')
 
 
-def reference(work, source, top, model, rows):
+def reference(work, source, top, model, rows, *, params=None):
     ports = {**model.inputs, **model.outputs}
     tb = ['module sv2rust_tb;']
     for name, bits in ports.items():
@@ -151,7 +175,9 @@ def reference(work, source, top, model, rows):
         tb.append(f'{kind} [{len(bits)-1}:0] {name};')
     if model.clock:
         tb.append(f'reg {model.clock} = 0;')
-    tb.extend([f'{top} dut(.*);', 'initial begin'])
+    overrides = ', '.join(f'.{name}({int(value)})' for name, value in (params or {}).items())
+    instance = f'{top} #({overrides}) dut(.*);' if overrides else f'{top} dut(.*);'
+    tb.extend([instance, 'initial begin'])
     fmt = ' '.join('%h' for _ in model.outputs)
     for row in rows:
         tb.extend(f"{n} = {len(ports[n])}'h{v:x};" for n, v in row.items())
@@ -235,22 +261,43 @@ def main():
     base.mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = str(base)
     print(f'SV2Rust: {source} (top={top})')
-    lanes = 0
-    code_rows = 512
-    if mode is None and os.getenv('ENABLE_PLE', '1') == '1' and os.getenv('CPU_VERSION', 'v1') == 'v1':
+    ple_enabled = os.getenv('ENABLE_PLE', '1') == '1' and os.getenv('CPU_VERSION', 'v1') == 'v1'
+    if mode is not None:
+        backend = os.getenv('SV_BACKEND') or 'auto'
+        target_name = os.getenv('SV_PLE_TARGET') or 'board'
+        if backend not in ('auto', 'ple', 'cpu') or target_name not in ('board', 'sim'):
+            raise ValueError('PSC-OS expects SV_BACKEND=auto|ple|cpu and SV_PLE_TARGET=board|sim')
+        if ple_enabled and backend != 'cpu':
+            target = board_ple_target(simulation=target_name == 'sim')
+            profile = Path(os.getenv('SV_PROFILE') or DEFAULT_PLE_PROFILE)
+            model = compile_model(source, top, {}, mode=backend.upper(), profile=profile, **target)
+            use_ple = getattr(model, 'fallback', None) == '' and not model.scalar_reason
+            if backend == 'ple' and not use_ple:
+                raise ValueError(f'PSC-OS PLE target cannot run this design: {model.fallback or model.scalar_reason}')
+            if use_ple:
+                model.selection = (f'PLE ({model.active_lanes}/{model.hardware_lanes} PE, '
+                                   'PSC-OS kernel syscall)')
+        else:
+            model = compile_model(source, top, {})
+            model.selection = 'RV32IM (PSC-OS user ELF)'
+    elif ple_enabled and os.getenv('SV_BACKEND') == 'auto':
+        target = board_ple_target()
+        profile = Path(os.getenv('SV_PROFILE') or DEFAULT_PLE_PROFILE)
+        model = compile_model(source, top, {}, mode='AUTO', profile=profile, **target)
+    elif ple_enabled:
         lanes, code_rows = soc_ple_config()
         print(f'SV2Rust target: PSC_ONE_SOC.PLE_PE_COUNT={lanes}, code depth={code_rows}')
-    model = compile_model(source, top, {}, mode='PLE' if lanes else 'RV32IM',
-                          ple_lanes=lanes, ple_code_depth=code_rows)
-    use_ple = bool(lanes and not model.fallback)
-    backend = 'CPU_V1 Rust'
-    if use_ple:
-        instruction_format = 'VLIW' if model.lanes else 'legacy format'
+        model = compile_model(source, top, {}, mode='PLE', ple_lanes=lanes, ple_code_depth=code_rows)
+    else:
+        model = compile_model(source, top, {})
+    use_ple = getattr(model, 'fallback', None) == ''
+    backend = getattr(model, 'selection', 'CPU_V1 Rust')
+    if use_ple and not hasattr(model, 'selection'):
+        instruction_format = 'VECTOR' if model.seeds else 'VLIW' if model.lanes else 'legacy format'
         backend = f'PLE ({lanes} PE, {instruction_format})'
         if model.scalar_reason:
             print(f'SV2Rust PLE format: {model.scalar_reason}')
-    if mode is None:
-        print(f'SV2Rust backend: {backend}')
+    print(f'SV2Rust backend: {backend}')
     if not model.outputs:
         raise ValueError('No output ports to compare')
     work = base / "designs" / top

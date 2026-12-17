@@ -11,4 +11,5 @@ SECTIONS {
     .data : { *(.data .data.* .sdata .sdata.*) } :data
     .bss (NOLOAD) : { *(.bss .bss.* .sbss .sbss.*) } :data
     ASSERT(. <= __user_base + 65536, "PSC-OS ELF exceeds 16 load pages")
+    /DISCARD/ : { *(.eh_frame*) *(.comment) }
 }

@@ -224,15 +224,19 @@ class Graph:
                     stack.extend((arg,False) for arg in reversed(self.ops[node][1]))
         if self.m.lanes:
             assert self.ops[order[-1]][0]=='end'
+            active = self.m.active_lanes
             for window in (256,64,32):
                 try:
                     words,height,peak,spills,high=schedule(
-                        self.ops,order[:-1],self.m.lanes,OP,window,len(self.m.regs))
+                        self.ops,order[:-1],active,OP,window,len(self.m.regs))
                     self.m.spills+=spills
                     self.m.ram_words=max(self.m.ram_words,high)
                     self.m.critical_path+=height
                     self.m.peak_regs=max(self.m.peak_regs,peak)
-                    return words+[encode('end',imm=self.ops[order[-1]][3])]+[NOP]*(self.m.lanes-1)
+                    words += [encode('end',imm=self.ops[order[-1]][3])] + [NOP]*(active-1)
+                    padding = [NOP]*(self.m.lanes-active)
+                    return [word for row in range(0, len(words), active)
+                            for word in words[row:row+active] + padding]
                 except Pressure:
                     continue
             raise Pressure
@@ -308,10 +312,14 @@ def pair_issue(code):
     return packed
 
 class PleModel(Model):
-    def __init__(self,module,code_depth=512,state_depth=512,lanes=0):
+    def __init__(self,module,code_depth=512,state_depth=512,lanes=0,*,active_lanes=None):
         if lanes not in (0,1,2,4,8):
             raise ValueError("invalid issue width")
+        if active_lanes is not None and (active_lanes not in (1,2,4,8) or active_lanes > lanes):
+            raise ValueError("active PE count must be 1, 2, 4, or 8 and fit the target PLE")
         self.lanes=lanes
+        self.hardware_lanes=lanes
+        self.active_lanes=lanes if active_lanes is None else active_lanes
         self.critical_path=self.peak_regs=self.spills=0
         self.scalar_reason=""
         self.original_module=module
@@ -370,9 +378,57 @@ class PleModel(Model):
             return f'assert!(read(84)>={len(self.code)} && read(88)>={words} && read(92)&1==1);'
         return ''
 
+    def output_state_rows(self):
+        state_rows = {tuple(q): i for i, (q, _) in enumerate(self.regs.values())}
+        rows = [state_rows.get(tuple(bits)) for bits in self.outputs.values()]
+        return rows if self.lanes and rows and all(row is not None for row in rows) else []
+
+    def pscos_rust(self):
+        rows = self.output_state_rows()
+        eval_pc = 'PLE_NO_ENTRY' if rows or self.eval_pc is None else str(self.eval_pc)
+        async_pc = 'PLE_NO_ENTRY' if self.async_pc is None else str(self.async_pc)
+        reset = ' || '.join(f'v.p_{rst} & 1 == {pol}' for rst, pol in self.async_resets) or 'false'
+        values = ', '.join(f'v.p_{n} & {2**len(self.inputs[n])-1}' for n in self.input_order)
+        outputs = ', '.join(f'p_{n}: output[{i}] & {2**len(bits)-1}'
+                            for i, (n, bits) in enumerate(self.outputs.items()))
+        lines = [*self.port_declarations(), '#[allow(dead_code)] mod syscall;', 'use syscall::*;',
+                 RUNTIME.with_name('pscos.rs').read_text(),
+                 f'static CODE: [u64; {len(self.code)}] = {self.code};',
+                 f'static SEEDS: [u32; {len(self.seeds)}] = {self.seeds};',
+                 f'static ROWS: [u16; {len(rows)}] = {rows};',
+                 'pub struct Circuit { _private: core::marker::PhantomData<*mut ()> }',
+                 'impl Circuit {',
+                 'pub fn open() -> Result<Self, i32> {',
+                 '    let program = PleProgram {',
+                 f'        hardware_lanes: {self.hardware_lanes}, active_lanes: {self.active_lanes},',
+                 f'        wide: {int(bool(self.lanes))}, code: CODE.as_ptr() as u32,',
+                 '        code_slots: CODE.len() as u32,',
+                 '        seeds: SEEDS.as_ptr() as u32, seed_words: SEEDS.len() as u32,',
+                 f'        input_words: {len(self.input_order)}, output_words: {len(self.outputs)},',
+                 '        output_state_rows: if ROWS.is_empty() { 0 } else { ROWS.as_ptr() as u32 },',
+                 f'        eval_pc: {eval_pc}, async_pc: {async_pc},',
+                 '    };',
+                 '    ple_call(PLE_INSTALL, &program as *const PleProgram as u32, 0)?;',
+                 '    Ok(Self { _private: core::marker::PhantomData })',
+                 '}',
+                 'pub fn step(&mut self, v: Inputs) -> Result<Outputs, i32> {',
+                 f'    let input: [u32; {len(self.input_order)}] = [{values}];',
+                 f'    let mut output = [0u32; {len(self.outputs)}];',
+                 f'    let command = if {reset} {{ PLE_STEP_WITH_RESET }} else {{ PLE_STEP }};',
+                 '    ple_call(command, input.as_ptr() as u32, output.as_mut_ptr() as u32)?;',
+                 f'    Ok(Outputs {{ {outputs} }})',
+                 '}',
+                 '}']
+        return '\n'.join(lines) + '\n'
+
     def rust(self):
         if self.fallback:
             return Model(self.original_module).rust()+'\nimpl Circuit { pub unsafe fn attach() -> Self { Self::default() } }\n'
+        guard = self.capacity_guard()
+        configure = ''
+        if self.active_lanes < self.hardware_lanes:
+            guard += f'assert!(read(140)==1 && read(8)=={self.hardware_lanes});'
+            configure = f'write(136,{self.active_lanes}); assert!(read(136)=={self.active_lanes});'
         lines=[*self.port_declarations(),RUNTIME.read_text().replace('write(40, 0);','write(40, 0x80000000);')
                if self.lanes else RUNTIME.read_text(),
                f'const CODE:[u64;{len(self.code)}]={self.code};',
@@ -380,7 +436,7 @@ class PleModel(Model):
                'pub struct Circuit { _private: core::marker::PhantomData<*mut ()> }','impl Circuit {',
                '/// Caller must exclusively own the PLE MMIO device until this handle is dropped.',
                'pub unsafe fn attach() -> Self { let mut s=Self{_private:core::marker::PhantomData}; s.reset(); s }',
-               f'pub fn reset(&mut self) {{ {self.capacity_guard()} install(&CODE,{self.words},&SEEDS); self.set_inputs(Inputs::default()); }}',
+               f'pub fn reset(&mut self) {{ {guard} install(&CODE,{self.words},&SEEDS); {configure} self.set_inputs(Inputs::default()); }}',
                'pub fn set_inputs(&mut self, v:Inputs) {write(24,0);']
         for n in self.input_order:
             lines.append(f'write(28,v.p_{n} & {2**len(self.inputs[n])-1});')
@@ -388,9 +444,8 @@ class PleModel(Model):
             condition=' || '.join(f'v.p_{rst} & 1 == {pol}' for rst,pol in self.async_resets)
             lines.append(f'if {condition} {{write(20,{self.async_pc});}}')
         lines+=['}','pub fn tick(&mut self) { write(20,0); }','pub fn eval_comb(&self)->Outputs {']
-        state_rows = {tuple(q): i for i, (q, _) in enumerate(self.regs.values())}
-        output_rows = [state_rows.get(tuple(bits)) for bits in self.outputs.values()]
-        if self.lanes and output_rows and all(row is not None for row in output_rows):
+        output_rows = self.output_state_rows()
+        if output_rows:
             # State MMIO waits for the tick to commit and reads the current bank.
             for (name, bits), row in zip(self.outputs.items(), output_rows):
                 lines.append(f'write(48,{row}); let p_{name}=read(52) & {2**len(bits)-1};')

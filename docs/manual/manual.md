@@ -1,4 +1,4 @@
-# PSC-FPGA 操作マニュアル
+# PSC-ChronoFabric 操作マニュアル
 
 対象は Tang Nano 20K、CPU_V1（RV32IM）、Rust 版 PSC-OS。例では [8 ビットカウンター](../../user_rtl/counter/counter.sv) を Rust に変換し、SD カードから実行する。シェルの例を除き、コマンドはリポジトリ直下で実行する。
 
@@ -9,13 +9,12 @@
 実機や SD カードを使わずに、カウンターの出力を 32 tick 分比較する。開発環境の準備は第 2 章を参照する。
 
 ```sh
-cd /home/haruhiko/Program/PSC_FPGA
 make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA CPU_VERSION=v1 SV_FILE=counter TICKS=32
 ```
 
-Icarus で元の SystemVerilog を動かし、Verilator 上の CPU_V1 から SoC の PE 数に合わせて生成した命令を PLE で実行する。たとえば 2 PE 構成ですべての出力が一致すると `PASS: PLE (2 PE, VLIW) == SystemVerilog (32 ticks)` と表示される。`ENABLE_PLE=0` を付けると CPU_V1 単独で実行する。ログは `tmp/psc_fpga/designs/counter/reference.log` と `trace.log`。同名モジュールの作業ファイルは再実行時に更新される。
+Icarus で元の SystemVerilog を動かし、Verilator 上の CPU_V1 から SoC の PE 数に合わせて生成した命令を PLE で実行する。既定の 8 PE 構成ですべての出力が一致すると `PASS: PLE (8 PE, VLIW) == SystemVerilog (32 ticks)` と表示される。`SV_BACKEND=auto` は CPU 単体または PLE の実行幅を測定プロファイルから選び、`ENABLE_PLE=0` は CPU_V1 単独を強制する。ログは `tmp/psc_fpga/designs/counter/reference.log` と `trace.log`。同名モジュールの作業ファイルは再実行時に更新される。
 
-このテストの外部クロックは `PLE_CLK_PERIOD_NS` で指定し、既定は 20,000 ns。次の立ち上がりまでに出力が揃わないとテストが失敗する。周期を変えた結果を比較するときは変更前後の条件を記録する。
+既定の機能照合では `PLE_CLK` の立ち上がりを 20,000 ns 以上離し、各 tick の出力を待つ。`PLE_CLK_PERIOD_NS` を指定すると固定周期で実行し、次の立ち上がりまでの出力を検査する。
 
 ### 1.2 OS の SD 起動と UART 操作
 
@@ -30,13 +29,15 @@ make -C hardware/sim -f makefiles/Makefile.pscos.rust smoke_sd CPU_VERSION=v1
 ```sh
 RUN="$PWD/tmp/psc_os_timing_sim"
 make -C hardware/sim -f makefiles/Makefile.pscos.rust prepare_rust CPU_VERSION=v1 RUST_RUN_DIR="$RUN"
-make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=SIMCNT CPU_CLOCK_HZ=100000000
+make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=SIMCNT CPU_CLOCK_HZ=100000000 ENABLE_PLE=0
 cp tmp/psc_fpga/sd/SIMCNT/sdcard.hex "$RUN/sdcard/sdcard.hex"
 make -C hardware/sim -f makefiles/Makefile.pscos.rust run_rust CPU_VERSION=v1 RUST_RUN_DIR="$RUN" \
     CLK_PERIOD_NS=10 PSC_UART_GUI=0 PSC_UART_INTERACTIVE=1 PSC_UART_AUTO_PROMPT=0
 ```
 
 プロンプトで `fabric_run simcnt --bench` を実行する。UART ログは `$RUN/log_uart/uart.log`。SD の読み込みには時間がかかる。起動端末の Ctrl-C はシミュレータを終了させる場合があるため、監視の停止には q を使う。
+
+上記の OS 起動例では CPU 単体の ELF を使う。PLE 版の検証結果と対応する SD イメージの生成方法は、[PSC-OS の CPU・PLE 比較](../neural-network-performance.md#pscos-elf)を参照する。
 
 ## 2. 開発環境とコンパイル
 
@@ -66,8 +67,11 @@ make -C hardware/sim -f Makefile.psc_fpga elf_FPGA SV_FILE=edge_detector APP_NAM
 | `APP_NAME` | FAT 短縮名の本体。英数字、下線、ハイフンの 1〜8 文字。省略時はモジュール名。出力は大文字 |
 | `TICKS` | ELF に埋め込む入力列の長さ。既定は 32。ベンチ測定回数は別に 10,000 tick |
 | `CPU_CLOCK_HZ` | ELF が周波数計算と周期制御に使う CPU クロック。単位は Hz |
+| `SV_BACKEND` | `elf_FPGA` と `sd_FPGA` の既定は `auto`。CPU 単体の指定は `cpu`、PLE の指定は `ple` |
+| `SV_PLE_TARGET` | 既定の `board` は Tang Nano 20K の 1 PE。`sim` は PLE 対応の 8 PE チップシミュレーション向け |
+| `ENABLE_PLE=0` | CPU 単体を強制 |
 
-**クロック設定を確認する。** 既定値は [Tang 20K トップ](../../hardware/rtl/tang20k/top/PSC_ONE_Chip.v) の `CLK_FREQ` から取得する。現状は 80 MHz。PLL 出力を検出する機能はない。実際の CPU が 81 MHz の場合に限り、ビルド時に `CPU_CLOCK_HZ=81000000` を追加する。変更後はすべての回路 ELF を再生成する。設定は `tmp/psc_fpga/designs/<モジュール名>/clock.rs` とレポートの System Clock で確認できる。
+**クロック設定を確認する。** 既定値は [Tang 20K トップ](../../hardware/rtl/tang20k/top/PSC_ONE_Chip.v) の `CLK_FREQ` から取得し、現行 RTL では 60 MHz。PLL やシミュレーションの設定を変えた場合は、実際の CPU クロックを `CPU_CLOCK_HZ` に指定して回路 ELF を再生成する。設定は `tmp/psc_fpga/designs/<モジュール名>/clock.rs` とレポートの System Clock で確認できる。
 
 ### 出力先
 
@@ -80,7 +84,7 @@ make -C hardware/sim -f Makefile.psc_fpga elf_FPGA SV_FILE=edge_detector APP_NAM
 | logic_gate | LOGIC_GA | `tmp/psc_fpga/sd/LOGIC_GA/LOGIC_GA.ELF` |
 | shift_register | SHIFT_RE | `tmp/psc_fpga/sd/SHIFT_RE/SHIFT_RE.ELF` |
 
-今回検証用に生成した 80 MHz 版は、既存成果物を残すため `tmp/timing/sd/<APP_NAME>/` に保存した。`tmp/` はローカルの生成先で、別の環境では上記の手順で作り直す。
+過去の 80 MHz 検証で使った生成先は `tmp/timing/sd/<APP_NAME>/`。`tmp/` はローカルの生成先で、別の環境では上記の手順で作り直す。
 
 ## 3. SD カードの構成
 
@@ -104,7 +108,6 @@ SD ルート/
 2. 次のコマンドで元の RTL と生成コードを比較し、OS とアプリをビルドする。
 
 ```sh
-cd /home/haruhiko/Program/PSC_FPGA
 make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA SV_FILE=counter TICKS=32 CPU_VERSION=v1
 make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter APP_NAME=COUNTER TICKS=32
 ```
@@ -139,6 +142,8 @@ PSC_OS> fabric_run counter --bench
 
 `--bench` は単独で使う。`--auto` と `--freq` は同時に指定できない。`--freq` の上限は CPU クロック。周期指定時には UART に毎 tick 出力しない。監視中は 256 tick ごと、256 Hz 未満では毎 tick 停止入力を確認する。
 
+`fabric_run --auto` の自動設定は実行時の**目標周波数**に対して行う。CPU 単体か PLE か、実行 PE 数をいくつにするかは、ELF 生成時の `SV_BACKEND` が決める。
+
 ### --auto の処理
 
 1. 新しい回路で 10,000 tick を実行し、最大実行クロック数を求める。
@@ -168,7 +173,7 @@ Safe Fmax          : 180.59 kHz
 Safety Margin      : 20 %
 ```
 
-測定区間は入力取得、`set_inputs()`、`tick()`、状態更新、`get_outputs()` による出力取得まで。ELF ロード、回路初期化、周期待ち、統計集計、UART 出力は区間外。CPU_V1 のユーザー用 CSR を上位、下位、上位の順に読み、上位が変わったらやり直す。起動時に連続した読み出しの差を 16 回調べ、最小値を表示する。測定値からは差し引かない。
+測定区間は入力取得から状態更新と出力取得まで。PLE 版ではシステムコールと PLE の実行完了待ちを含む。ELF ロード、PLE 命令の初期転送、回路初期化、周期待ち、統計集計、UART 出力は区間外。CPU_V1 のユーザー用 CSR を上位、下位、上位の順に読み、上位が変わったらやり直す。起動時に連続した読み出しの差を 16 回調べ、最小値を表示する。測定値からは差し引かない。
 
 | 項目 | 算出方法 |
 |---|---|
@@ -199,9 +204,9 @@ Safety Margin      : 20 %
 - 標準変換は 1 ファイル 1 モジュール、単一立ち上がりクロック、2 値の合成可能な回路が対象。入出力は 1〜64 ビット。複数クロック、ラッチ、遅延、X/Z 依存の動作、組み合わせループは避ける。詳細は [変換の対応範囲](../../SV2Rust/README.md#対応範囲) を参照する。
 - 順序回路のノンブロッキング代入は旧状態から全更新値を計算して一括反映する。生成 Rust を手で逐次代入に変えると動作が変わる。変更後は元 RTL と tick 単位で比較する。
 - 回路の初期値はゼロ。同期リセット値を得るにはリセットを有効にして 1 tick 進める。標準入力列は先頭で `rst` / `reset` を 1、`rst_n` / `reset_n` を 0 にする。counter の en は常に 1。他の一般データ入力は固定シード 473 の疑似乱数。入力列の周回時にはリセットも再出現する。32 tick 列で 10,000 tick 測っても 10,000 種類の入力を網羅しない。
-- SD 用 ELF は Rust の固定入力列を使う。実 GPIO、外部クロック同期、PLE の開始・完了待ちはこの経路に含まれない。PLE 単体の測定値や PE 数は表示しない。
+- SD 用 ELF は固定入力列を使う。実 GPIO と外部クロック同期の試験にはチップシミュレーションの `simulate_FPGA` を使う。ELF のレポートは CPU から見た処理時間を表示し、生成時の `SV2Rust backend` に実行方式が出る。
 - 周期指定時は最大 128 tick の結果を 2 KiB の作業領域に保存して集計する。処理が遅れたら完了時点から再同期する。集計や UART 受信確認の遅れは次の開始遅延に現れる。E2E が PASS でも違反件数がゼロとは限らない。
-- ELF は 32 KiB 以下、ロード領域は 16 ページ、スタックは 16 KiB。大きな回路や入力列では生成サイズを確認する。入力列を短くすると測定条件が変わるため、比較時には長さとクロック設定を記録する。
+- PSC-OS Rust の RV32 版では ELF は 48 KiB 以下、ロード領域は 16 ページ、スタックは 16 KiB。大きな回路や入力列では生成サイズを確認する。入力列を短くすると測定条件が変わるため、比較時には長さとクロック設定を記録する。
 
 ## 8. トラブルシューティング
 
@@ -210,6 +215,7 @@ Safety Margin      : 20 %
 | ELF を開けない | `fat32_ls` でルート直下の名前と拡張子を確認。長いモジュール名には短い APP_NAME を指定 |
 | レポートが出ない、Timing options require a rebuilt SV2Rust ELF | 旧 ELF は従来動作のみ。新しい OS と ELF を同じソースから作り直す |
 | Timing unavailable | CPU_V1 の cycle / cycleh、目標 Hz、事前測定の Safe Fmax が 1 Hz 以上かを確認 |
+| PSC-OS PLE error -1 | PLE 対応の Rust カーネルを使い、ELF 生成時の搭載 PE 数と実行先を照合する |
 | command line too long | 旧版の入力は 31 バイトまで。今回の KERNEL.MEM と USER.MEM に更新 |
 | 期待した周波数と違う | System Clock と実際の PLL または SIM 周期を照合し、CPU_CLOCK_HZ を指定して ELF を再生成 |
 | SIM で出力が一致しない | 同じ入力列の reference.log と trace.log を調べ、リセット極性、ビット幅、符号、X/Z、外部クロック周期を確認 |

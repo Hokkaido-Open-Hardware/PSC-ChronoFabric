@@ -80,25 +80,27 @@ vvp tmp/ple-vliw
 
 SoC の `PLE_PE_COUNT` は PLE 1 基あたりの PE 数。SoC の既定は 8 PE。Tang Nano 20K 向けトップは合成時に 1 PE、cocotb 用ビルド（`COCOTB_SIM`）で 8 PE を既定とする。RTL は 1・2・4・8 PE に対応する。`PLE_SDRAM=1` では命令、状態の 2 面、一時レジスタ、入出力データをキャッシュ経由で SDRAM に置く。命令は **1,024 行**、状態は **各面 512 ワード**。1 行に PE 数分の 64 ビットスロットがあり、8 PE の命令本体は 64 KiB。ローカルRAM版の既定は 512 命令行。 [SoC の設定](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v) · [SDRAM 版の RTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv)
 
-Tang Nano 20K 向けトップの既定容量は I-Cache 8 KiB、D-Cache 4 KiB、PLE キャッシュ 8 KiB。`COCOTB_SIM` では PLE キャッシュの既定容量を 64 KiB にする。PLE の専用ラインポートは既存の AXI ブリッジを CPU の I/D キャッシュと共有し、CSR `0x7f0` の `cpu_cache_wb` で PLE キャッシュと D-Cache を順に書き戻す。 [ボードトップ](../hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [PSC-OS Rust のキャッシュ保守](../software/os_rust/src/drivers/cache.rs)
+Tang Nano 20K 向けトップの既定容量は I-Cache 8 KiB、D-Cache 4 KiB、PLE 専用キャッシュ 8 KiB。`COCOTB_SIM` では PLE 専用キャッシュの既定容量を 64 KiB にして、8 PE でバンクに分ける。異なるバンクの PE 要求は並列処理し、同じバンクの要求は調停する。PLE の専用ラインポートは既存の AXI ブリッジを CPU の I/D キャッシュと共有し、CSR `0x7f0` の `cpu_cache_wb` で PLE キャッシュと D-Cache を順に書き戻す。 [ボードトップ](../hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [バンク化キャッシュの評価](ple-banked-cache-performance.md) · [PSC-OS Rust のキャッシュ保守](../software/os_rust/src/drivers/cache.rs)
 
-現行の SDRAM 版の平均 CPU クロック/tick は、1 PE と 8 PE のキャッシュ容量別レポートに掲載する。 [1 PE の比較](ple-cache-performance.md) · [8 PE の比較](ple-cache-performance-8pe.md)
+実行 PE 幅は、搭載数以内の 1・2・4・8 PE から指定できる。VLIW の命令行は搭載数に合わせ、使わないスロットを NOP で埋める。SV2Rust の AUTO は、対象の測定プロファイルから回路ごとの実行方式を変換時に選ぶ。 [CPU・実行 PE 幅の比較](sv2rust-auto-performance.md) · [以前のキャッシュ容量別の測定（1 PE）](ple-cache-performance.md) · [以前のキャッシュ容量別の測定（8 PE）](ple-cache-performance-8pe.md)
 
 ```mermaid
 flowchart LR
     CPU[CPU_V1] -->|32-bit MMIO| PLE[PLE 1・2・4・8 PE]
-    PLE -->|32ビットアクセス・命令とVECTORのライン読み出し| Cache[共有データキャッシュ]
-    CPU --> Cache
-    Cache --> SDRAM["SDRAM<br/>命令 1,024 行・形式タグ 1,024 語<br/>現状態・次状態・初期値 各 512 語<br/>一時値・入力・出力"]
+    PLE --> Cache[PLE 専用キャッシュ]
+    CPU --> CPUCache[CPU 命令・データキャッシュ]
+    Cache --> AXI[AXI ブリッジ]
+    CPUCache --> AXI
+    AXI --> SDRAM["SDRAM<br/>命令 1,024 行・形式タグ 1,024 語<br/>現状態・次状態・初期値 各 512 語<br/>一時値・入力・出力"]
 ```
 
-PLE 専用領域は `0x0012_0000` から `0x0013_2bff` までの 75 KiB。Rust 版 PSC-OS の TFLite アリーナとモデル格納領域の間に確保している。キャッシュ消去時はこの全域の汚れたラインを書き戻す。 [キャッシュの RTL](../hardware/rtl/soc/cache/src/cache_dma_controller_io.sv) · [Rust 版 PSC-OS のメモリ配置](../software/os_rust/src/board/psc_one/memory.ld)
+PLE 専用領域は `0x0012_0000` から `0x0013_2bff` までの 75 KiB。Rust 版 PSC-OS の TFLite アリーナとモデル格納領域の間に確保している。キャッシュ消去時はこの全域の汚れたラインを書き戻す。 [PLE 専用キャッシュの RTL](../hardware/rtl/accelerator/ple/src/ple_cache.sv) · [Rust 版 PSC-OS のメモリ配置](../software/os_rust/src/board/psc_one/memory.ld)
 
 実キャッシュと外部メモリの応答モデルを使った RTL 試験では、1・2・4・8 PE と 1-way・2-way の全 8 構成で、状態面の切り替え、VECTOR・PAIR・VLIW、異常番地の扱い、キャッシュの書き戻しを検証する。命令行 511 から 512 をまたぐ実行、最終行 1,023、範囲外の 1,024 も検査する。 [SDRAM 版の試験](../hardware/rtl/accelerator/ple/tb/sdram_test.sv)
 
 命令の読み出しでは1本の32バイトキャッシュラインから最大4スロットを取り込む。8 PEのVLIW行は最大2回のライン読み出しで取得し、形式タグの取得は1回。隣接する状態ワードを使うVECTORでも、現在状態と初期値をグループ単位で取り込む。命令が参照するオペランドだけを読み、PLEによるストアで無効化するレジスタキャッシュは書き込み先のラインに限る。 [SDRAM 版のRTL](../hardware/rtl/accelerator/ple/src/ple_sdram.sv) · [共有キャッシュ](../hardware/rtl/soc/cache/src/cache_dma_controller_io.sv)
 
-SDRAM版のシフト系命令は、シフタの入力整列とシフト本体の間をレジスタで区切る。シフト系演算を発行するたびに1クロックを加え、入力選択から演算結果までの組み合わせ経路を短くする。 [PEの演算器](../hardware/rtl/accelerator/ple/src/ple_pe.sv)
+SDRAM 版のシフト系命令は、シフタの入力整列とシフト本体の間をレジスタで区切る。シフト系演算を発行するたびに 1 クロックを加え、入力選択から演算結果までの組み合わせ経路を短くする。各 PE の `MUL16` は両入力の下位 16 ビットから 32 ビットの積を求める。 [PE の演算器](../hardware/rtl/accelerator/ple/src/ple_pe.sv)
 
 2026-12-17 に SDRAM 8 PE の共有 D-Cache 構成で行った RTL 最適化前後の比較では、880 段 VECTOR は 5,817 から 3,171 クロック/tick、32 軸 VLIW は平均 129,326 から 89,754 クロック/tick に短縮した。32 軸 VLIW の命令行数は 586 行で、同じ SDRAM 構成の RV32IM は平均 31,124 クロック/tick だった。I/D キャッシュを 8/4 KiB に揃えた PLE 専用キャッシュの評価では、880 段 VECTOR は 8・16・64 KiB のいずれでも 1,763 クロック/tick だった。FPGA 実機の更新周波数は未測定。 [880 段連鎖のキャッシュ容量別結果](ple-cache-performance-8pe.md#880-段連鎖)
 

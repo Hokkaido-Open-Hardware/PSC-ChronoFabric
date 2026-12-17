@@ -180,8 +180,19 @@ The normal `make` / `make verify` generates all four MEM files under the selecte
 board output directory shown above.
 On CPU_V1, use `fabric_run hogehoge` in the Rust shell to run
 `HOGEHOGE.ELF` from the FAT32 root directory. The command uses the foreground ELF
-loader and returns to the shell on exit. See the [SV2Rust SD build instructions](../../SV2Rust/README.md)
-for generating the matching OS images and application.
+loader and returns to the shell on exit. The RV32 loader accepts ELF files up to
+48 KiB, with a 16-page limit on loaded segments and a separate 16 KiB ELF stack.
+
+SV2Rust can generate either a CPU-only ELF or a PLE-backed ELF for CPU_V1.
+PLE-backed applications call the kernel's `SYS_PLE` service to load the program
+and exchange inputs and outputs for each tick. The kernel validates user
+buffers and the target PE configuration, owns the PLE MMIO, and releases the
+device when the foreground ELF exits or faults.
+
+The SD build selects the 1-PE Tang Nano 20K target by default. Use
+`SV_PLE_TARGET=sim` for the 8-PE chip simulation or `ENABLE_PLE=0` to force a
+CPU-only application. Use a matching `KERNEL.MEM` and `USER.MEM` for the PLE
+service and the 48 KiB ELF limit. [SV2Rust SD build instructions](../../SV2Rust/README.md#psc-osrustのsdカードから実行する) · [CPU and PLE results on PSC-OS](../../docs/neural-network-performance.md#pscos-elf)
 
 For physical FPGA use, copy `kernel.mem` and `user.mem` to the FAT32 SD card.
 For RV32, the standard C OS `bootrom.mem` and `bootloader_fat32.mem` are reused unchanged;

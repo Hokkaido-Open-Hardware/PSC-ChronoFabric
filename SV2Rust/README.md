@@ -120,8 +120,18 @@ SV2Rust が対応する単一モジュールを対象とし、モジュール名
 各 tick の全出力を受け取ってから次の立ち上がりを与える。
 `PLE_CLK_PERIOD_NS=20000` のように周期を指定すると、固定周期で出力の締切も検証する。
 既定の `ENABLE_PLE=1` では、[SoC の `PLE_PE_COUNT`](../hardware/rtl/soc/soc_top/PSC_ONE_SOC.v#L56)
-を読み、同じ PE 数で PLE 向けに変換する。変換結果の実行方式は `SV2Rust backend` に表示する。
-`ENABLE_PLE=0` を指定すると CPU_V1 単独で実行する。
+に合わせて全 PE を使う PLE 変換を試みる。チップシミュレーションの既定は 8 PE、PLE 専用キャッシュは合計 64 KiB。`ENABLE_PLE=0` を指定すると CPU_V1 単独で実行する。選択結果は `SV2Rust backend` に表示する。
+`SV_BACKEND=auto` は、対象構成で測定済みの RV32IM と実行 PE 幅の中から、平均 CPU クロック/tick が最小の方式を変換時に選ぶ。8 PE 搭載時は CPU 単体と 1・2・4・8 PE 幅が候補。回路とハードウェア設定に一致する測定値がない場合や、CPU 単体より速く実行できる PLE 候補がない場合は RV32IM を生成する。
+
+```sh
+make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA SV_BACKEND=auto SV_FILE=counter
+make -C hardware/sim -f Makefile.psc_fpga simulate_FPGA SV_BACKEND=auto SV_FILE=neural_network_large TICKS=64
+python3 -B SV2Rust/sv2rust.py user_rtl/sha256/sha256.sv --top sha256 \
+    --mode AUTO --ple-lanes 8 --ple-cache-kib 64 -o sha256.rs
+```
+
+`--ple-lanes` は搭載 PE 数を表す。実行 PE 幅は自動で選ぶほか、SDRAM 版向けの `--mode PLE --ple-active-lanes` で指定できる。指定の幅が搭載数より少ない場合は、幅設定に対応する SDRAM 版 RTL を使う。独自の計測プロファイルは `SV_PROFILE` または `--profile` で指定する。 [全回路の測定表とプロファイル作成手順](../docs/sv2rust-auto-performance.md)
+
 不一致や X/Z はエラーになる。`tmp/psc_fpga/designs/<モジュール名>/` に
 生成コード `circuit.rs`、入力 `vectors.rs`、実行イメージ `fw.mem` を出力する。
 `circuit.rs` を `hardware/sim/sv-model/<モジュール名>.rs` にコピーする。
@@ -153,15 +163,20 @@ PSC_OS> fabric_run hogehoge
 ```
 
 大文字小文字を区別せず、末尾の `.ELF` は省略可能。
-アプリはホストで変換・コンパイルしたRV32IMのユーザーELFで、
+アプリはホストで変換・コンパイルした RV32IM のユーザー ELF で、
 `simulate_FPGA` と同じ入力列を使い、各tickの出力をUARTに表示してシェルへ戻る。
 入力はビルド時に固定される。実機GPIOの読み書きは行わない。
-既定は32 tick。OSのELF上限は32 KiB、ロード領域は16ページ、スタックは16 KiB。
+既定は 32 tick。PSC-OS Rust の RV32 版では ELF ファイルは 48 KiB まで、ロード領域は 16 ページ、ELF のスタックは 16 KiB。
+
+CPU_V1 の `elf_FPGA` と `sd_FPGA` は既定の `SV_BACKEND=auto` で CPU 単体または PLE を選ぶ。既定の対象は Tang Nano 20K の 1 PE で、`SV_PLE_TARGET=sim` は 8 PE のチップシミュレーション向け。AUTO は対象に一致する CPU_V1 RTL ベンチマークのプロファイルを使い、未計測の回路では CPU 単体を選ぶ。`ENABLE_PLE=0` または `SV_BACKEND=cpu` で CPU 単体を強制し、`SV_BACKEND=ple` で PLE を指定できる。PLE を明示した回路が対象の命令・状態容量を超えると生成時にエラーになる。
+
+PLE 版 ELF は U モードからインストールと各 tick を PSC-OS のシステムコールで依頼する。MMIO はカーネルが管理する。PLE 版と 32 KiB を超える ELF を実行するには対応する Rust 版の `KERNEL.MEM` と `USER.MEM` が必要。
 
 このコマンドを含むOSへ更新済みなら、アプリだけを追加・更新できる。
 
 ```sh
 make -f Makefile.psc_fpga elf_FPGA SV_FILE=counter APP_NAME=hogehoge TICKS=64
+make -f Makefile.psc_fpga elf_FPGA SV_FILE=counter APP_NAME=ctple TICKS=64 SV_BACKEND=ple
 ```
 
 この場合は出力先の `HOGEHOGE.ELF` だけをSDカードにコピーする。
@@ -197,7 +212,8 @@ make -C hardware/sim -f Makefile.psc_fpga sd_FPGA SV_FILE=counter CPU_CLOCK_HZ=1
 入力列を繰り返すときは列に含まれるリセット信号も繰り返す。
 
 測定区間は入力ベクトル取得から状態更新と出力値の取り出しまで。
-OS の ELF は Rust 回路専用で、別のシミュレータ用 PLE MMIO や外部 GPIO は使用しない。
+PLE 版 ELF では tick ごとのシステムコール、PLE の実行完了待ち、入出力の受け渡しがこの区間に含まれる。
+ELF のロードと PLE 命令の初期転送は測定区間外。入力は ELF に埋め込んだ固定列から取得する。
 割り込みとカウンタ読み出しコストを含む。起動時に 16 組の連続読み出しの最小差を表示する。
 統計処理、周期待ち、UART 表示は E2E の外に置く。
 周期の端数は累積して待ち時間を補正し、遅れた場合は完了時点から再同期する。
@@ -205,7 +221,7 @@ OS の ELF は Rust 回路専用で、別のシミュレータ用 PLE MMIO や�
 判定は E2E 最大値から算出するため、判定が PASS でも開始遅延による違反は起こり得る。
 
 Safe Fmax は観測した最遅 tick の周波数から 20% を差し引いた値（`bench/timing.rs` の `MARGIN`）。
-未観測の最悪時間や配置配線後の物理 Fmax を保証しない。ホストでの計算・引数テストはリポジトリ直下から実行する。
+未観測の最悪時間や配置配線後の物理 Fmax を保証しない。ホストでの計算・引数テストはリポジトリ直下から実行する。 [PSC-OS 上での CPU・PLE の比較](../docs/neural-network-performance.md#pscos-elf)
 
 ```sh
 mkdir -p tmp

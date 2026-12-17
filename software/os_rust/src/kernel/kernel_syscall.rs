@@ -123,6 +123,14 @@ unsafe fn sa(f: &mut TrapFrame) {
 
 /// Dispatch the a3 service number while enforcing the restricted foreground-ELF API.
 pub unsafe fn handle_syscall(f: &mut TrapFrame) {
+    if f.a3 == SYS_PLE {
+        f.a0 = if elf_is_running() {
+            crate::drivers::ple::dispatch(f.a0, f.a1, f.a2) as u32
+        } else {
+            u32::MAX
+        };
+        return;
+    }
     // Foreground applications do not inherit raw-pointer diagnostic privileges.
     if elf_is_running()
         && !matches!(

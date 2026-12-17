@@ -8,7 +8,7 @@
 //! Keep these values synchronized with os/src/kernel/syscall.h and MicroPython.
 //! Numeric gaps and reserved services are intentional; do not renumber them.
 //! Raw-pointer diagnostics belong to the trusted shell ABI. Foreground ELF
-//! programs are restricted by kernel_syscall.rs to console and exit services.
+//! programs may use the console, exit, and the RV32 PLE service.
 
 // Console: byte IO and the interrupt-backed MicroPython receive queue.
 /// Transmit the low byte of a0; no return value is specified.
@@ -31,6 +31,30 @@ pub const SYS_SA_RUN: u32                = 10;
 pub const SYS_ROBOT_CONTROL: u32         = 11;
 /// a0 is an i2c_capture operation; return register data, 0, or -1 if unsupported.
 pub const SYS_I2C_CAPTURE: u32           = 12;
+/// RV32 foreground ELF PLE service. a0 selects the operation and a1/a2 carry pointers.
+pub const SYS_PLE: u32                   = 13;
+pub const PLE_INSTALL: u32               = 0;
+pub const PLE_STEP: u32                  = 1;
+pub const PLE_STEP_WITH_RESET: u32       = 2;
+pub const PLE_NO_ENTRY: u32              = u32::MAX;
+
+/// Installation descriptor. Pointer fields are U-mode addresses of aligned arrays.
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct PleProgram {
+    pub hardware_lanes: u32,
+    pub active_lanes: u32,
+    pub wide: u32,
+    pub code: u32,
+    pub code_slots: u32,
+    pub seeds: u32,
+    pub seed_words: u32,
+    pub input_words: u32,
+    pub output_words: u32,
+    pub output_state_rows: u32,
+    pub eval_pc: u32,
+    pub async_pc: u32,
+}
 
 // Microphone capture uses signed 24-bit samples stored in kernel-owned memory.
 /// a0 is the requested sample count; capture and print samples through the console.

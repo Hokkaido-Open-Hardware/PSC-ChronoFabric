@@ -3,6 +3,7 @@
 Run with python3 -B SV2Rust/ple/test_regression.py. PLE_TEST_SIMULATOR can
 name an existing 1 PE Vv1_tb built by ple/benchmark/sim.py.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import asdict
 
 SV = Path(__file__).resolve().parents[1]
 ROOT = SV.parent
@@ -19,6 +21,8 @@ from benchmark import build_image
 from ple.benchmark.sim import simulator
 from sv2rust import compile_model, elaborate
 from ple.compiler.backend import PleModel
+from ple.compiler.schedule import NOP
+from ple.compiler.selection import Target, choose, design_key
 
 
 class Workspace(unittest.TestCase):
@@ -32,6 +36,20 @@ class Workspace(unittest.TestCase):
 
 
 class CompilerTests(Workspace):
+    def test_auto_selects_measured_active_width(self):
+        source = ROOT / 'user_rtl/counter/counter.sv'
+        module = elaborate(source, 'counter', {}, self.work)
+        target = Target(8, 64, 1024, 512)
+        profile = self.work / 'profile.json'
+        profile.write_text(json.dumps({'version': 1, 'designs': {
+            design_key(module): [{'target': asdict(target),
+                                  'cycles': {'0': 150, '1': 100, '2': 80, '4': 80, '8': 90}}]}}))
+        result = choose(module, target, profile)
+        self.assertEqual((result.lanes, result.active_lanes), (8, 2))
+        self.assertIn('write(136,2)', result.rust())
+        self.assertTrue(all(word == NOP for index, word in enumerate(result.code) if index % 8 >= 2))
+        self.assertTrue(choose(module, Target(8, 16, 1024, 512), profile).selection.startswith('RV32IM'))
+
     def test_long_dependency_chain(self):
         source = self.work / 'serial_chain.sv'
         depth = 1200

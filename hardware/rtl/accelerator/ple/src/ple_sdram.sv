@@ -71,6 +71,21 @@ module ple_sdram #(
     reg [PC_BITS-1:0] pc, queued_pc;
     reg [8:0] cursor;
     reg [2:0] lane;
+    wire [3:0] active_pe;
+    wire width_valid = wdata <= PE_COUNT &&
+        (wdata == 1 || wdata == 2 || wdata == 4 || wdata == 8);
+    if (PE_COUNT == 1) begin : fixed_width
+        assign active_pe = 1;
+    end else begin : selectable_width
+        reg [3:0] width_reg;
+        assign active_pe = width_reg;
+        always @(posedge clock) begin
+            if (!reset_n || (ready && wr && addr == 12))
+                width_reg <= 4'(PE_COUNT);
+            else if (ready && wr && addr == 136 && width_valid)
+                width_reg <= wdata[3:0];
+        end
+    end
     reg busy, queued, bank, wide, second, use_seed, initialized;
     reg [31:0] host_data, previous, reduction;
     wire [14:0] current_base = bank ? RAM_B : RAM_A;
@@ -101,12 +116,12 @@ module ple_sdram #(
     // select, mask and bitfield ALU operations consume a third operand.
     wire need_b = alu_fn != 0 && alu_fn != 4 && alu_fn != 22 && alu_fn != 33;
     wire need_c = alu_fn == 19 || alu_fn == 20 || alu_fn == 22 || alu_fn == 23;
-    // A vector group advances by PE_COUNT, so its unit-stride words fit
+    // A vector group advances by the active width, so its unit-stride words fit
     // in one 32-byte line even when the final group contains fewer lanes.
     wire vector_line_read = vector_op && PE_COUNT > 1 && !need_c;
     wire [4:0] vector_read_phase = need_c ? READ_C : READ_OLD;
-    wire [2:0] vector_line_start = cursor[2:0] & 3'(8 - PE_COUNT);
-    wire [32*PE_COUNT-1:0] vector_words = mem_rline[vector_line_start*32 +: 32*PE_COUNT];
+    wire [255:0] shifted_line = mem_rline >> {cursor[2:0], 5'b0};
+    wire [32*PE_COUNT-1:0] vector_words = shifted_line[32*PE_COUNT-1:0];
     // DECODE checks all state indices before any memory request.
     wire [8:0] vector_index = PE_COUNT == 1 ? cursor * imm[23:16] : cursor + 9'(lane);
     wire [8:0] index = bundle ? slot[8:0] : vector_op ? vector_index : imm[8:0];
@@ -117,8 +132,8 @@ module ple_sdram #(
                                (imm[23:16] == 0 || last_word >= STATE_DEPTH);
     // DECODE guarantees 1..512 words and cursor advances by whole groups.
     wire [9:0] remaining = count[9:0] - {1'b0, cursor};
-    wire [3:0] vector_lanes = remaining < 10'(PE_COUNT) ? remaining[3:0] : 4'(PE_COUNT);
-    wire [3:0] lanes = bundle ? 4'(PE_COUNT) : pair_op && PE_COUNT > 1 ? 4'd2 :
+    wire [3:0] vector_lanes = remaining < 10'(active_pe) ? remaining[3:0] : active_pe;
+    wire [3:0] lanes = bundle ? active_pe : pair_op && PE_COUNT > 1 ? 4'd2 :
                        vector_op ? vector_lanes : 4'd1;
     wire last_lane = {1'b0, lane} + 4'd1 >= lanes;
     wire [31:0] a = arg_a[lane*32 +: 32];
@@ -223,6 +238,7 @@ module ple_sdram #(
     always @* begin
         malformed = 0;
         for (integer i = 0; i < PE_COUNT; i++) begin
+            if (i >= 32'(active_pe) && opcode[i] != NOP) malformed = 1;
             if (opcode[i] > OUT && opcode[i] != MUL16 && opcode[i] != LD_NEXT &&
                 opcode[i] != NOP) malformed = 1;
             if (state_op[i] && packet[i*64 +: 32] >= STATE_DEPTH) malformed = 1;
@@ -301,7 +317,7 @@ module ple_sdram #(
     always @* begin
         case (addr)
             0:   rdata = 32'h504c4531;
-            4, 92, 132: rdata = 1;
+            4, 92, 132, 140: rdata = 1;
             8:   rdata = PE_COUNT;
             16:  rdata = {30'd0, error != 0, busy || queued};
             36:  rdata = host_data;
@@ -320,6 +336,7 @@ module ple_sdram #(
             112, 120: rdata = stalls;
             124: rdata = vector_cycles;
             128: rdata = flushes;
+            136: rdata = 32'(active_pe);
             default: rdata = 0;
         endcase
     end
@@ -461,6 +478,7 @@ module ple_sdram #(
                     48: state_addr <= {|wdata[31:9], wdata[8:0]};
                     52, 80: if (state_in_range) state_addr <= state_addr + 1;
                             else error <= 4;
+                    136: if (!width_valid) error <= 5;
                     default: error <= 5;
                 endcase
             end
@@ -616,8 +634,8 @@ module ple_sdram #(
                         if (pair_op && PE_COUNT == 1 && !second) begin
                             second <= 1;
                             phase <= READ_A;
-                        end else if (vector_op && remaining > 10'(PE_COUNT)) begin
-                            cursor <= cursor + 9'(PE_COUNT);
+                        end else if (vector_op && remaining > 10'(active_pe)) begin
+                            cursor <= cursor + 9'(active_pe);
                             previous <= old;
                             phase <= vector_read_phase;
                         end else phase <= vector_op ? CHECKSUM : RETIRE;

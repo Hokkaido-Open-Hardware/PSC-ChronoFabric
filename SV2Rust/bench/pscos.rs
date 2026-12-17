@@ -1,7 +1,7 @@
 #![no_std]
 #![no_main]
 
-use circuit::{Circuit, Inputs};
+use circuit::{Circuit, Inputs, Outputs};
 use core::arch::asm;
 use core::fmt::{self, Write};
 
@@ -53,10 +53,20 @@ fn stop_requested() -> bool {
 
 const SAMPLES: u64 = 10_000;
 
+fn check_ple<T>(result: Result<T, i32>) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(code) => {
+            let _ = writeln!(Console, "PSC-OS PLE error {code}");
+            None
+        }
+    }
+}
+
 // Each invocation owns fresh state. Only the original unpaced run prints vectors.
 #[inline(never)]
 fn run<const BATCH: bool>(target: u32, bench: bool, monitor: bool) -> Option<Stats> {
-    let mut circuit = Circuit::default();
+    let mut circuit = check_ple(open_circuit())?;
     let mut stats = Stats::default();
     let budget = CPU_CLOCK_HZ.checked_div(target).unwrap_or(0) as u64;
     let mut inputs = VECTORS.iter().cycle();
@@ -83,10 +93,10 @@ fn run<const BATCH: bool>(target: u32, bench: bool, monitor: bool) -> Option<Sta
                 }
             };
             let input = inputs.next()?;
-            circuit.set_inputs(unsafe { core::ptr::read_volatile(input) });
-            circuit.tick();
-            let output = core::hint::black_box(circuit.get_outputs());
+            let input = unsafe { core::ptr::read_volatile(input) };
+            let result = core::hint::black_box(step_circuit(&mut circuit, input));
             let end = now();
+            let output = check_ple(result)?;
             let scheduled = release.unwrap_or(start);
             *sample = (end.wrapping_sub(start), start.wrapping_sub(scheduled));
             if BATCH {

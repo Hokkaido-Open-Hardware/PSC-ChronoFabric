@@ -110,6 +110,7 @@ pub unsafe fn elf_run(f: &mut TrapFrame) {
 
 /// Restore the exact shell trap frame and return both loader status and application exit code.
 pub unsafe fn elf_finish(f: &mut TrapFrame, result: i32, exit_code: i32) {
+    crate::drivers::ple::release();
     activate(SHELL_TABLE);
     *f = SHELL_FRAME;
     f.a0 = result as u32;
