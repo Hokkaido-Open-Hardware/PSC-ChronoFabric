@@ -53,7 +53,8 @@ module PSC_ONE_Chip #(
     parameter integer PLE_PE_COUNT       = 1,
     parameter integer PLE_CACHE_KIB      = 8,
 `endif
-    parameter integer PLE_GPIO_WIDTH     = 8
+    parameter integer PLE_GPIO_WIDTH     = 8,
+    parameter PLE_TILE_DMA               = 0
 )(
     // ==== RV32IS CPU IF ====
     input  wire         sys_clk,
@@ -604,6 +605,7 @@ module PSC_ONE_Chip #(
         .DCACHE_TAGLSB      (DCACHE_TAGLSB),
         .PLE_PE_COUNT      (PLE_PE_COUNT),
         .PLE_CACHE_KIB     (PLE_CACHE_KIB),
+        .PLE_TILE_DMA      (PLE_TILE_DMA),
         .CLK_FREQ           (CLK_FREQ),
         .ADDR_WIDTH         (32),
         .ID_WIDTH           (ID_WIDTH),

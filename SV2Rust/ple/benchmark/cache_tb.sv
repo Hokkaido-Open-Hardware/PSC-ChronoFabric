@@ -3,7 +3,8 @@ module v1_tb #(
     parameter integer I_TAG = 12,
     parameter integer D_TAG = 10,
     parameter integer PLE_KIB = 4,
-    parameter integer PE_COUNT = 2
+    parameter integer PE_COUNT = 2,
+    parameter TILE_DMA = 0
 );
     bit clock, reset_n;
     always #5 clock = !clock;
@@ -29,6 +30,7 @@ module v1_tb #(
         .DCACHE_TAGLSB        (D_TAG),
         .PLE_SDRAM_LANES     (PE_COUNT),
         .PLE_CACHE_KIB       (PLE_KIB),
+        .PLE_TILE_DMA        (TILE_DMA),
         .MMMIO_BASK_BITS      (32'hffff_ffff),
         .UART_ADDRESS_TX      (32'h0010_0000),
         .UART_ADDRESS_RX      (32'h0010_0004),

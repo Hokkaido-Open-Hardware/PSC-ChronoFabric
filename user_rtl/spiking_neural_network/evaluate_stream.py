@@ -27,9 +27,12 @@ class Case:
     dense: bool = False
     readback: bool = False
     poll: bool = False
+    dma: bool = False
 
 
 def cases(group):
+    if group == 'tile-dma':
+        return [Case('tile-dma', dma=True), Case('tile-dma-readback', dma=True, readback=True)]
     if group == 'batch':
         return [Case(f'batch-{32 * n}', n) for n in (1, 2, 4, 8, 16, 32)] + [Case('resident')]
     if group == 'memory':
@@ -91,18 +94,38 @@ def prepare_reference(work, neurons, case, sweeps):
     return drives, reference
 
 
-def build_stream(work, model, neurons, case, drives):
-    assert not model.fallback and model.lanes == HARDWARE_PE and model.eval_pc is not None
-    first = model.input_order.index('old0')
-    carry = model.input_order.index('predecessor')
-    assert model.input_order[first:first + 8] == [f'old{i}' for i in range(8)]
-    assert list(model.outputs) == [f'next{i}' for i in range(8)]
+def dma_kernel(work):
+    source = work / 'dma_kernel.sv'
+    source.write_text(TILE.read_text() + '\n' + (HERE / 'dma_tile.sv').read_text())
+    tile, probe = (compile_model(source, top, {}, mode='PLE', ple_lanes=HARDWARE_PE,
+                                 ple_code_depth=1024, tile_replicas=1)
+                   for top in ('snn_dma_tile', 'dma_read_word'))
+    assert list(tile.model.inputs) == ['l0_predecessor_word', 'l0_drive_even', 'l0_drive_odd',
+                                      *[f'l0_old{i}' for i in range(8)]]
+    assert list(tile.model.outputs) == [f'l0_next{i}' for i in range(8)]
+    rows, probe_rows = tile.rows, probe.rows
+    assert rows + probe_rows <= 1024 and not tile.state_words and not probe.state_words
+    tile.code = [*tile.code, *probe.code]
+    return tile, rows, probe_rows
+
+
+def build_stream(work, model, neurons, case, drives, *, probe_pc=0):
+    if not case.dma:
+        assert not model.fallback and model.lanes == HARDWARE_PE and model.eval_pc is not None
+        first = model.input_order.index('old0')
+        carry = model.input_order.index('predecessor')
+        assert model.input_order[first:first + 8] == [f'old{i}' for i in range(8)]
+        assert list(model.outputs) == [f'next{i}' for i in range(8)]
+        entry = model.eval_pc
     command_lines = ['Command { reset: 1, drive: 0, mask: 0 },']
     command_lines += [f'Command {{ reset: 0, drive: {d}, mask: {mask} }},' for d, mask in drives]
-    settings = dict(NEURONS=neurons, BATCH_TILES=case.batch, OPTIONS=case.options,
-                    ENTRY=model.eval_pc, FIRST_PORT=first, CARRY_PORT=carry, SEED_PERCENT=case.percent,
-                    DISPERSED=case.dispersed, DENSE_BACKGROUND=case.dense, VERIFY_IN_WINDOW=case.readback,
-                    POLL_COMPLETION=case.poll)
+    settings = dict(NEURONS=neurons, SEED_PERCENT=case.percent, DISPERSED=case.dispersed,
+                    DENSE_BACKGROUND=case.dense, VERIFY_IN_WINDOW=case.readback)
+    if case.dma:
+        settings.update(PROBE_PC=probe_pc)
+    else:
+        settings.update(BATCH_TILES=case.batch, OPTIONS=case.options, ENTRY=entry,
+                        FIRST_PORT=first, CARRY_PORT=carry, POLL_COMPLETION=case.poll)
     types = dict(NEURONS='usize', BATCH_TILES='usize', SEED_PERCENT='usize')
     lines = [f'const {key}: {types.get(key, "bool" if isinstance(value, bool) else "u32")} = '
              f'{str(value).lower()};' for key, value in settings.items()]
@@ -111,8 +134,14 @@ def build_stream(work, model, neurons, case, drives):
     (work / 'circuit.rs').write_text(model.rust())
     for filename in ('benchmark_stream.rs', 'measure.s'):
         copyfile(HERE / filename, work / filename)
-    copyfile(ROOT / 'SV2Rust/ple/runtime/stream.rs', work / 'stream.rs')
-    return build_image(work, 'benchmark_stream.rs')
+    flags = ()
+    if case.dma:
+        for name in ('mmio.rs', 'tile_dma.rs'):
+            copyfile(ROOT / 'SV2Rust/ple/runtime' / name, work / name)
+        flags = ('--cfg', 'tile_dma')
+    else:
+        copyfile(ROOT / 'SV2Rust/ple/runtime/stream.rs', work / 'stream.rs')
+    return build_image(work, 'benchmark_stream.rs', firmware_flags=flags)
 
 
 def detail_rows(log):
@@ -133,12 +162,13 @@ def metrics(cycles, neurons, active, profile, detail):
                 ple_sdram_lines=lines, ple_sdram_bytes=32 * lines, **profile)
 
 
-def measure_stream(job, work, sim, model, neurons, sweeps):
+def measure_stream(job, work, sim, model, neurons, sweeps, *, dma_rows=None):
     case = job
     directory = work / case.name
     directory.mkdir()
     drives, reference = prepare_reference(directory, neurons, case, sweeps)
-    image_size = build_stream(directory, model, neurons, case, drives)
+    image_size = build_stream(directory, model, neurons, case, drives,
+                              probe_pc=dma_rows[0] if case.dma else 0)
     extra = (f'+STATE_EXPECTED={directory / "expected.hex"}', f'+NEURONS={neurons}')
     log, actual, timing = run_chip(sim, directory, 3 * (len(drives) + 2), extra=extra)
     expected = [1, 0, 0]
@@ -150,15 +180,21 @@ def measure_stream(job, work, sim, model, neurons, sweeps):
     profiles = [list(map(int, row.split())) for row in re.findall(r'^PROFILE (.+)$', log, re.M)]
     ple = [list(map(int, row.split())) for row in re.findall(r'^PLE (.+)$', log, re.M)]
     tiles = (neurons + 31) // 32
-    launches = (tiles + case.batch - 1) // case.batch
-    code_rows = len(model.code) // model.lanes - model.eval_pc
+    if case.dma:
+        code_rows, probe_rows = dma_rows
+        launches = 1 + int(not case.readback)
+        probe_rows = 0 if case.readback else probe_rows
+    else:
+        launches = (tiles + case.batch - 1) // case.batch
+        code_rows = len(model.code) // model.lanes - model.eval_pc
+        probe_rows = 0
     result = []
     for index, ((cycles, retired), values, detail, (pe, ple_cycles, rows)) in enumerate(
             zip(timing, profiles, detail_rows(log), ple, strict=True)):
         if index == 0:
             continue
         profile = dict(zip(PROFILE_FIELDS, values, strict=True))
-        if profile['mmio_starts'] != launches or rows != (tiles - detail[3]) * code_rows or pe != HARDWARE_PE:
+        if profile['mmio_starts'] != launches or rows != (tiles - detail[3]) * code_rows + probe_rows or pe != HARDWARE_PE:
             raise ValueError(f'{directory}: launch or retired-row count mismatch')
         result.append(dict(case=case.name, sweep=index, neurons=neurons, batch_tiles=case.batch,
                            options=case.options, seed_rate_pct=case.percent,
@@ -197,7 +233,7 @@ def main():
     parser.add_argument('--neurons', type=int, choices=range(1, NEURONS + 1), metavar='N', default=NEURONS)
     parser.add_argument('--sweeps', type=int, choices=range(1, len(SWEEPS) + 1), default=3)
     parser.add_argument('--group', choices=('baseline', 'kernel-baseline', 'batch', 'memory',
-                                            'prefetch', 'completion', 'sparse', 'distribution', 'pilot'),
+                                            'prefetch', 'completion', 'sparse', 'distribution', 'pilot', 'tile-dma'),
                         default='memory')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
@@ -208,14 +244,19 @@ def main():
         sim = args.sim.resolve()
     else:
         (work / 'sim').mkdir()
-        sim = build_chip(work / 'sim', enable_ple=True)
+        sim = build_chip(work / 'sim', enable_ple=True, tile_dma=args.group == 'tile-dma')
     if args.group in ('baseline', 'kernel-baseline'):
         results = measure_baseline(work, sim, args.neurons, args.sweeps,
                                    verify_in_window=args.group == 'baseline')
     else:
-        model = compile_model(TILE, TILE.stem, {}, mode='PLE', ple_lanes=HARDWARE_PE, ple_code_depth=1024)
+        if args.group == 'tile-dma':
+            model, rows, probe_rows = dma_kernel(work)
+            dma_rows = (rows, probe_rows)
+        else:
+            model = compile_model(TILE, TILE.stem, {}, mode='PLE', ple_lanes=HARDWARE_PE, ple_code_depth=1024)
+            dma_rows = None
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            jobs = [pool.submit(measure_stream, case, work, sim, model, args.neurons, args.sweeps)
+            jobs = [pool.submit(measure_stream, case, work, sim, model, args.neurons, args.sweeps, dma_rows=dma_rows)
                     for case in cases(args.group)]
             results = [row for job in jobs for row in job.result()]
     write_csv(work / 'results.csv', results)

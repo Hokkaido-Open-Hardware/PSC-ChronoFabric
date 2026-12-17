@@ -13,7 +13,8 @@
 module PSC_ONE_Chip_sim #(
     parameter integer ADDR_WIDTH   = 32,
     parameter integer ID_WIDTH     = 1,
-    parameter integer DATA_WIDTH   = 16    // fixed 16
+    parameter integer DATA_WIDTH   = 16,   // fixed 16
+    parameter PLE_TILE_DMA = 0
 )(
     input  wire         clock,
     input  wire         rst,
@@ -87,6 +88,7 @@ module PSC_ONE_Chip_sim #(
     // ------------------------------
     PSC_ONE_Chip #(
         .PLE_GPIO_WIDTH     (32),
+        .PLE_TILE_DMA       (PLE_TILE_DMA),
         `ifdef COCOTB_SIM
         .CLK_FREQ           (100)
         `else

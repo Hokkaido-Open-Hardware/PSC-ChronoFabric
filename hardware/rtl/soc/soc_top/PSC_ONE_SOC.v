@@ -59,7 +59,8 @@ module PSC_ONE_SOC #(
     parameter PLE_PE_COUNT                          = 8,     // Supported PE counts: 1, 2, 4, 8. Board tops may override.
     parameter PLE_BANKED_RF                         = 0,
     parameter PLE_SDRAM                             = 1,
-    parameter [31:0] PLE_RAM_BASE                   = 32'h0012_0000
+    parameter [31:0] PLE_RAM_BASE                   = 32'h0012_0000,
+    parameter PLE_TILE_DMA                          = 0
 )(
     // ==== RV32IS CPU IF ====
     input  wire         clock,
@@ -350,6 +351,7 @@ module PSC_ONE_SOC #(
         .PLE_BANKED_RF       (PLE_BANKED_RF),
         .PLE_RAM_BASE        (PLE_RAM_BASE),
         .PLE_CACHE_KIB       (PLE_CACHE_KIB),
+        .PLE_TILE_DMA        (PLE_TILE_DMA),
         .ICACHE_TAGLSB       (ICACHE_TAGLSB),
         .DCACHE_TAGLSB       (DCACHE_TAGLSB),
 `endif

@@ -10,12 +10,14 @@ import subprocess as sp
 import tempfile
 
 from ising import SOURCE, TOP, oracle, vectors
-from tune import BENCH, HERE, SV, Model, build_image, build_simulator, elaborate, parse_target, samples
+from tune import BENCH, HERE, SV, Model, build_image, build_simulator, elaborate, parse_target, profile_tile_testbench, samples
 from sv2rust import compile_model
 
 SIZES = [(n, n) for n in (4, 8, 16, 32, 64, 128, 256)]
 VERIFY_SIZES = [(1, 1), (3, 5), (5, 7), (4, 4), (8, 8)]
-MODES = ('conventional', 'cpu-tile', 'ple1', 'ple2', 'ple4', 'ple8')
+PLE_MODES = ('ple1', 'ple2', 'ple4', 'ple8')
+DMA_MODES = ('dma1', 'dma2', 'dma4', 'dma8', 'dma8-cpu-reduce', 'dma8-no-replay')
+MODES = ('conventional', 'cpu-tile', *PLE_MODES, *DMA_MODES)
 CONFIG = ('threshold_1_to_4', 'threshold_5')
 REPLICAS = 8
 
@@ -131,16 +133,19 @@ def run_backend(args, mode, pe, sim, directory, experiment, shape, commands, exp
     rows, cols = shape
     directory.mkdir()
     baseline_mode = mode == 'conventional'
-    cfg = 'conventional' if baseline_mode else 'ple' if pe else None
+    dma = mode in DMA_MODES
+    cfg = 'conventional' if baseline_mode else 'tile_dma' if dma else 'ple' if pe else None
     model = None
     if baseline_mode:
         rust, state = baseline(directory, rows, cols, args.dwell, args.timeout)
     else:
-        model = args.kernels[pe]
+        model = args.kernels[pe, dma]
         rust, state = model.rust(), 4 * rows * cols
     (directory / 'circuit.rs').write_text(rust)
-    (directory / 'experiment.rs').write_text(experiment)
-    for file in ('tile.rs', 'tile_ple.rs', 'mmio.rs'):
+    (directory / 'experiment.rs').write_text(experiment + (
+        f"const DMA_REDUCE: bool = {str(mode != 'dma8-cpu-reduce').lower()};\n"
+        f"const DMA_REPLAY: bool = {str(mode == 'dma8').lower()};\n" if dma else ''))
+    for file in ('tile.rs', 'tile_ple.rs', 'tile_dma.rs', 'mmio.rs'):
         copyfile(SV / 'ple/runtime' / file, directory / file)
     copyfile(SOURCE.with_name('tile.rs'), directory / 'ising_tile.rs')
     copyfile(HERE / 'tile_firmware.rs', directory / 'firmware.rs')
@@ -173,10 +178,14 @@ def run_backend(args, mode, pe, sim, directory, experiment, shape, commands, exp
     code_words = len(model.code) if model else 0
     if any(writes != code_words * 2 for _, writes, *_ in counters):
         raise ValueError(f'{directory}: PLE upload was missing or repeated')
-    if any(counters[i][0] != (launches[color] if pe else 0) for i, color in measured):
+    expected_launches = [1, 1] if dma else launches if pe else [0, 0]
+    if any(counters[i][0] != expected_launches[color] for i, color in measured):
         raise ValueError(f'{directory}: incorrect launch count')
     totals = [sum(values) for values in zip(*(counters[i] for i, _ in measured))]
-    starts, _, ple_clocks, cpu_kernel, ihit, imiss, dhit, dmiss, phit, pmiss = totals
+    (starts, _, ple_clocks, cpu_kernel, ihit, imiss, dhit, dmiss, phit, pmiss,
+     mmio, dram, ple_dram, conflicts, alu, tile_runs) = totals
+    if dma and tile_runs != len(measured) * (((rows + 3) // 4) * ((cols + 3) // 4)):
+        raise ValueError(f'{directory}: incorrect internal tile count')
     total_cycles = sum(windows[i][0] for i, _ in measured)
     sweeps = len(measured) / 2
     if not sweeps:
@@ -192,11 +201,17 @@ def run_backend(args, mode, pe, sim, directory, experiment, shape, commands, exp
                 state_bytes=state, ple_scratch_bytes=8 * model.state_words if pe else 0,
                 ple_launches_per_sweep=starts / sweeps, halo_bytes_per_sweep=0 if baseline_mode else halo,
                 ple_io_bytes_per_sweep=(starts / sweeps) * 4 * (model.inputs * REPLICAS + model.shared +
-                                                               model.outputs * REPLICAS) if pe else 0,
+                                                               model.outputs * REPLICAS) if pe and not dma else 0,
                 cpu_management_cycles_per_sweep=round((total_cycles - ple_clocks - cpu_kernel) / sweeps, 3)
                 if not baseline_mode else '',
                 icache_hit_pct=ratio(ihit, imiss), dcache_hit_pct=ratio(dhit, dmiss),
-                ple_cache_hit_pct=ratio(phit, pmiss), firmware_bytes=image)
+                ple_cache_hit_pct=ratio(phit, pmiss), firmware_bytes=image,
+                ple_tiles_per_sweep=tile_runs / sweeps if dma else starts / sweeps,
+                ple_mmio_bytes_per_sweep=4 * mmio / sweeps,
+                sdram_bytes_per_sweep=4 * dram / sweeps,
+                ple_sdram_bytes_per_sweep=32 * ple_dram / sweeps,
+                ple_bank_conflict_cycles_per_sweep=conflicts / sweeps,
+                pe_busy_pct=round(100 * alu / (pe * total_cycles), 4) if pe else '')
 
 
 def dimension(text):
@@ -215,21 +230,30 @@ def run(args):
     work = args.work.resolve()
     work.mkdir(parents=True)
     tempfile.tempdir = str(work)
-    args.kernels = {pe: compile_model(SOURCE.with_name('tile_site.sv'), 'tile_site', {},
-                                     mode='PLE' if pe else 'RV32IM', ple_lanes=pe, ple_code_depth=1024,
-                                     tile_replicas=REPLICAS, tile_shared=CONFIG)
-                    for pe in sorted({int(mode[-1]) if mode.startswith('ple') else 0 for mode in args.modes})}
-    modes = [(mode, int(mode[-1]) if mode.startswith('ple') else 0) for mode in args.modes]
+    if any(mode in DMA_MODES for mode in args.modes):
+        if args.tile != (4, 4):
+            raise ValueError('the Ising DMA workload uses 4x4 checkerboard tiles')
+        if any(max(shape) > 65535 for shape in args.sizes):
+            raise ValueError('DMA grid dimensions must fit in 16 bits')
+    modes = [(mode, int(mode[3]) if mode in DMA_MODES else
+              int(mode[-1]) if mode in PLE_MODES else 0) for mode in args.modes]
+    args.kernels = {
+        (pe, dma): compile_model(
+            SOURCE.with_name('tile_site.sv'), 'dma_site' if dma else 'tile_site', {},
+            mode='PLE' if pe else 'RV32IM', ple_lanes=pe, ple_code_depth=1024,
+            tile_replicas=REPLICAS, tile_shared=CONFIG)
+        for pe, dma in sorted({(pe, mode in DMA_MODES) for mode, pe in modes
+                               if mode != 'conventional'})
+    }
     targets = {pe or 8 for _, pe in modes}
     sim_dir = args.sim_dir.resolve() if args.sim_dir else work / 'sim'
     if not args.sim_dir:
         sim_dir.mkdir()
-        tb = sim_dir / 'profile_tb.sv'
-        tb.write_text((HERE / 'cache_tb.sv').read_text().replace(
-            '\nendmodule', '\n' + (HERE / 'tile_profile.svh').read_text() + '\nendmodule'))
+        tb = profile_tile_testbench(sim_dir)
     rows_csv = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        sims = {pe: pool.submit(build_simulator, sim_dir, parse_target(f'{pe}:64'), tb)
+        sims = {pe: pool.submit(build_simulator, sim_dir, parse_target(f'{pe}:64'), tb,
+                                tile_dma=any(mode in DMA_MODES for mode, _ in modes))
                 for pe in targets} if not args.sim_dir else {}
         jobs = []
         for rows, cols in args.sizes:
@@ -275,7 +299,10 @@ def run(args):
                  for r in rows_csv if r['status'] == 'measured'}
     for row in rows_csv:
         if row['status'] == 'measured':
-            for name in ('conventional', 'cpu-tile'):
+            comparisons = ['conventional', 'cpu-tile']
+            if row['mode'] in DMA_MODES:
+                comparisons.append('ple' + row['mode'][3])
+            for name in comparisons:
                 baseline_cycles = baselines.get((row['rows'], row['cols'], name))
                 row['speedup_vs_' + name] = round(baseline_cycles / row['cycles_per_sweep'], 5) if baseline_cycles else ''
     fields = list(dict.fromkeys(chain.from_iterable(row.keys() for row in rows_csv if row['status'] == 'measured')))
@@ -296,7 +323,7 @@ def main():
     parser.add_argument('--sizes', type=dimension, nargs='+',
                         help='matrix sizes (defaults to 4..256, or small cases with --verify)')
     parser.add_argument('--tile', type=dimension, default=(4, 4))
-    parser.add_argument('--modes', nargs='+', choices=MODES, default=MODES)
+    parser.add_argument('--modes', nargs='+', choices=MODES, default=('conventional', 'cpu-tile', *PLE_MODES))
     parser.add_argument('--verify', action='store_true', help='exercise complete cooling, restart and configuration')
     parser.add_argument('--dwell', type=int, default=1)
     parser.add_argument('--sweeps', type=int, default=1)

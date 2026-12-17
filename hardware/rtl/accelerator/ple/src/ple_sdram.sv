@@ -6,7 +6,9 @@ module ple_sdram #(
     parameter [31:0] BASE = 32'h0012_0000,
     parameter PARALLEL_MEM = 1'b0,
     parameter STREAMING = 1'b0,
-    parameter [6:0] STREAM_FEATURES = 7'h7f
+    parameter [6:0] STREAM_FEATURES = 7'h7f,
+    parameter TILE_DMA = 1'b0,
+    parameter TILE_REDUCE = 1'b1
 )(
     input  wire        clock,
     input  wire        reset_n,
@@ -194,15 +196,73 @@ module ple_sdram #(
     wire [31:0] prev_addr = stream_current_base + {15'b0, prev_tile, 5'b0};
     wire [7:0] prev_bit = stream_tile == 0 ? {stream_last_word, stream_last_bit} :
                                                                {3'd7, stream_carry_bit};
+
+    wire [5:0] opcode [0:PE_COUNT-1];
+    wire [PE_COUNT-1:0] arithmetic, state_op;
+    wire parallel_bundle = PARALLEL_MEM && bundle;
+    wire dma_busy, dma_launch, dma_replay, dma_req, dma_write;
+    wire [PC_BITS-1:0] dma_pc;
+    wire [31:0] dma_rdata, dma_addr, dma_wdata;
+    wire [7:0] dma_error;
+    wire dma_mmio = TILE_DMA && addr >= 184;
+    wire dma_kernel = TILE_DMA && dma_busy && busy;
+    wire dma_bad = dma_kernel && (!wide || (op == END_OP ? imm != 0 : |state_op));
+    wire decode_error = bad || (pc == PC_BITS'(CODE_DEPTH - 1) && op != END_OP) ||
+                       dma_bad || (STREAMING && stream && (!wide || (op == END_OP &&
+                       (stream_written != '1 || imm != 0))));
+    reg [63:0] dma_outputs;
+    if (TILE_DMA) begin : tile_dma
+        always @(posedge clock) begin
+            if (dma_launch) dma_outputs <= 0;
+            else if (dma_kernel) begin
+                if (parallel_bundle && phase == BUNDLE_STORE) begin
+                    for (integer i = 0; i < PE_COUNT; i++)
+                        if (lane_valid[i] && lane_done[i] && opcode[i] == OUT)
+                            dma_outputs[packet[i*64+46 +: 6]] <= 1;
+                end else if (phase == STORE && fn == OUT && mem_done)
+                    dma_outputs[bundle ? slot[51:46] : dest] <= 1;
+            end
+        end
+        ple_tile_dma #(
+            .BASE(BASE), .REPLAY(STREAMING && STREAM_FEATURES[0]),
+            .REDUCTIONS(TILE_REDUCE)
+        ) controller (
+            .clock(clock), .reset_n(reset_n && !(ready && wr && addr == 12)),
+            .config_write(ready && wr && dma_mmio && addr[1:0] == 0),
+            .reg_addr(addr), .wdata(wdata), .rdata(dma_rdata),
+            .busy(dma_busy), .error(dma_error),
+            .launch(dma_launch), .entry(dma_pc), .replay(dma_replay),
+            .kernel_done(dma_kernel && phase == DECODE && (decode_error || op == END_OP)),
+            .kernel_error(decode_error), .outputs_written(dma_outputs),
+            .request(dma_req), .write(dma_write), .address(dma_addr), .data(dma_wdata),
+            .done(mem_done && !busy), .read_data(mem_rdata)
+        );
+    end else begin : no_tile_dma
+        assign dma_busy = 0;
+        assign dma_launch = 0;
+        assign dma_replay = 0;
+        assign dma_req = 0;
+        assign dma_write = 0;
+        assign dma_pc = 0;
+        assign dma_addr = 0;
+        assign dma_wdata = 0;
+        assign dma_rdata = 0;
+        assign dma_error = 0;
+    end
+    wire replay_enabled = (stream && stream_options[0]) || (dma_kernel && dma_replay);
     wire stream_fetch_hit, stream_prefetch, stream_next_end;
     if (STREAMING && STREAM_FEATURES[0]) begin : instruction_replay
         reg [REPLAY_ROWS-1:0] valid_rows;
+        reg replay_dma;
+        wire launch_stream = ready && wr && addr == 164;
+        wire replay_change = TILE_DMA && ((dma_launch && !replay_dma) ||
+                                          (launch_stream && replay_dma));
         reg [REPLAY_ROWS-1:0] end_rows;
         reg [64*PE_COUNT-1:0] rows [0:REPLAY_ROWS-1];
         reg [64*PE_COUNT-1:0] cached_packet;
         wire [6:0] row = pc[6:0];
         wire [6:0] next_row = row + 1'b1;
-        assign stream_fetch_hit = stream && stream_options[0] &&
+        assign stream_fetch_hit = replay_enabled &&
                                   pc < PC_BITS'(REPLAY_ROWS) && valid_rows[row];
         assign packet = stream_replayed ? cached_packet : fetched_packet;
         // A verified next packet can enter the operand stage as the current
@@ -212,12 +272,14 @@ module ple_sdram #(
                                  phase == BUNDLE_STORE && bundle_memory_done &&
                                  pc < PC_BITS'(REPLAY_ROWS-1) && valid_rows[next_row];
         assign stream_next_end = end_rows[next_row];
-        wire cache_row = phase == DECODE && stream && stream_options[0] && wide &&
-                         !stream_replayed && !bad && pc < PC_BITS'(REPLAY_ROWS);
+        wire cache_row = phase == DECODE && replay_enabled && wide &&
+                         !stream_replayed && !decode_error && pc < PC_BITS'(REPLAY_ROWS);
         always @(posedge clock) begin
-            if (!reset_n || (ready && wr && (addr == 12 || addr == 44 || addr == 136)))
+            if (!reset_n || replay_change || (ready && wr && (addr == 12 || addr == 44 || addr == 136)))
                 valid_rows <= '0;
             else if (cache_row) valid_rows[row] <= 1;
+            if (!reset_n || launch_stream) replay_dma <= 0;
+            else if (dma_launch) replay_dma <= 1;
             if (cache_row) begin
                 rows[row] <= fetched_packet;
                 end_rows[row] <= op == END_OP;
@@ -231,7 +293,7 @@ module ple_sdram #(
         assign stream_next_end = 0;
         assign packet = fetched_packet;
     end
-    assign mem_addr = STREAMING && phase == STREAM_PREV ? prev_addr :
+    assign mem_addr = dma_req ? dma_addr : STREAMING && phase == STREAM_PREV ? prev_addr :
                       STREAMING && phase == STREAM_INPUT ? stream_input_addr :
                       STREAMING && (phase == STREAM_WRITE || phase == STREAM_ZERO_CHECK) ? stream_output_addr :
                       BASE + {15'b0, word_offset, 2'b00};
@@ -240,13 +302,10 @@ module ple_sdram #(
     assign mem_wline = STREAMING ? stream_output_line : '0;
 
     // 全スロットを検査してから最初の書き込みを許可する。
-    wire [5:0] opcode [0:PE_COUNT-1];
     wire [31:0] calculated [0:PE_COUNT-1];
-    wire [PE_COUNT-1:0] arithmetic, state_op;
     wire [PE_COUNT-1:0] shift_op;
     wire [PE_COUNT-1:0] bundle_uses_b, bundle_uses_c, stream_local;
     wire [32*PE_COUNT-1:0] stream_local_data;
-    wire parallel_bundle = PARALLEL_MEM && bundle;
     wire bundle_memory = PARALLEL_MEM && phase >= BUNDLE_A && phase <= BUNDLE_STORE;
     wire bundle_memory_done = (lane_valid & ~lane_done) == 0;
     reg [PE_COUNT-1:0] completed_lanes;
@@ -402,30 +461,31 @@ module ple_sdram #(
                        (addr == 44 && code_addr[0] && upload_pc < CODE_DEPTH) :
                        addr == 36 || (addr == 52 && state_in_range);
     // The stream completion read is a fence. A polling caller may still use 16.
-    wire immediate = (!wr && !host_memory && addr != 52 && !(STREAMING && addr == 180)) ||
-                     (wr && addr == 20 && !queued);
-    assign quiescent = !valid && ((phase == IDLE && !queued) ||
+    wire immediate = (!wr && !host_memory && addr != 52 && !(STREAMING && addr == 180) &&
+                      !(dma_mmio && addr == 252)) ||
+                     (wr && addr == 20 && !queued && !dma_busy);
+    assign quiescent = !valid && ((phase == IDLE && !queued && !dma_busy) ||
                                  (phase == CLEAR_OUT && !initialized));
     assign mem_line_read = phase == FETCH_CODE ||
                            (STREAMING && (phase == STREAM_INPUT || phase == STREAM_PREV ||
                                           phase == STREAM_ZERO_CHECK)) ||
                            (vector_line_read && (phase == READ_OLD || phase == READ_SEED));
     assign ready = valid && (phase == HOST_DONE ||
-                   (phase == IDLE && !queued && !host_memory) ||
-                   (phase != CLEAR_OUT && (busy || queued) && immediate));
+                   (phase == IDLE && !queued && !dma_busy && !host_memory) ||
+                   (phase != CLEAR_OUT && (busy || queued || dma_busy) && immediate));
 
     always @* begin
         case (addr)
             0:   rdata = 32'h504c4531;
             4, 92, 132, 140: rdata = 1;
             8:   rdata = PE_COUNT;
-            16:  rdata = {30'd0, error != 0, busy || queued};
+            16:  rdata = {30'd0, error != 0 || dma_error != 0, busy || queued || dma_busy};
             36:  rdata = host_data;
             52:  rdata = state_in_range ? host_data : 0;
             56:  rdata = ticks;
             60:  rdata = cycles;
             64:  rdata = active;
-            72:  rdata = error;
+            72:  rdata = dma_error != 0 ? {24'd0, dma_error} : error;
             76:  rdata = accesses;
             84:  rdata = CODE_DEPTH;
             88:  rdata = STATE_DEPTH;
@@ -442,7 +502,7 @@ module ple_sdram #(
             172: rdata = STREAMING ? stream_skipped : 0;
             176: rdata = STREAMING ? BASE : 0;
             180: rdata = STREAMING ? {30'd0, error != 0, busy || queued} : 0;
-            default: rdata = 0;
+            default: rdata = dma_mmio ? dma_rdata : 0;
         endcase
     end
 
@@ -532,6 +592,11 @@ module ple_sdram #(
                 mem_write = 1;
                 word_offset = OUTS;
                 mem_wdata = {16'd0, reduction[31:16] ^ reduction[15:0]};
+            end
+            IDLE: begin
+                mem_valid = dma_req;
+                mem_write = dma_write;
+                mem_wdata = dma_wdata;
             end
             default: mem_valid = 0;
         endcase
@@ -634,11 +699,11 @@ module ple_sdram #(
                         phase <= STREAM_PREV;
                     end else error <= 7;
                     168: if (STREAMING) stream_bank <= wdata[0]; else error <= 5;
-                    default: error <= 5;
+                    default: if (!dma_mmio || addr[1:0] != 0) error <= 5;
                 endcase
             end
             if (ready && !wr && addr == 52 && !state_in_range) error <= 4;
-            if (busy) begin
+            if (busy || dma_busy) begin
                 cycles <= cycles + 1;
                 if ((mem_valid && !mem_done) || (bundle_memory && !bundle_memory_done))
                     stalls <= stalls + 1;
@@ -651,12 +716,16 @@ module ple_sdram #(
                     phase <= IDLE;
                 end
                 IDLE: begin
-                    if (queued) begin
+                    if (dma_launch) begin
+                        pc <= dma_pc;
+                        busy <= 1;
+                        phase <= STREAMING && dma_replay ? STREAM_REPLAY : FETCH_TAG;
+                    end else if (queued) begin
                         pc <= queued_pc;
                         queued <= 0;
                         busy <= 1;
                         phase <= FETCH_TAG;
-                    end else if (valid && host_memory) begin
+                    end else if (!dma_busy && valid && host_memory) begin
                         phase <= addr == 44 ? PUT_LO : HOST;
                     end
                 end
@@ -688,6 +757,8 @@ module ple_sdram #(
                 STREAM_REPLAY: if (STREAMING) begin
                     stream_replayed <= stream_fetch_hit;
                     if (stream_fetch_hit) begin
+                        lane <= 0;
+                        second <= 0;
                         wide <= 1;
                         phase <= DECODE;
                     end else phase <= FETCH_TAG;
@@ -725,9 +796,7 @@ module ple_sdram #(
                 end
                 DECODE: begin
                     issued <= issued + 1;
-                    if (bad || (pc == PC_BITS'(CODE_DEPTH - 1) && op != END_OP) ||
-                        (STREAMING && stream && (!wide || (op == END_OP &&
-                         (stream_written != '1 || imm != 0))))) begin
+                    if (decode_error) begin
                         busy <= 0;
                         stream <= 0;
                         stream_replayed <= 0;
@@ -777,7 +846,8 @@ module ple_sdram #(
                             pc <= pc + 1;
                             if (!stream_next_end) issued <= issued + 1;
                             phase <= stream_next_end ? DECODE : BUNDLE_A;
-                        end else if (STREAMING && stream && stream_options[2] && phase != BUNDLE_STORE) begin
+                        end else if (((STREAMING && stream && stream_options[2]) || dma_kernel) &&
+                                     phase != BUNDLE_STORE) begin
                             if (phase == BUNDLE_A && (|bundle_uses_b)) phase <= BUNDLE_B;
                             else if (phase != BUNDLE_C && (|bundle_uses_c)) phase <= BUNDLE_C;
                             else phase <= (|shift_op) ? SHIFT_ALIGN : EXEC;
@@ -860,7 +930,8 @@ module ple_sdram #(
                 RETIRE: begin
                     retired <= retired + 1;
                     pc <= pc + 1;
-                    phase <= STREAMING && stream ? STREAM_REPLAY : FETCH_TAG;
+                    phase <= STREAMING && (stream || (dma_kernel && dma_replay)) ?
+                             STREAM_REPLAY : FETCH_TAG;
                 end
                 default: phase <= IDLE;
             endcase
@@ -874,5 +945,289 @@ module ple_sdram #(
                 end
             end
         end
+    end
+endmodule
+
+// Word DMA for stateless VLIW tiles. The existing PORT/OUTS regions stage
+// operands, so kernels use the same ordinary input and output instructions.
+module ple_tile_dma #(
+    parameter [31:0] BASE = 32'h0012_0000,
+    parameter REPLAY = 1'b0,
+    parameter REDUCTIONS = 1'b1
+)(
+    input wire clock, reset_n, config_write,
+    input wire [7:0] reg_addr,
+    input wire [31:0] wdata,
+    output reg [31:0] rdata,
+    output wire busy,
+    output reg [7:0] error,
+    output wire launch,
+    output reg [9:0] entry,
+    output wire replay,
+    input wire kernel_done, kernel_error,
+    input wire [63:0] outputs_written,
+    output reg request, write,
+    output reg [31:0] address, data,
+    input wire done,
+    input wire [31:0] read_data
+);
+    localparam [31:0] DATA_BEGIN = 32'h20000, DATA_END = 32'he0000;
+    localparam [31:0] PORT = BASE + 32'h12a00, OUTS = BASE + 32'h12b00;
+    typedef enum logic [3:0] {
+        IDLE, MAP, LOCATE, ADDRESS, CHECK, LOAD, PUT, LAUNCH, EXECUTE,
+        GET, SAVE, ADVANCE
+    } state_t;
+    state_t state;
+    reg [15:0] rows, cols, tile_rows, tile_cols, stride;
+    reg [15:0] row, col;
+    wire [16:0] next_row = {1'b0, row} + {1'b0, tile_rows};
+    wire [16:0] next_col = {1'b0, col} + {1'b0, tile_cols};
+    reg [6:0] inputs, outputs;
+    wire [7:0] total = {1'b0, inputs} + {1'b0, outputs};
+    reg [7:0] index, loaded;
+    reg [1:0] descriptor_fields;
+    reg enable_replay;
+    reg [1:0] plane;
+    reg [19:0] plane_base [0:3];
+    reg [19:0] plane_end [0:3];
+    reg [1:0] plane_fields [0:3];
+
+    // One descriptor is read at a time. The streamed MMIO writes use the
+    // same index for all three fields and advance after the fill word.
+    reg [17:0] controls [0:127];
+    reg [31:0] offsets [0:127];
+    reg [31:0] fills [0:127];
+    reg [17:0] control;
+    reg [31:0] offset, fill, value;
+    wire [5:0] port = control[5:0];
+    wire [1:0] region = control[7:6];
+    wire [1:0] kind = control[9:8]; // 0 array input, 1 constant, 2 keep port, 3 output
+    wire [1:0] reducer = control[11:10]; // 0 disabled, 1 accumulator 0, 2 accumulator 1
+    wire store = control[12];
+    wire [4:0] input_width_m1 = control[17:13];
+    wire input_port = index < {1'b0, inputs};
+    wire signed [17:0] y = $signed({2'b0, row}) + $signed({{2{offset[31]}}, offset[31:16]});
+    wire signed [17:0] x = $signed({2'b0, col}) + $signed({{2{offset[15]}}, offset[15:0]});
+    wire in_bounds = y >= 0 && x >= 0 && y < $signed({2'b0, rows}) && x < $signed({2'b0, cols});
+    reg [31:0] row_words;
+    reg [15:0] column;
+    wire [34:0] byte_offset = {1'b0, row_words, 2'b0} +
+                              {17'b0, column, 2'b0} + {15'b0, plane_base[region]};
+    reg [34:0] resolved;
+    wire needs_address = input_port || store;
+    wire bad_address = !(&plane_fields[region]) ||
+                       plane_base[region] < 20'(DATA_BEGIN) ||
+                       plane_end[region] > 20'(DATA_END) ||
+                       resolved >= {15'b0, plane_end[region]} ||
+                       resolved < {15'b0, plane_base[region]};
+
+    reg [8:0] reduce_config [0:1];
+    reg [31:0] initial_value [0:1];
+    reg [31:0] result [0:1];
+    wire reduce_slot = reducer == 2;
+    wire [8:0] reduce_mode = reduce_config[reduce_slot];
+    wire [31:0] accumulator_mask = 32'hffff_ffff >> (5'd31 - reduce_mode[7:3]);
+    wire [31:0] input_mask = 32'hffff_ffff >> (5'd31 - input_width_m1);
+    wire [31:0] sign = reduce_mode[8] ? (32'd1 << reduce_mode[7:3]) : 0;
+    wire [31:0] operand = ((read_data & input_mask) |
+          ((reduce_mode[8] && read_data[input_width_m1]) ? ~input_mask : 32'd0)) & accumulator_mask;
+    wire [31:0] accumulated = result[reduce_slot] & accumulator_mask;
+    wire less = (accumulated ^ sign) < (operand ^ sign);
+    reg [31:0] reduced;
+    always @* begin
+        case (reduce_mode[2:0])
+            1: reduced = accumulated + operand;
+            2: reduced = accumulated ^ operand;
+            3: reduced = accumulated & operand;
+            4: reduced = accumulated | operand;
+            5: reduced = less ? accumulated : operand;
+            6: reduced = less ? operand : accumulated;
+            default: reduced = accumulated;
+        endcase
+    end
+
+    assign busy = state != IDLE;
+    assign launch = state == LAUNCH;
+    assign replay = REPLAY && enable_replay;
+    always @* begin
+        case (reg_addr)
+            184: rdata = 32'h54494c31;
+            188: rdata = BASE;
+            240: rdata = REDUCTIONS ? result[0] & (32'hffff_ffff >> (5'd31 - reduce_config[0][7:3])) : 0;
+            244: rdata = REDUCTIONS ? result[1] & (32'hffff_ffff >> (5'd31 - reduce_config[1][7:3])) : 0;
+            252: rdata = {24'b0, error};
+            default: rdata = 0;
+        endcase
+    end
+
+    always @* begin
+        request = 1;
+        write = 0;
+        address = BASE + 32'(resolved);
+        data = value;
+        case (state)
+            LOAD: ;
+            PUT: begin
+                write = 1;
+                address = PORT + {24'b0, port, 2'b0};
+            end
+            GET: address = OUTS + {24'b0, port, 2'b0};
+            SAVE: write = 1;
+            default: request = 0;
+        endcase
+    end
+
+    always @(posedge clock) begin
+        if (config_write && !busy && loaded < 128) begin
+            case (reg_addr)
+                224: controls[loaded[6:0]] <= wdata[17:0];
+                228: offsets[loaded[6:0]] <= wdata;
+                232: if (&descriptor_fields) fills[loaded[6:0]] <= wdata;
+                default: ;
+            endcase
+        end
+        if (state == MAP) begin
+            control <= controls[index[6:0]];
+            offset <= offsets[index[6:0]];
+            fill <= fills[index[6:0]];
+        end
+    end
+
+    always @(posedge clock) begin
+        if (!reset_n) begin
+            state <= IDLE;
+            error <= 0;
+            rows <= 0;
+            cols <= 0;
+            tile_rows <= 0;
+            tile_cols <= 0;
+            stride <= 0;
+            inputs <= 0;
+            outputs <= 0;
+            enable_replay <= 0;
+            loaded <= 0;
+            descriptor_fields <= 0;
+            plane <= 0;
+            for (integer i = 0; i < 4; i++) plane_fields[i] <= 0;
+            for (integer i = 0; i < 2; i++) begin
+                reduce_config[i] <= 0;
+                initial_value[i] <= 0;
+                result[i] <= 0;
+            end
+        end else case (state)
+            IDLE: if (config_write) begin
+                case (reg_addr)
+                    192: {rows, cols} <= wdata;
+                    196: {tile_rows, tile_cols} <= wdata;
+                    200: stride <= wdata[31:16] == 0 ? wdata[15:0] : 0;
+                    204: {enable_replay, outputs, inputs} <= wdata[14:0];
+                    208: plane <= wdata[1:0];
+                    212: begin
+                        plane_base[plane] <= wdata[19:0];
+                        plane_fields[plane][0] <= {wdata[31:20], wdata[1:0]} == 0;
+                    end
+                    216: begin
+                        plane_end[plane] <= wdata[19:0];
+                        plane_fields[plane][1] <= {wdata[31:20], wdata[1:0]} == 0;
+                    end
+                    220: if (wdata == 0) begin
+                        loaded <= 0;
+                        descriptor_fields <= 0;
+                    end
+                    224: descriptor_fields[0] <= wdata[31:18] == 0;
+                    228: descriptor_fields[1] <= 1;
+                    232: begin
+                        if (loaded < 128 && (&descriptor_fields)) loaded <= loaded + 1'b1;
+                        descriptor_fields <= 0;
+                    end
+                    236: {reduce_config[1], reduce_config[0]} <= wdata[17:0];
+                    240: initial_value[0] <= wdata;
+                    244: initial_value[1] <= wdata;
+                    248: begin
+                        if (rows == 0 || cols == 0 || tile_rows == 0 || tile_cols == 0 ||
+                            stride < cols || inputs > 64 || outputs > 64 || loaded != total ||
+                            {1'b0, BASE} + {1'b0, DATA_END} > 33'h1_0000_0000 ||
+                            (REDUCTIONS && (reduce_config[0][2:0] == 7 || reduce_config[1][2:0] == 7)) ||
+                            wdata >= 1024) begin
+                            error <= 8;
+                        end else begin
+                            error <= 0;
+                            entry <= wdata[9:0];
+                            row <= 0;
+                            col <= 0;
+                            index <= 0;
+                            result[0] <= initial_value[0];
+                            result[1] <= initial_value[1];
+                            state <= inputs != 0 ? MAP : LAUNCH;
+                        end
+                    end
+                    default: ;
+                endcase
+            end
+            MAP: state <= LOCATE;
+            LOCATE: begin
+                row_words <= $unsigned(y[15:0]) * stride;
+                column <= x[15:0];
+                value <= fill;
+                if (input_port && kind == 1) state <= PUT;
+                else if (input_port && kind == 2) state <= ADVANCE;
+                else if ((input_port && kind != 0) ||
+                         (!input_port && (kind != 3 || reducer == 3 || (!REDUCTIONS && reducer != 0)))) begin
+                    error <= 8;
+                    state <= IDLE;
+                end else if (!in_bounds) state <= input_port ? PUT : ADVANCE;
+                else state <= ADDRESS;
+            end
+            ADDRESS: begin
+                resolved <= byte_offset;
+                state <= CHECK;
+            end
+            CHECK: begin
+                if (needs_address && bad_address) begin
+                    error <= 9;
+                    state <= IDLE;
+                end else if (!input_port && !outputs_written[port]) begin
+                    error <= 10;
+                    state <= IDLE;
+                end else state <= input_port ? LOAD : GET;
+            end
+            LOAD: if (done) begin
+                value <= read_data;
+                state <= PUT;
+            end
+            PUT: if (done) state <= ADVANCE;
+            LAUNCH: state <= EXECUTE;
+            EXECUTE: if (kernel_done) begin
+                if (kernel_error) begin
+                    error <= 11;
+                    state <= IDLE;
+                end else state <= outputs != 0 ? MAP : ADVANCE;
+            end
+            GET: if (done) begin
+                value <= read_data;
+                if (REDUCTIONS && reducer != 0 && reduce_mode[2:0] != 0)
+                    result[reduce_slot] <= reduced & accumulator_mask;
+                state <= store ? SAVE : ADVANCE;
+            end
+            SAVE: if (done) state <= ADVANCE;
+            ADVANCE: begin
+                if (input_port) begin
+                    index <= index + 1'b1;
+                    state <= index + 1'b1 == {1'b0, inputs} ? LAUNCH : MAP;
+                end else if (index + 1'b1 < total) begin
+                    index <= index + 1'b1;
+                    state <= MAP;
+                end else if (next_col < {1'b0, cols} || next_row < {1'b0, rows}) begin
+                    if (next_col < {1'b0, cols}) col <= next_col[15:0];
+                    else begin
+                        col <= 0;
+                        row <= next_row[15:0];
+                    end
+                    index <= 0;
+                    state <= inputs != 0 ? MAP : LAUNCH;
+                end else state <= IDLE;
+            end
+            default: state <= IDLE;
+        endcase
     end
 endmodule

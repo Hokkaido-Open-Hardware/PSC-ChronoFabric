@@ -1,11 +1,11 @@
 `timescale 1ns/1ps
 
-module chip_tb;
+module chip_tb #(parameter TILE_DMA = 0);
     bit clock;
     bit rst = 1;
     always #5 clock = !clock;
 
-    PSC_ONE_Chip_sim dut (.clock, .rst, .uart_rx(1'b1), .uart_tx(),
+    PSC_ONE_Chip_sim #(.PLE_TILE_DMA(TILE_DMA)) dut (.clock, .rst, .uart_rx(1'b1), .uart_tx(),
                           .PSCONE_SCL(), .PSCONE_SDA(), .PSCONE_SW1(1'b0),
                           .PSCONE_SW2(1'b0), .led_out(), .PLE_CLK(1'b0), .PLE_GPIO());
 
@@ -29,7 +29,8 @@ module chip_tb;
     int unsigned first_active, first_skipped, requests, hits, tick_number;
     bit scalar_pending;
     bit [7:0] pending_lanes;
-    int expected_file, expected_neurons, observed_tiles;
+    int expected_file, expected_neurons, observed_tiles, observed_words;
+    logic [31:0] dma_destination;
     string expected_path;
     logic [255:0] observed;
     logic [7:0] expected_byte;
@@ -81,6 +82,11 @@ module chip_tb;
                 endcase
                 if (!`CACHE.idle) cache_service++;
                 if (`CACHE.idle && !`CACHE.valid && |(`CACHE.request_hit & ~`CACHE.lane_ready)) bank_retry++;
+            end else if (TILE_DMA && `PLE.dma_busy) begin
+                if (`PLE.dma_req && `PLE.dma_write) store_cycles++;
+                else if (`PLE.dma_req) operand_cycles++;
+                else control_cycles++;
+                if (!`CACHE.idle) cache_service++;
             end else if (input_start || tile_phase == TILE_INPUT) host_input++;
             else if (tile_phase == TILE_OUTPUT) host_output++;
             else between_tiles++;
@@ -91,9 +97,9 @@ module chip_tb;
                 case ({`HOST.ple_rw, `HOST.ple_addr[7:0]})
                     {1'b1, 8'd24}: tile_phase = TILE_INPUT;
                     {1'b1, 8'd28}: mmio_in_words++;
-                    {1'b1, 8'd20}, {1'b1, 8'd164}: begin tile_phase = TILE_OUTPUT; mmio_starts++; end
+                    {1'b1, 8'd20}, {1'b1, 8'd164}, {1'b1, 8'd248}: begin tile_phase = TILE_OUTPUT; mmio_starts++; end
                     {1'b0, 8'd36}: mmio_out_words++;
-                    {1'b0, 8'd16}, {1'b0, 8'd180}:
+                    {1'b0, 8'd16}, {1'b0, 8'd180}, {1'b0, 8'd252}:
                         if (!`PLE.busy && !`PLE.queued) tile_phase = TILE_GAP;
                     default: ;
                 endcase
@@ -123,6 +129,19 @@ module chip_tb;
                                tick_number, 32*observed_tiles+i, expected_byte, observed[8*i +: 8]);
                 end
                 observed_tiles++;
+            end
+            if (TILE_DMA && expected_file && `PLE.dma_req && `PLE.dma_write &&
+                `PLE.mem_done && `PLE.dma_addr >= 32'h0014_0000) begin
+                if (observed_words == 0) dma_destination = `PLE.dma_addr;
+                if (`PLE.dma_addr != dma_destination + 4 * observed_words)
+                    $fatal(1, "missing, repeated or out-of-order DMA output word");
+                for (int i = 0; i < 4 && 4*observed_words+i < expected_neurons; i++) begin
+                    if ($fscanf(expected_file, "%h", expected_byte) != 1 ||
+                        `PLE.dma_wdata[8*i +: 8] !== expected_byte)
+                        $fatal(1, "DMA window %0d neuron %0d expected %h got %h",
+                               tick_number, 4*observed_words+i, expected_byte, `PLE.dma_wdata[8*i +: 8]);
+                end
+                observed_words++;
             end
         end
 `endif
@@ -156,6 +175,7 @@ module chip_tb;
                 requests = 0;
                 hits = 0;
                 observed_tiles = 0;
+                observed_words = 0;
                 first_active = `PLE.active;
                 first_skipped = `PLE.stream_skipped;
 `endif
@@ -176,8 +196,12 @@ module chip_tb;
                          cache_service, bank_retry, mmio_in_words, mmio_out_words, mmio_starts);
                 $display("DETAIL %0d %0d %0d %0d", requests, hits,
                          `PLE.active - first_active, `PLE.stream_skipped - first_skipped);
-                if (expected_file && tick_number != 0 && observed_tiles != (expected_neurons+31)/32)
-                    $fatal(1, "incomplete stream state");
+                if (expected_file && tick_number != 0) begin
+                    if (observed_words != 0 && observed_words != (expected_neurons+3)/4)
+                        $fatal(1, "incomplete DMA state");
+                    if (observed_words == 0 && observed_tiles != (expected_neurons+31)/32)
+                        $fatal(1, "incomplete stream state");
+                end
                 tick_number++;
 `endif
             end

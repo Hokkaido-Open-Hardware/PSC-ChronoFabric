@@ -4,7 +4,8 @@
 // keeps ordinary operand hits independent of the line transfer datapath.
 module ple_cache #(
     parameter integer CACHE_KIB = 4,
-    parameter [31:0]  BASE      = 32'h0012_0000
+    parameter [31:0]  BASE      = 32'h0012_0000,
+    parameter TILE_DMA = 1'b0
 ) (
     input  wire         clock,
     input  wire         reset_n,
@@ -28,8 +29,8 @@ module ple_cache #(
     localparam integer LINE_COUNT = CACHE_KIB * 32;
     localparam integer INDEX_BITS = $clog2(LINE_COUNT);
     localparam integer TAG_LOW = INDEX_BITS + 5;
-    // The PLE only issues addresses inside its 75 KiB reserved region.
-    localparam integer OFFSET_BITS = 17;
+    // The tile DMA can also use the window above the legacy scratch area.
+    localparam integer OFFSET_BITS = TILE_DMA ? 20 : 17;
     localparam integer TAG_BITS = OFFSET_BITS - TAG_LOW;
     typedef enum logic [3:0] {
         IDLE, LOOKUP, GATHER_FIRST, GATHER_NEXT, GATHER_LAST,
@@ -196,7 +197,8 @@ module ple_banked_cache #(
     parameter integer CACHE_KIB = 4,
     parameter integer PE_COUNT = 8,
     parameter [31:0] BASE = 32'h0012_0000,
-    parameter STREAMING = 1'b0
+    parameter STREAMING = 1'b0,
+    parameter TILE_DMA = 1'b0
 ) (
     input  wire         clock,
     input  wire         reset_n,
@@ -228,7 +230,7 @@ module ple_banked_cache #(
     localparam integer INDEX_BITS = $clog2(LINE_COUNT);
     localparam integer BANK_BITS = $clog2(PE_COUNT);
     localparam integer WORDS_PER_BANK = 8 / PE_COUNT;
-    localparam integer OFFSET_BITS = STREAMING ? 19 : 17;
+    localparam integer OFFSET_BITS = TILE_DMA ? 20 : STREAMING ? 19 : 17;
     localparam integer LINE_LOW = INDEX_BITS + 5;
     localparam integer TAG_BITS = OFFSET_BITS - LINE_LOW;
 

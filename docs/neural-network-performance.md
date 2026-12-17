@@ -2,6 +2,8 @@
 
 膜電位と発火を更新する LIF リングの結果は、専用の評価ページに掲載した。 [10 万ニューロンの SNN のストリーミング実行](snn-streaming-performance.md) · [従来のタイル処理](spiking-neural-network-performance.md)
 
+現行ツリーで CPU_V1 単体と SDRAM 版 PLE 8 PE を再測定し、下表の小型版と大型版3構成の平均クロック数を再現した。小型版は各 4,096 tick、大型版は各 1,024 tick で参照出力と一致した。README のチップシミュレーションでは大型版の AUTO が 8 PE を選択し、CPU 強制版とともに GPIO 経由の全 64 tick が Icarus の参照出力と一致した。 [今回の測定結果](readme-sv-regression.md#全結合ニューラルネットワーク) · [測定 JSON](../report/ple8_simulation/readme-rerun/dedicated.json)
+
 ## 大型版 2 → 16 → 64 → 16 → 2
 
 2,112 接続の全結合回路を、各ニューロンで個別に加算する構成、2 入力の部分和を共有する構成、4 入力の部分和を共有する構成で比較した。評価用の固定 ±1 重みと整数バイアスを使う。重み、量子化、valid とリセットの動作、入力エッジから出力までの 3 クロックのレイテンシーは各構成で共通。
@@ -62,6 +64,8 @@ CPU_V1 の SoC シミュレーションで Rust カーネルを起動し、通�
 | `counter` | 1 | **177.20** | 8,469.00 |
 
 大型版の CPU・PLE は SystemVerilog と全 64 tick の出力が一致した。1 PE 版 ELF を 8 PE 構成に渡すとカーネルが拒否し、そのあとに実行した 8 PE 版も全出力が一致した。1 PE の `counter` も CPU 版と 2 回の PLE 実行が一致した。RV32 の通常イメージ検証、ホスト側 28 テストと SV2Rust の 7 テストが通った。
+
+現行ツリーの8 PE SoCでも、小型UモードランチャーからCPU版とPLE版の大型ネットを実行し、それぞれ **47,354.45** と **13,661.16 CPU クロック/tick** を再現した。両ELFとも64 tickの全出力が参照と一致した。 [再実行の条件とUARTログ](readme-sv-regression.md#psc-os-上のelf実行)
 
 [1 PE の UART ログ](../tmp/pscos-ple.M2K9NS/pe1/run/uart.log) · [8 PE の UART ログ](../tmp/pscos-ple.M2K9NS/pe8/run/uart.log)
 

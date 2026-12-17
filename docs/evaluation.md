@@ -2,6 +2,7 @@
 
 | 評価 | 実行環境 |
 | --- | --- |
+| [README掲載SVの再実行](readme-sv-regression.md) | CPU_V1・PLE 8 PEのRTLシミュレーション。チップ実行例、全結合ニューラルネット、SNN、イジング、汎用DMA、モーター、一般回路 |
 | [10 万ニューロンの SNN のストリーミング実行](snn-streaming-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。状態常駐、発火率別の性能、他の 21 回路の回帰、Gowin の資源評価 |
 | [SNN の従来のタイル処理](spiking-neural-network-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。CPU がタイルごとに状態を転送する構成 |
 | [Phase 4B の VLIW 性能](#ple-vliw) | CPU_V1 と内部メモリ版 PLE の RTL シミュレーション |
@@ -14,6 +15,19 @@
 <a name="ple-vliw"></a>
 
 ## Phase 4B の VLIW 性能
+
+現行ツリーでは CPU_V1 単体と内部メモリ版の PLE 8 PE を再測定した。各構成とも 4,096 tick の全出力と全論理状態が Icarus Verilog と一致した。平均は先頭 256 tick を除いた 3,840 tick の CPU クロック数。 [再測定 JSON](../report/ple8_simulation/readme-rerun/phase4b.json)
+
+| 軸数 | RV32IM | VLIW 8 PE | CPU 比 |
+| ---: | ---: | ---: | ---: |
+| 4 | 1,766.02 | 240 | 7.36 倍 |
+| 8 | 4,040.59 | 401 | 10.08 倍 |
+| 16 | 9,919.17 | 768 | 12.92 倍 |
+| 32 | 18,987.60 | 1,606 | 11.82 倍 |
+
+32 軸の PLE 稼働は 590 クロック、CPU 側の付帯処理は 1,016 クロックだった。
+
+### 2026-12-14 の測定
 
 2026-12-14 の測定では、同じモーター制御回路を RV32IM と 1・2・4・8 PE の VLIW で実行した。軸数ごとに同じ入力列を与え、元の SystemVerilog を実行した Icarus Verilog と、4,096 tick の全出力および全論理状態を照合した。すべて一致した。先頭の 256 tick は初期化や過電流などを含むため、性能の集計には残る 3,840 tick を使った。測定区間には CPU が入力を渡して出力を受け取る処理が含まれる。起動時の命令転送は集計から外した。 [評価対象の RTL](../user_rtl/motor_control/motor_control_soc.sv)
 

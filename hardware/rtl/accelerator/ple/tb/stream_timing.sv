@@ -4,7 +4,9 @@ module stream_timing #(
     parameter integer PE_COUNT = 8,
     parameter STREAMING = 0,
     parameter [6:0] FEATURES = 7'h7f,
-    parameter integer CACHE_KIB = 0
+    parameter integer CACHE_KIB = 0,
+    parameter TILE_DMA = 0,
+    parameter TILE_REDUCE = 1
 ) (
     input wire clock, reset_n,
     output reg timing_keep
@@ -25,7 +27,8 @@ module stream_timing #(
         else serial <= {serial[62:0], serial[63] ^ serial[62] ^ serial[60] ^ serial[59]};
     end
     ple_sdram #(.PE_COUNT(PE_COUNT), .PARALLEL_MEM(PE_COUNT > 1), .STREAMING(STREAMING),
-                .STREAM_FEATURES(FEATURES)) engine (
+                .STREAM_FEATURES(FEATURES), .TILE_DMA(TILE_DMA),
+                .TILE_REDUCE(TILE_REDUCE)) engine (
         .clock, .reset_n, .valid(serial[63]), .wr(serial[62]), .addr(serial[47:40]),
         .wdata(serial[31:0]), .ready, .rdata(data),
         .mem_valid(req), .mem_write(write), .mem_addr(addr), .mem_wdata(wdata),
@@ -46,7 +49,8 @@ module stream_timing #(
         wire dram_valid, dram_write, flush_done;
         wire [31:0] dram_addr;
         wire [255:0] dram_wdata;
-        ple_banked_cache #(.CACHE_KIB(CACHE_KIB), .PE_COUNT(PE_COUNT), .STREAMING(STREAMING)) cache (
+        ple_banked_cache #(.CACHE_KIB(CACHE_KIB), .PE_COUNT(PE_COUNT), .STREAMING(STREAMING),
+                           .TILE_DMA(TILE_DMA)) cache (
             .clock, .reset_n, .valid(req), .write, .addr, .wdata, .ready(done), .rdata, .rline,
             .line_write, .allocate_line, .wline,
             .lane_valid, .lane_write, .lane_addr, .lane_wdata, .lane_ready(lane_done), .lane_rdata,
@@ -61,7 +65,7 @@ module stream_timing #(
         wire [255:0] dram_wdata;
         assign lane_done = '0;
         assign lane_rdata = '0;
-        ple_cache #(.CACHE_KIB(CACHE_KIB)) cache (
+        ple_cache #(.CACHE_KIB(CACHE_KIB), .TILE_DMA(TILE_DMA)) cache (
             .clock, .reset_n, .valid(req), .write, .addr, .wdata, .ready(done), .rdata, .rline, .line_read,
             .flush(serial[40] && quiescent), .flush_done, .axi_valid(dram_valid), .axi_write(dram_write),
             .axi_addr(dram_addr), .axi_wdata(dram_wdata), .axi_ready(serial[42]), .axi_rdata(dram_data)

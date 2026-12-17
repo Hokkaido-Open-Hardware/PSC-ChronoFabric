@@ -44,7 +44,10 @@ module PSC_ONE_138K_Chip #(
     // HDMI
     parameter integer COLOR_BAR_MODE     = 0,
     parameter [31:0]  VRAM_ADDRESS       = 32'h0090_0000,
-    parameter ENABLE_RGBZ = (COLOR_BAR_MODE == 0 && VRAM_ADDRESS == 32'h0090_0000)
+    parameter ENABLE_RGBZ = (COLOR_BAR_MODE == 0 && VRAM_ADDRESS == 32'h0090_0000),
+    parameter PLE_TILE_DMA               = 0,
+    parameter integer PLE_CACHE_KIB      = 0,
+    parameter integer PLE_PE_COUNT       = 8
 )(
     // ==== RV32IS CPU IF ====
     input  wire         sys_clk,
@@ -779,6 +782,9 @@ module PSC_ONE_138K_Chip #(
     end endgenerate
     PSC_ONE_SOC #(
         .ENABLE_RGBZ        (ENABLE_RGBZ),
+        .PLE_TILE_DMA       (PLE_TILE_DMA),
+        .PLE_CACHE_KIB      (PLE_CACHE_KIB),
+        .PLE_PE_COUNT       (PLE_PE_COUNT),
         .DECODE_RGBZ_MMIO   (1'b1),
         .ENABLE_SV32_TLB    (ENABLE_SV32_TLB),
         .PSC_CACHE_IO_2WAY  (PSC_CACHE_IO_2WAY),

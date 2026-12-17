@@ -12,14 +12,14 @@ IDENT = r'[A-Za-z_][A-Za-z_0-9]*'
 DEFAULT_PLE_PROFILE = Path(__file__).resolve().parent / 'ple/results/auto-sdram.json'
 
 
-def validate_source(source):
+def validate_source(source, *, allow_hierarchy=False):
     # Reject simulation constructs before synthesis can erase them (even in dead logic).
     comments = re.findall(r'/\*.*?\*/|//[^\n]*', source, re.S)
     if any(re.search(r'\b(translate_off|translate_on|full_case|parallel_case)\b', c, re.I) for c in comments):
         raise ValueError('unsupported synthesis directive')
     code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', source, flags=re.S)
     uncommented = code
-    if len(re.findall(r'\bmodule\b', code)) != 1:
+    if not allow_hierarchy and len(re.findall(r'\bmodule\b', code)) != 1:
         raise ValueError('expected one module per source file')
     edge = (r'\b(?:always_ff|always)\s*@\s*\(\s*posedge\s+(' + IDENT + r')'
             r'(?:\s+or\s+(?:pos|neg)edge\s+' + IDENT + r')?\s*\)')
@@ -65,11 +65,11 @@ def lower_returns(source):
     return re.sub(r'\bfunction\b.*?\bendfunction\b', lower, source, flags=re.S)
 
 
-def elaborate(path, top, params, work, *, timeout=None):
+def elaborate(path, top, params, work, *, timeout=None, flatten=False):
     if not re.fullmatch(IDENT, top) or any(not re.fullmatch(IDENT, k) for k in params):
         raise ValueError('invalid top or parameter name')
     source = Path(path).read_text()
-    code = validate_source(source)
+    code = validate_source(source, allow_hierarchy=flatten)
     if re.search(r'\breturn\b', code):
         source = lower_returns(code)
     (work / 'source.sv').write_text(source)
@@ -79,8 +79,9 @@ def elaborate(path, top, params, work, *, timeout=None):
     cleanup = 'opt_clean;' if re.search(r'\bfunction\b', code) else ''
     # The frontend generates don't-care address/data mux arms for disabled
     # writes. Fold those muxes in the write cone, leaving other logic alone.
+    hierarchy = 'flatten -noscopeinfo; ' if flatten else ''
     script = (f'read_verilog -sv -noautowire source.sv; hierarchy -check -top {top} {overrides}; '
-              f'proc -norom; check -assert; {cleanup} '
+              f'{hierarchy}proc -norom; check -assert; {cleanup} '
               'opt_expr -mux_undef -mux_bool -fine t:$memwr_v2 %ci*; '
               'memory_collect; opt_clean t:$mem_v2 %m; write_json model.json')
     run = subprocess.run(['yosys', '-Qq', '-p', script], cwd=work, capture_output=True,
@@ -431,7 +432,7 @@ def compile_model(path, top, params, mode='RV32IM', stage='D', *, ple_code_depth
                   ple_cache_kib=0, i_cache_kib=8, d_cache_kib=4, profile=None,
                   tile_replicas=None, tile_shared=()):
     with tempfile.TemporaryDirectory() as tmp:
-        module = elaborate(path, top, params, Path(tmp))
+        module = elaborate(path, top, params, Path(tmp), flatten=tile_replicas is not None)
         if tile_replicas is not None:
             from ple.compiler.tile import TileKernel
             if (mode not in ('RV32IM', 'PLE') or ple_active_lanes is not None

@@ -1,0 +1,6 @@
+scope,part,pe,cache_kib,dma,reduce,status,logic,lut,ff,bsram,dsp,fmax_mhz
+PLE,GW2AR-LV18QN88C8/I7,1,8,0,0,routed,5327,4836,1893,6,1.25,60.045
+PLE,GW2AR-LV18QN88C8/I7,1,8,1,0,routed,6046,5176,2211,9,1.75,56.980
+PLE,GW2AR-LV18QN88C8/I7,1,8,1,1,routed,6743,5838,2357,9,1.75,57.120
+SoC,GW2AR-LV18QN88C8/I7,1,8,0,0,logic capacity exceeded,21594,18859,,,,
+SoC,GW2AR-LV18QN88C8/I7,1,8,1,1,logic capacity exceeded,23102,19985,,,,

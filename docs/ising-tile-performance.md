@@ -28,6 +28,8 @@ SV2Rustの入力モジュールには1素子分の組み合わせ演算を記述
 
 ## 性能結果
 
+現行ツリーの再測定では、256×256 の CPU 管理型 PLE 8 PE は **65,556,178**、自律 DMA 8 PE は **15,918,762 CPU クロック／スイープ**だった。同じ実験の CPU タイル方式は **81,853,572**。4×4から256×256までの7サイズと端数タイルを再実行し、毎位相の全状態と集計を照合した。 [再測定表と測定条件](ple8-simulation-performance.md#イジングモデル) · [元のSystemVerilogを使った128×128の照合](../report/ple8_simulation/readme-rerun/ising-ref128.csv)
+
 各値はCPU_V1 RTLシミュレーションでのクロック／スイープ。
 
 | 行列 | CPU 従来 | CPU タイル | PLE 1 PE | PLE 2 PE | PLE 4 PE | PLE 8 PE |

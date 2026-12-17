@@ -130,7 +130,7 @@ def check(work, neurons, *, exercise_reset):
     return summaries
 
 
-def build_chip(work, *, enable_ple=False):
+def build_chip(work, *, enable_ple=False, tile_dma=False):
     sim = ROOT / 'hardware/sim'
     # Reuse the board simulator's CPU_V1 source list and build flags.
     make_target = 'snn_sim_inputs: ; @printf "%s\\n" "$(INPUT_FILE_PSCONE)" "$(TOP_COMPILE_ARGS)"'
@@ -140,6 +140,7 @@ def build_chip(work, *, enable_ple=False):
     with (work / 'verilator.log').open('w') as log:
         subprocess.run(['verilator', '--binary', '--timing', '--autoflush', '-Wno-fatal', '-j', '4',
                         '--Mdir', work / 'obj', '--top-module', 'chip_tb', *flags.split(),
+                        *(['-GTILE_DMA=1'] if tile_dma else []),
                         '-DPSC_SIM_ROM_WORDS=4096', *sources.split(), HERE / 'chip_tb.sv'],
                        cwd=sim, stdout=log, stderr=subprocess.STDOUT,
                        env=dict(os.environ, CCACHE_DISABLE='1'), check=True)

@@ -24,7 +24,14 @@ from phase3 import samples, simulate
 from sim import ROOT, rtl_sources
 
 
-def build_simulator(work, target, testbench=None):
+def profile_tile_testbench(directory):
+    testbench = directory / 'profile_tb.sv'
+    testbench.write_text((HERE / 'cache_tb.sv').read_text().replace(
+        '\nendmodule', '\n' + (HERE / 'tile_profile.svh').read_text() + '\nendmodule'))
+    return testbench
+
+
+def build_simulator(work, target, testbench=None, *, tile_dma=False):
     directory = work / f'pe{target.physical_pe}-cache{target.ple_cache_kib}'
     directory.mkdir()
     rtl = ROOT / 'hardware/rtl'
@@ -40,7 +47,8 @@ def build_simulator(work, target, testbench=None):
                 '--top-module', 'v1_tb', '--Mdir', directory / 'obj',
                 f'-GI_TAG={target.i_cache_kib.bit_length() + 9}',
                 f'-GD_TAG={target.d_cache_kib.bit_length() + 9}',
-                f'-GPLE_KIB={target.ple_cache_kib}', f'-GPE_COUNT={target.physical_pe}', *sources],
+                f'-GPLE_KIB={target.ple_cache_kib}', f'-GPE_COUNT={target.physical_pe}',
+                *(['-GTILE_DMA=1'] if tile_dma else []), *sources],
                stdout=log, stderr=sp.STDOUT, check=True,
                env=dict(os.environ, CCACHE_DIR=str(work / 'ccache')))
     return directory / 'obj/Vv1_tb'

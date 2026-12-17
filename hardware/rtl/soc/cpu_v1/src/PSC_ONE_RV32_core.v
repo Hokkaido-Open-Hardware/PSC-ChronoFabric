@@ -66,7 +66,8 @@ module PSC_ONE_RV32_core #(
     parameter ICACHE_TAGLSB                             = 12,
     parameter DCACHE_TAGLSB                             = 10,
     parameter ENABLE_PULP                               = 1'b1,
-    parameter ENABLE_SV32_TLB                           = 1'b0
+    parameter ENABLE_SV32_TLB                           = 1'b0,
+    parameter PLE_TILE_DMA                              = 0
 )(
     // CLK, RESET
     input  wire                         clock,
@@ -424,6 +425,7 @@ module PSC_ONE_RV32_core #(
             .PE_COUNT (PLE_SDRAM_LANES),
             .BASE     (PLE_RAM_BASE),
             .PARALLEL_MEM (BANKED_CACHE),
+            .TILE_DMA (PLE_TILE_DMA && PRIVATE_PLE_CACHE),
             .STREAMING (STREAMING)
         ) u_ple (
             .clock     (clock),
@@ -457,6 +459,7 @@ module PSC_ONE_RV32_core #(
             if (BANKED_CACHE) begin : banked
                 ple_banked_cache #(
                     .CACHE_KIB (PLE_CACHE_KIB),
+                    .TILE_DMA  (PLE_TILE_DMA),
                     .PE_COUNT  (PLE_SDRAM_LANES),
                     .BASE      (PLE_RAM_BASE),
                     .STREAMING (STREAMING)
@@ -491,6 +494,7 @@ module PSC_ONE_RV32_core #(
             end else begin : single
                 ple_cache #(
                     .CACHE_KIB  (PLE_CACHE_KIB),
+                    .TILE_DMA   (PLE_TILE_DMA),
                     .BASE       (PLE_RAM_BASE)
                 ) u_cache (
                     .clock      (clock),

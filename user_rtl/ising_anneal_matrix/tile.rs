@@ -23,6 +23,10 @@ pub struct Inputs {
 
 pub struct Ising<'a> {
     pub grid: Grid<'a, u32>,
+    pub schedule: Schedule,
+}
+
+pub struct Schedule {
     pub busy: bool,
     pub done: bool,
     pub temperature: usize,
@@ -30,8 +34,6 @@ pub struct Ising<'a> {
     pub sweeps: u32,
     dwell: u32,
     sweeps_per_temp: u32,
-    rows: usize,
-    cols: usize,
 }
 
 fn initial_spin(prng: u32) -> u32 {
@@ -42,12 +44,10 @@ fn advance(prng: u32) -> u32 {
     ((prng << 1) | ((prng >> 15 ^ prng >> 13 ^ prng >> 12 ^ prng >> 10) & 1)) & 0xffff
 }
 
-impl<'a> Ising<'a> {
-    pub fn new(grid: Grid<'a, u32>, sweeps_per_temp: u32) -> Self {
+impl Schedule {
+    pub fn new(sweeps_per_temp: u32) -> Self {
         assert!(sweeps_per_temp != 0);
-        let (rows, cols) = grid.dimensions();
         Self {
-            grid,
             busy: false,
             done: false,
             temperature: 7,
@@ -55,37 +55,41 @@ impl<'a> Ising<'a> {
             sweeps: 0,
             dwell: 0,
             sweeps_per_temp,
-            rows,
-            cols,
         }
     }
 
-    fn reset_schedule(&mut self, start: bool) {
-        self.busy = start;
-        self.done = false;
-        self.temperature = 7;
-        self.color = 0;
-        self.sweeps = 0;
-        self.dwell = 0;
+    pub fn phase_requested(&self, input: Inputs) -> bool {
+        !input.rst && self.busy && input.step_en
     }
 
-    pub fn tick<const I: usize, const O: usize>(
-        &mut self,
-        input: Inputs,
-        mut evaluate: impl FnMut(&[u32; I]) -> [u32; O],
-    ) {
-        // Two shared threshold words, then {old, neighbors} and one result per site.
-        assert!(I == 2 + 2 * O && O > 0);
+    pub fn thresholds(&self) -> [u32; 2] {
+        let [a, b, c, d, e] = THRESHOLDS[self.temperature];
+        [u32::from_le_bytes([a, b, c, d]), u32::from(e)]
+    }
+
+    pub fn complete_phase(&mut self) {
+        self.color ^= 1;
+        if self.color == 0 {
+            self.sweeps = self.sweeps.wrapping_add(1);
+            self.dwell += 1;
+            if self.dwell == self.sweeps_per_temp {
+                self.dwell = 0;
+                if self.temperature == 0 {
+                    self.busy = false;
+                    self.done = true;
+                } else {
+                    self.temperature -= 1;
+                }
+            }
+        }
+    }
+
+    pub fn control(&mut self, input: Inputs, state: &mut [u32], cols: usize) -> bool {
         if input.rst {
-            self.reset_schedule(false);
-            for (row, line) in self
-                .grid
-                .words_mut()
-                .chunks_exact_mut(self.cols)
-                .enumerate()
-            {
+            *self = Self::new(self.sweeps_per_temp);
+            for (row, line) in state.chunks_exact_mut(cols).enumerate() {
                 for (col, word) in line.iter_mut().enumerate() {
-                    let id = row * self.cols + col;
+                    let id = row * cols + col;
                     let seed = (0xace1 ^ (id as u32).wrapping_add(1).wrapping_mul(0x9e37)) & 0xffff;
                     let prng = seed.max(1);
                     let east = u32::from((row + col) % 4 == 0);
@@ -93,25 +97,48 @@ impl<'a> Ising<'a> {
                     *word = (south << 18) | (east << 17) | (prng << 1) | initial_spin(prng);
                 }
             }
+            true
+        } else if !self.busy && input.start {
+            *self = Self::new(self.sweeps_per_temp);
+            self.busy = true;
+            for word in state {
+                let prng = (*word >> 1) & 0xffff;
+                *word = (*word & 0x1e0000) | (advance(prng) << 1) | initial_spin(prng);
+            }
+            true
         } else if !self.busy {
-            if input.start {
-                self.reset_schedule(true);
-                for word in self.grid.words_mut() {
-                    let prng = (*word >> 1) & 0xffff;
-                    *word = (*word & 0x1e0000) | (advance(prng) << 1) | initial_spin(prng);
-                }
-            } else if let Some((index, config)) = input.config {
-                if let Some(word) = self.grid.words_mut().get_mut(index) {
+            if let Some((index, config)) = input.config {
+                if let Some(word) = state.get_mut(index) {
                     *word = (*word & 0x1ffff) | ((config & 15) << 17);
+                    return true;
                 }
             }
-        } else if input.step_en {
-            let [a, b, c, d, e] = THRESHOLDS[self.temperature];
+            false
+        } else {
+            false
+        }
+    }
+}
+
+impl<'a> Ising<'a> {
+    pub fn new(grid: Grid<'a, u32>, sweeps_per_temp: u32) -> Self {
+        Self {
+            grid,
+            schedule: Schedule::new(sweeps_per_temp),
+        }
+    }
+
+    pub fn tick<const I: usize, const O: usize>(
+        &mut self,
+        input: Inputs,
+        mut evaluate: impl FnMut(&[u32; I]) -> [u32; O],
+    ) {
+        assert!(I == 2 + 2 * O && O > 0);
+        let (rows, cols) = self.grid.dimensions();
+        if self.schedule.phase_requested(input) {
             let mut ports = [0; I];
-            ports[0] = u32::from_le_bytes([a, b, c, d]);
-            ports[1] = u32::from(e);
-            let color = self.color;
-            let (rows, cols) = (self.rows, self.cols);
+            ports[..2].copy_from_slice(&self.schedule.thresholds());
+            let color = self.schedule.color;
             self.grid.phase(|tile, grid| {
                 update_tile(
                     tile,
@@ -123,45 +150,34 @@ impl<'a> Ising<'a> {
                     &mut evaluate,
                 );
             });
-            self.color ^= 1;
-            if self.color == 0 {
-                self.sweeps = self.sweeps.wrapping_add(1);
-                self.dwell += 1;
-                if self.dwell == self.sweeps_per_temp {
-                    self.dwell = 0;
-                    if self.temperature == 0 {
-                        self.busy = false;
-                        self.done = true;
-                    } else {
-                        self.temperature -= 1;
-                    }
-                }
-            }
+            self.schedule.complete_phase();
+        } else {
+            self.schedule.control(input, self.grid.words_mut(), cols);
         }
     }
+}
 
-    pub fn energy(&self) -> i32 {
-        self.grid.reduce(
-            0i32,
-            |row, col, grid| {
-                let site = grid.get(row, col).unwrap();
-                let q = site & 1;
-                let mut energy = match site >> 19 {
-                    1 => 1 - 2 * q as i32,
-                    2 => 2 * q as i32 - 1,
-                    _ => 0,
-                };
-                if let Some(east) = grid.get(row, col + 1) {
-                    energy += 2 * ((q ^ east ^ (site >> 17)) & 1) as i32 - 1;
-                }
-                if let Some(south) = grid.get(row + 1, col) {
-                    energy += 2 * ((q ^ south ^ (site >> 18)) & 1) as i32 - 1;
-                }
-                energy
-            },
-            i32::wrapping_add,
-        )
-    }
+pub fn energy(grid: &Grid<'_, u32>) -> i32 {
+    grid.reduce(
+        0i32,
+        |row, col, grid| {
+            let site = grid.get(row, col).unwrap();
+            let q = site & 1;
+            let mut energy = match site >> 19 {
+                1 => 1 - 2 * q as i32,
+                2 => 2 * q as i32 - 1,
+                _ => 0,
+            };
+            if let Some(east) = grid.get(row, col + 1) {
+                energy += 2 * ((q ^ east ^ (site >> 17)) & 1) as i32 - 1;
+            }
+            if let Some(south) = grid.get(row + 1, col) {
+                energy += 2 * ((q ^ south ^ (site >> 18)) & 1) as i32 - 1;
+            }
+            energy
+        },
+        i32::wrapping_add,
+    )
 }
 
 #[inline(always)]

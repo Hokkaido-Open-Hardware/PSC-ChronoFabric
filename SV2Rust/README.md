@@ -51,7 +51,7 @@ CPU向けの生成では、0番地から始まる初期値指定のないメモ�
 
 ## タイルカーネル
 
-`--tile-replicas N` は、旧状態・近傍・係数を入力ポート、次状態を出力ポートで受け渡す組み合わせモジュールから、再利用できるカーネルを生成する。`--tile-shared-input PORT` で複数の処理要素が共有する入力を指定する。各ポートは32ビット以下、複製後の入出力はそれぞれ64ワード以下。
+`--tile-replicas N` は、旧状態・近傍・係数を入力ポート、次状態を出力ポートで受け渡す組み合わせモジュールから、再利用できるカーネルを生成する。`--tile-shared-input PORT` で複数の処理要素が共有する入力を指定する。各ポートは32ビット以下、複製後の入出力はそれぞれ64ワード以下。同一ファイル内の組み合わせサブモジュールは展開してから複製する。
 
 ```sh
 work=$(mktemp -d "$PWD/tmp/sv2rust-tile.XXXXXX")
@@ -63,6 +63,8 @@ python3 -B SV2Rust/sv2rust.py user_rtl/ising_anneal_matrix/tile_site.sv --top ti
 入力配列は共有ポートをオプション指定順に並べ、その後に各複製の固有入力をモジュールの宣言順に置く。出力も複製順・宣言順になる。`INPUT_PORTS` と `OUTPUT_PORTS` で配列の並びを確認できる。CPU向けは `--mode RV32IM` で `evaluate` を生成する。PLE向けは `TilePle::attach` で命令列を一度ロードし、必要なタイル数だけ `evaluate` を呼ぶ。サイズと境界、初期値、位相間の同期はホストが管理する。
 
 `Layout::line` と `Layout::new` で1次元・2次元の領域とタイル寸法を設定できる。`Grid` は行優先の状態を保持し、`load` と `store` でタイルを転送し、`read` でタイル相対座標のHaloを取得する。`phase` は色分け更新などの独立した書き込みに使う。`phase_to` は前の全状態を読むステンシル向けに別の出力領域を書き換える。両メソッドとも全タイルの処理完了後に戻る。`reduce` でSUM、XOR、MIN、MAXなどを集計する。[Rustランタイム](ple/runtime/tile.rs) · [PLEドライバー](ple/runtime/tile_ple.rs) · [イジングモデルの照合・性能結果](../docs/ising-tile-performance.md)
+
+SDRAM PLEと専用キャッシュを `PLE_TILE_DMA=1` で構成した場合、同じ命令列を `TileDma::attach` でロードできる。`Plan` に配列、行ストライド、タイル、Halo参照、出力先、リダクションを設定し、`execute` で全タイルの完了を待つ。CPUによる領域の初期化と回収にはキャッシュ同期APIを使用する。 [DMA用Rustランタイム](ple/runtime/tile_dma.rs) · [レジスタ仕様と複数SV回路の性能](../docs/tile-dma-performance.md)
 
 ## GPIOシミュレーション
 
@@ -76,6 +78,8 @@ python3 SV2Rust/gpio.py user_rtl/counter/counter.sv --top counter --config SV2Ru
 生成した回路を `circuit` クレート、アダプターを呼び出し側の `mod gpio` として使用する。`Gpio::default()` で生成したインスタンスは、初期クロックレベルをLowとして前回のレベルを保持する。`sample(pins)` は立ち上がりで入力を取得し、1 tick実行して出力ピンの値を返す。他のサンプルでは直前の出力を返す。実ピンのポーリングはPhase 1の測定には含めていない。
 
 ## 性能と照合結果
+
+CPU_V1 と SDRAM 版 PLE 8 PE で、README に掲載したチップ実行例と回路別の評価を再実行した。全結合ニューラルネットの小型版・大型版、一般回路、SNN、イジング、モーター制御の照合条件と測定値を掲載している。 [README掲載SystemVerilogの再実行](../docs/readme-sv-regression.md)
 
 PSC-RV32 V1上で32段（3,632ゲート、512 FF）は983クロック/tick、33段（3,746ゲート、528 FF）は1,007クロック/tickだった。1 GHz仮定でそれぞれ1.0173 MHzと0.9930 MHzに相当する。ホスト比較の8,628時点、V1の6構成198出力が元のRTLと一致した。[全構成の性能・合成規模・メモリ使用量](../README.md#測定結果)
 
