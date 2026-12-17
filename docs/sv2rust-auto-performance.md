@@ -70,6 +70,13 @@
 
 8 PE 搭載時、通常の 20 回路のうち CPU 単体が 15 回路、8 PE が 5 回路で最速だった。モーター制御は 4・8・16・32 軸すべてで 8 PE が最速だった。Tang Nano 20K の 1 PE 構成では、通常回路で PLE を選んだのは `stream_signature` の 1 回路。モーター制御の全軸数では CPU 単体を選んだ。
 
+```mermaid
+pie showData
+    title AUTO の選択内訳（20 回路）
+    "CPU 単体" : 15
+    "PLE 8 PE" : 5
+```
+
 ## 機能検証
 
 | 試験 | 結果 |

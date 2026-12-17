@@ -88,7 +88,15 @@ Tang Nano 20K 向けの構成は、CPU_V1 と 1 PE の SDRAM 版 PLE、8 KiB の
 
 #### Phase 4B の内部メモリ版の性能
 
-図の `clk/tick` は、仮想回路を 1 tick 進めるのに必要な実行基盤のクロック数です。Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[1・2・4・8 PE の比較](docs/evaluation.md#ple-vliw) · [再測定手順](docs/evaluation.md#vliw-reproduction)
+Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[軸数・PE 数ごとの測定表](docs/evaluation.md#ple-vliw) · [再測定手順](docs/evaluation.md#vliw-reproduction)
+
+```mermaid
+xychart-beta
+    title "Phase 4B 内部メモリ版・32 軸モーター制御"
+    x-axis ["CPU 単体", "1 PE", "2 PE", "4 PE", "8 PE"]
+    y-axis "平均 CPU クロック/tick" 0 --> 20000
+    bar [18987.60, 5454, 3230, 2135, 1589]
+```
 
 実行基盤のクロックを 1 GHz と仮定すると、1,589 クロック/tick は約 629.3 kHz の更新周波数に相当します。これは仮定に基づく換算値です。[CPU_V1 単独での性能・合成規模・メモリ使用量](SV2Rust/results/benchmark.md)
 

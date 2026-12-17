@@ -21,6 +21,14 @@ CPU v1 / legacy NPU、100 MHz、実 PSC-OS を起動した RTL シミュレー�
 | NPU tile 64 | 70.644 | 70.684 | 1 |
 | auto → NPU tile 32 | 26.217 | 26.247 | 1 |
 
+```mermaid
+xychart-beta horizontal
+    title "32×32 行列積の推論時間（PSC-OS の RTL シミュレーション）"
+    x-axis ["CPU", "PULP", "NPU tile 4", "NPU tile 16", "NPU tile 32", "NPU tile 64", "AUTO tile 32"]
+    y-axis "推論全体（ms）" 0 --> 180
+    bar [67.970, 32.687, 168.791, 38.879, 26.247, 70.684, 26.247]
+```
+
 整形、ゼロ埋め、OS syscall、入出力コピー、起動・完了待ち、量子化処理を含む。
 演算時間と推論全体は別 invoke で測定した。全モードの全出力が一致した。
 `SA_MAT_MAX=64` は最大許容値であり、32×32 に最適なタイルは 32。

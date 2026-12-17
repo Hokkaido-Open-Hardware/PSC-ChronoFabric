@@ -14,6 +14,17 @@ Intel Core i9-13900HX、Linux x86_64、sv2v 0.0.13、Yosys 0.52、Icarus 12.0、
 
 速度の単位は百万cycles/sec。周辺3回路では両RustビルドがVerilatorを上回り、CPUを含む2回路ではVerilatorの約27〜31%だった。native指定の効果は回路によって異なり、FIFOでは通常releaseの方が速かった。実行時間・ビルド時間・変換時間・最大RSS・生成サイズ・チェックサムを含む全20構成の値は[測定CSV](results.csv)に収録した。
 
+棒は Rust release の速度比で、基準線の 1 倍は Verilator と同じ速度を示す。
+
+```mermaid
+xychart-beta
+    title "ホスト上での Rust release と Verilator の速度比較"
+    x-axis ["UART", "SPI", "FIFO", "CPU", "CPU＋RAM＋UART"]
+    y-axis "Verilator 比（倍）" 0 --> 2.5
+    bar [1.909, 1.906, 1.583, 0.271, 0.275]
+    line [1, 1, 1, 1, 1]
+```
+
 | システム構成の実行系 | 実行時間 ms | 最大RSS KiB | ビルド s | RTL→Rust s | 生成サイズ B |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Icarus | 9798.77 | 8744 | 0.0813 | — | 465478 |

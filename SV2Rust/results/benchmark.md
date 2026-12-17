@@ -8,3 +8,11 @@ target | lanes | gates | LUT4 | FF | state_B | circuit_B | image_B | inst_avg | 
 — | 33 | 3746 | 1628 | 528 | 132 | 140 | 2268 | 434 | 1007 | 1007 | 1007 | 993049
 10000 | 88 | 10016 | 4336 | 1408 | 352 | 360 | 6232 | 1314 | 3399 | 3399 | 3399 | 294204
 100000 | 880 | 100304 | 43408 | 14080 | 3520 | 3528 | 81548 | 17343 | 45305 | 45305 | 45305 | 22073
+
+```mermaid
+xychart-beta
+    title "CPU_V1 simulation cost by circuit size"
+    x-axis "Circuit lanes" ["1", "9", "32", "33", "88", "880"]
+    y-axis "Average CPU cycles/tick" 0 --> 50000
+    bar [82, 212, 983, 1007, 3399, 45305]
+```
