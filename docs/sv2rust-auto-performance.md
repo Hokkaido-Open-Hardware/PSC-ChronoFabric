@@ -71,10 +71,60 @@
 8 PE 搭載時、通常の 20 回路のうち CPU 単体が 15 回路、8 PE が 5 回路で最速だった。モーター制御は 4・8・16・32 軸すべてで 8 PE が最速だった。Tang Nano 20K の 1 PE 構成では、通常回路で PLE を選んだのは `stream_signature` の 1 回路。モーター制御の全軸数では CPU 単体を選んだ。
 
 ```mermaid
+---
+config:
+  themeCSS: "max-width: 530px !important;"
+---
 pie showData
     title AUTO の選択内訳（20 回路）
     "CPU 単体" : 15
     "PLE 8 PE" : 5
+```
+
+### SV 回路ごとのクロック/tick
+
+8 PE・64 KiB 搭載時に AUTO が選んだ候補の測定値を示す。横軸の上限はグラフごとに異なる。
+
+```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
+xychart-beta horizontal
+    title "CPU 単体を選んだ通常回路"
+    x-axis ["alu", "benchmark", "comb", "counter", "edge_detector", "fsm", "half_add", "logic_gate", "lut4", "lut5", "muldiv_pipe", "mux", "neural_network", "parallel_counter", "shift_register"]
+    y-axis "平均 CPU クロック/tick" 0 --> 500
+    bar [141.91, 129.47, 96.62, 108.54, 115.75, 111.61, 89.54, 92.62, 91.62, 79.62, 487.08, 91.54, 273.87, 243.19, 99.54]
+```
+
+```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
+xychart-beta horizontal
+    title "8 PE を選んだ通常回路"
+    x-axis ["image_processor", "random_logic", "sequence_fsm", "sha256", "stream_signature"]
+    y-axis "平均 CPU クロック/tick" 0 --> 1600
+    bar [1079.61, 1079.71, 664.53, 1507.86, 475.62]
+```
+
+```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
+xychart-beta horizontal
+    title "モーター制御（全構成で実行 8 PE）"
+    x-axis ["モーター 4 軸", "モーター 8 軸", "モーター 16 軸", "モーター 32 軸"]
+    y-axis "平均 CPU クロック/tick" 0 --> 12000
+    bar [1563.15, 2983.87, 5822.08, 11503.16]
 ```
 
 ## 機能検証

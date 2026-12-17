@@ -17,6 +17,14 @@ Intel Core i9-13900HX、Linux x86_64、sv2v 0.0.13、Yosys 0.52、Icarus 12.0、
 棒は Rust release の速度比で、基準線の 1 倍は Verilator と同じ速度を示す。
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+    xAxis:
+      labelFontSize: 12
+---
 xychart-beta
     title "ホスト上での Rust release と Verilator の速度比較"
     x-axis ["UART", "SPI", "FIFO", "CPU", "CPU＋RAM＋UART"]

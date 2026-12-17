@@ -17,6 +17,12 @@
 既定の `SUM_GROUP=4` で測定できた構成を示す。1 PE は命令容量を超過した。
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta
     title "大型ニューラルネットの実行構成別の処理時間"
     x-axis ["CPU 単体", "2 PE", "4 PE", "8 PE"]

@@ -10,6 +10,12 @@ target | lanes | gates | LUT4 | FF | state_B | circuit_B | image_B | inst_avg | 
 100000 | 880 | 100304 | 43408 | 14080 | 3520 | 3528 | 81548 | 17343 | 45305 | 45305 | 45305 | 22073
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta
     title "CPU_V1 simulation cost by circuit size"
     x-axis "Circuit lanes" ["1", "9", "32", "33", "88", "880"]

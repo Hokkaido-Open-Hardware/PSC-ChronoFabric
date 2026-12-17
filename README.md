@@ -91,6 +91,12 @@ Tang Nano 20K 向けの構成は、CPU_V1 と 1 PE の SDRAM 版 PLE、8 KiB の
 Phase 4B では CPU_V1 と PLE の RTL シミュレーションで、CPU 側の付帯処理を含む定常時の平均クロック数を測定しました。32 軸構成の CPU 単独（RV32IM）は約 **18,988 クロック/tick**、8 PE 版は **1,589 クロック/tick** で、**11.95 倍**の高速化でした。8 PE 版の内訳は PLE 内部が 590 クロック、CPU 側の付帯処理が 999 クロックです。元の SystemVerilog と照合し、4,096 tick にわたって全出力と全論理状態の一致を確認しました。[軸数・PE 数ごとの測定表](docs/evaluation.md#ple-vliw) · [再測定手順](docs/evaluation.md#vliw-reproduction)
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta
     title "Phase 4B 内部メモリ版・32 軸モーター制御"
     x-axis ["CPU 単体", "1 PE", "2 PE", "4 PE", "8 PE"]

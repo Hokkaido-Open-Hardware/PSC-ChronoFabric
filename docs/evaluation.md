@@ -25,6 +25,12 @@
 棒は CPU 単体（RV32IM）、折れ線は内部メモリ版の VLIW 8 PE。
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta
     title "Phase 4B のモーター軸数別の処理時間"
     x-axis "モーター軸数" ["4", "8", "16", "32"]

@@ -29,6 +29,12 @@ Tang Nano 20K の 1 PE・8 KiB 構成では、4 軸の CPU 単体が 6.57 倍高
 棒はバンク化前、折れ線はバンク化後の SDRAM 版 8 PE。
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta
     title "SDRAM 版 8 PE のバンク化前後"
     x-axis "モーター軸数" ["4", "8", "16", "32"]
@@ -61,6 +67,12 @@ xychart-beta
 | 32 | 37,200.09 | 33,060.95 | 30,754.45 | 11,508.45 |
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta
     title "32 軸モーター制御・8 PE の専用キャッシュ容量比較"
     x-axis ["CPU 単体", "8 KiB", "16 KiB", "64 KiB"]

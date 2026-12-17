@@ -22,6 +22,12 @@ CPU v1 / legacy NPU、100 MHz、実 PSC-OS を起動した RTL シミュレー�
 | auto → NPU tile 32 | 26.217 | 26.247 | 1 |
 
 ```mermaid
+---
+config:
+  xyChart:
+    width: 600
+    height: 430
+---
 xychart-beta horizontal
     title "32×32 行列積の推論時間（PSC-OS の RTL シミュレーション）"
     x-axis ["CPU", "PULP", "NPU tile 4", "NPU tile 16", "NPU tile 32", "NPU tile 64", "AUTO tile 32"]
