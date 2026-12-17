@@ -144,9 +144,9 @@ python3 -B SV2Rust/sv2rust.py user_rtl/sha256/sha256.sv --top sha256 \
 
 ### スパイキングニューラルネットの PLE 実行
 
-10 万ニューロンの評価では、ベアメタルの専用ホストが状態を SDRAM に保持し、32 ニューロンの組み合わせ回路を 8 PE に送る。生成された `start_eval()` と `read_eval_outputs()` の間で、ホストは前のタイルを保存し、チェックサムと発火数を集計する。平均は 8 PE が **5,322,548 CPU クロック／ステップ**、同じタイルの RV32IM 版が **10,773,744 CPU クロック／ステップ**だった。 [SNN の回路と再実行手順](../docs/spiking-neural-network-performance.md)
+8 バンクの SDRAM 版 PLE 8 PE では、ベアメタルの `Stream` API で、SV2Rust が生成した通常の VLIW タイルを連続実行できる。SNN では 32 ニューロン分のタイルを 3,125 個まとめて起動し、PLE 側の SDRAM で現状態と次状態を分けて保持する。10 万ニューロンの RTL シミュレーションでは、更新のみが平均 **2,732,657 CPU クロック／ステップ**、全状態を CPU で回収・集計する場合が **5,181,532 クロック／ステップ**だった。 [Rust API](ple/runtime/stream.rs) · [測定条件と再実行手順](../docs/snn-streaming-performance.md)
 
-汎用の `get_outputs()` は評価結果を回収してから戻る。別途評価した 21 回路の既存ドライバでは、2 PE・8 PE と CPU 単体の計 84 条件で、SNN 向け変更の前後のファームウェアと各 tick のクロック数が一致した。
+従来の SNN ホストは `start_eval()` と `read_eval_outputs()` の間で前のタイルを保存・集計し、平均 **5,322,548 CPU クロック／ステップ**だった。汎用の `get_outputs()` は評価結果を回収してから戻る。既存 21 回路の CPU 単体・PLE 指定を 2 PE・8 PE 構成で再評価した全 84 条件で、変更前後のファームウェアと各 tick のクロック数が一致した。 [従来のタイル処理](../docs/spiking-neural-network-performance.md) · [21 回路の比較 CSV](../docs/snn-streaming-sv-regression.csv)
 
 ## PSC-OS（Rust）のSDカードから実行する
 

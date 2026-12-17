@@ -1,6 +1,6 @@
 # PSC-ChronoFabric のニューラルネット性能
 
-膜電位と発火を更新する LIF リングの結果は、専用の評価ページに掲載した。 [10 万ニューロンのスパイキングニューラルネット](spiking-neural-network-performance.md)
+膜電位と発火を更新する LIF リングの結果は、専用の評価ページに掲載した。 [10 万ニューロンの SNN のストリーミング実行](snn-streaming-performance.md) · [従来のタイル処理](spiking-neural-network-performance.md)
 
 ## 大型版 2 → 16 → 64 → 16 → 2
 

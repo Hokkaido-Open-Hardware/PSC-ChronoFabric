@@ -108,10 +108,12 @@ fn serial_sweep(circuit: &mut Circuit, states: &mut [Tile; TILES],
         circuit.set_inputs(tile_inputs(old, prev, drive));
         *tile = pack_outputs(circuit.get_outputs());
         prev = old[TILE_WORDS - 1] >> 31;
-        if index + 1 == TILES {
-            digest.record_last_tile(tile);
-        } else {
-            digest.record_words(tile);
+        if VERIFY_IN_WINDOW {
+            if index + 1 == TILES {
+                digest.record_last_tile(tile);
+            } else {
+                digest.record_words(tile);
+            }
         }
     }
 }
@@ -154,6 +156,16 @@ extern "C" fn run() -> ! {
     let mut result = [0; 3];
     for command in COMMANDS {
         unsafe { measure(command, &mut result, (&mut circuit as *mut Circuit).cast()); }
+        if !VERIFY_IN_WINDOW && command.reset == 0 {
+            // Keep the output oracle for kernel-only measurement.
+            let states = unsafe { &*addr_of_mut!(STATE) };
+            let mut digest = SweepDigest { hash: HASH_OFFSET, spikes: 0, record_prefix: VALID };
+            for tile in &states[..TILES - 1] {
+                digest.record_words(tile);
+            }
+            digest.record_last_tile(&states[TILES - 1]);
+            result = [0, digest.hash, digest.spikes];
+        }
         for word in result {
             emit(word);
         }

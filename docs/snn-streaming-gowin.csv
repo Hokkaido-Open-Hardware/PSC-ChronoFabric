@@ -1,0 +1,7 @@
+case,pe,cache_kib,features,logic,lut,ff,bsram,constraint_mhz,fmax_mhz,setup_violations,hold_violations,result
+board-1,1,8,0,17006,15174,9440,43,60.0,60.202,0,0,routed
+standalone-1-cache,1,8,0,5292,4801,1893,6,60.002,60.663,0,0,routed
+standalone-8-engine-original,8,0,0,20031,18413,3382,0,60.002,44.446,1909,0,routed; setup failed
+standalone-8-engine-stream,8,0,0,22625,21052,,,60.002,,,,logic capacity exceeded
+standalone-8-engine-combined,8,0,127,25736,23251,,,60.002,,,,logic capacity exceeded
+standalone-8-cache-combined,8,64,127,,,,,60.002,,,,cache bank inferred as 65536 FF; device capacity exceeded

@@ -1,0 +1,13 @@
+case,pe,stream,features,cache_kib,synth,lut,ff,bsram,ram16,cascade_mux,pnr,fmax_mhz
+engine-8-original,8,0,0,0,0,53081,3437,0,0,29949,125,
+engine-8-stream,8,1,0,0,timeout,,,,,,,
+engine-8-replay,8,1,1,0,timeout,,,,,,,
+engine-8-phases,8,1,4,0,timeout,,,,,,,
+engine-8-forward,8,1,8,0,timeout,,,,,,,
+engine-8-allocate,8,1,16,0,timeout,,,,,,,
+engine-8-sparse,8,1,34,0,0,80081,3800,0,0,46954,125,
+engine-8-prefetch,8,1,65,0,timeout,,,,,,,
+engine-8-combined,8,1,127,0,0,73498,4123,15,0,35448,125,
+cache-8-original,8,0,0,64,timeout,,,,,,,
+cache-8-combined,8,1,127,64,timeout,,,,,,,
+cache-1-board,1,0,0,8,0,12214,1953,4,16,5526,timeout,

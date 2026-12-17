@@ -1,5 +1,7 @@
 # Gowin RTL 反映後の SystemVerilog 回帰試験
 
+ストリーミング対応 RTL を反映した後の Tang Nano 20K 向け 1 PE 作業コピーでは、Fmax **60.202 MHz**で配置配線が完了した。通常の SV 実行経路は 21 回路・84 条件で変更前後の各 tick のクロック数が一致した。以下は、それ以前に実施した回帰試験の記録。 [ストリーミング対応後の回帰と資源評価](snn-streaming-performance.md)
+
 2026-12-17。Gowin プロジェクト本体の `src/` に PLE キャッシュ、SDRAM PLE、CPU_V1 の RTL 3 ファイルをコピーした。コピー後にリポジトリ側と SHA-256 が一致することを確認し、同じ RTL で試験した。更新前のファイルは [作業ディレクトリ](../tmp/gowin-sv-suite.YSFGar/backup) に保存した。
 
 | コピーしたファイル | Gowin プロジェクト内のパス |

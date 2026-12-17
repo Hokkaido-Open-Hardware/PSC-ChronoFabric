@@ -412,16 +412,19 @@ module PSC_ONE_RV32_core #(
 
     if (PLE_SDRAM_LANES != 0) begin : sdram_ple
         localparam BANKED_CACHE = PRIVATE_PLE_CACHE && PLE_SDRAM_LANES > 1;
+        localparam STREAMING = BANKED_CACHE && PLE_SDRAM_LANES == 8;
         wire valid, write, ready, line_read, quiescent;
+        wire line_write, allocate_line;
         wire [31:0] addr, wdata, rdata;
-        wire [255:0] rline;
+        wire [255:0] rline, wline;
         wire [PLE_SDRAM_LANES-1:0] lane_valid, lane_ready;
         wire lane_write;
         wire [PLE_SDRAM_LANES*32-1:0] lane_addr, lane_wdata, lane_rdata;
         ple_sdram #(
             .PE_COUNT (PLE_SDRAM_LANES),
             .BASE     (PLE_RAM_BASE),
-            .PARALLEL_MEM (BANKED_CACHE)
+            .PARALLEL_MEM (BANKED_CACHE),
+            .STREAMING (STREAMING)
         ) u_ple (
             .clock     (clock),
             .reset_n   (reset_n),
@@ -439,6 +442,9 @@ module PSC_ONE_RV32_core #(
             .mem_rdata (rdata),
             .mem_rline (rline),
             .mem_line_read (line_read),
+            .mem_line_write (line_write),
+            .mem_line_allocate (allocate_line),
+            .mem_wline (wline),
             .quiescent (quiescent),
             .lane_valid (lane_valid),
             .lane_write (lane_write),
@@ -452,7 +458,8 @@ module PSC_ONE_RV32_core #(
                 ple_banked_cache #(
                     .CACHE_KIB (PLE_CACHE_KIB),
                     .PE_COUNT  (PLE_SDRAM_LANES),
-                    .BASE      (PLE_RAM_BASE)
+                    .BASE      (PLE_RAM_BASE),
+                    .STREAMING (STREAMING)
                 ) u_cache (
                     .clock      (clock),
                     .reset_n    (reset_n),
@@ -460,6 +467,9 @@ module PSC_ONE_RV32_core #(
                     .write      (write),
                     .addr       (addr),
                     .wdata      (wdata),
+                    .line_write (line_write),
+                    .allocate_line (allocate_line),
+                    .wline      (wline),
                     .ready      (ready),
                     .rdata      (rdata),
                     .rline      (rline),

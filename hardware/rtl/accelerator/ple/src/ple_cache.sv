@@ -195,7 +195,8 @@ endmodule
 module ple_banked_cache #(
     parameter integer CACHE_KIB = 4,
     parameter integer PE_COUNT = 8,
-    parameter [31:0] BASE = 32'h0012_0000
+    parameter [31:0] BASE = 32'h0012_0000,
+    parameter STREAMING = 1'b0
 ) (
     input  wire         clock,
     input  wire         reset_n,
@@ -203,6 +204,9 @@ module ple_banked_cache #(
     input  wire         write,
     input  wire [31:0]  addr,
     input  wire [31:0]  wdata,
+    input  wire         line_write,
+    input  wire         allocate_line,
+    input  wire [255:0] wline,
     output wire         ready,
     output wire [31:0]  rdata,
     output wire [255:0] rline,
@@ -224,12 +228,12 @@ module ple_banked_cache #(
     localparam integer INDEX_BITS = $clog2(LINE_COUNT);
     localparam integer BANK_BITS = $clog2(PE_COUNT);
     localparam integer WORDS_PER_BANK = 8 / PE_COUNT;
-    localparam integer OFFSET_BITS = 17;
+    localparam integer OFFSET_BITS = STREAMING ? 19 : 17;
     localparam integer LINE_LOW = INDEX_BITS + 5;
     localparam integer TAG_BITS = OFFSET_BITS - LINE_LOW;
 
     typedef enum logic [2:0] {
-        IDLE, WRITE_REQUEST, WRITE_WAIT, READ_REQUEST, READ_WAIT, SWEEP, FLUSH_RESPONSE
+        IDLE, WRITE_REQUEST, WRITE_WAIT, READ_REQUEST, READ_WAIT, SWEEP, FLUSH_RESPONSE, LINE_STORE
     } cache_state_t;
     cache_state_t state;
     reg [TAG_BITS-1:0] tags [0:LINE_COUNT-1];
@@ -243,7 +247,7 @@ module ple_banked_cache #(
     function automatic [INDEX_BITS-1:0] index_mask(input [TAG_BITS-1:0] tag);
         reg [1:0] folded_tag;
         begin
-            folded_tag = 2'(tag) * 2'd3;
+            folded_tag = (2'(tag) * 2'd3) ^ 2'(tag >> (17 - LINE_LOW));
             index_mask = {folded_tag, {(INDEX_BITS-2){1'b0}}};
         end
     endfunction
@@ -256,6 +260,8 @@ module ple_banked_cache #(
     wire scalar_hit = valid_lines[scalar_index] && tags[scalar_index] == scalar_tag;
     wire idle = state == IDLE && !flush;
     wire fill = state == READ_WAIT && axi_ready;
+    wire full_store = STREAMING && valid && write && line_write;
+    wire store_fill = STREAMING && state == LINE_STORE;
     wire [INDEX_BITS-1:0] line_index = state == IDLE ? scalar_index : transfer_index;
     wire [INDEX_BITS-1:0] request_index [0:PE_COUNT-1];
     wire [TAG_BITS-1:0] request_tag [0:PE_COUNT-1];
@@ -266,7 +272,7 @@ module ple_banked_cache #(
     reg [INDEX_BITS-1:0] miss_index;
     reg [TAG_BITS-1:0] miss_tag;
 
-    assign ready = idle && valid && scalar_hit;
+    assign ready = (idle && valid && scalar_hit) || store_fill;
     assign rdata = rline[32*scalar_word +: 32];
     assign flush_done = state == FLUSH_RESPONSE;
     assign axi_valid = state == READ_REQUEST || state == WRITE_REQUEST;
@@ -310,7 +316,7 @@ module ple_banked_cache #(
         always @* begin
             bank_index = scalar_index;
             bank_word = scalar_word;
-            bank_write = ready && write && scalar_word[BANK_BITS-1:0] == BANK_BITS'(b);
+            bank_write = ready && write && !full_store && scalar_word[BANK_BITS-1:0] == BANK_BITS'(b);
             bank_wdata = wdata;
             for (integer i = 0; i < PE_COUNT; i++) begin
                 if (lane_ready[i] && request_word[i][BANK_BITS-1:0] == BANK_BITS'(b)) begin
@@ -327,8 +333,12 @@ module ple_banked_cache #(
             localparam integer LINE_WORD = j*PE_COUNT + b;
             assign rline[32*LINE_WORD +: 32] = line_data[32*j +: 32];
             always @(posedge clock) begin
-                if (fill)
+                if (store_fill)
+                    words[refill_index][32*j +: 32] <= wline[32*LINE_WORD +: 32];
+                else if (fill)
                     words[refill_index][32*j +: 32] <= axi_rdata[32*LINE_WORD +: 32];
+                else if (full_store && ready)
+                    words[scalar_index][32*j +: 32] <= wline[32*LINE_WORD +: 32];
                 else if (bank_write && word_in_bank == 3'(j))
                     words[bank_index][32*j +: 32] <= bank_wdata;
             end
@@ -367,7 +377,8 @@ module ple_banked_cache #(
                 end else if (miss) begin
                     refill_index <= miss_index;
                     refill_tag <= miss_tag;
-                    state <= dirty_lines[miss_index] ? WRITE_REQUEST : READ_REQUEST;
+                    state <= dirty_lines[miss_index] ? WRITE_REQUEST :
+                             full_store && allocate_line ? LINE_STORE : READ_REQUEST;
                 end else begin
                     if (ready && write) dirty_lines[scalar_index] <= 1;
                     for (integer i = 0; i < PE_COUNT; i++)
@@ -376,12 +387,18 @@ module ple_banked_cache #(
                 WRITE_REQUEST: state <= WRITE_WAIT;
                 WRITE_WAIT: if (axi_ready) begin
                     dirty_lines[transfer_index] <= 0;
-                    state <= sweeping ? SWEEP : READ_REQUEST;
+                    state <= sweeping ? SWEEP : full_store && allocate_line ? LINE_STORE : READ_REQUEST;
                 end
                 READ_REQUEST: state <= READ_WAIT;
                 READ_WAIT: if (fill) begin
                     tags[refill_index] <= refill_tag;
                     valid_lines[refill_index] <= 1;
+                    state <= IDLE;
+                end
+                LINE_STORE: begin
+                    tags[refill_index] <= refill_tag;
+                    valid_lines[refill_index] <= 1;
+                    dirty_lines[refill_index] <= 1;
                     state <= IDLE;
                 end
                 SWEEP: if (dirty_lines[sweep_index]) begin

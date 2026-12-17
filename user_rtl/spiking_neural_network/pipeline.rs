@@ -15,11 +15,15 @@ fn pipelined_sweep(circuit: &mut Circuit, states: &mut [Tile; TILES],
         // Commit the previous tile while the PLE evaluates the next one.
         let updated = pack_outputs(previous_result);
         states[index - 1] = updated;
-        digest.record_words(&updated);
+        if VERIFY_IN_WINDOW {
+            digest.record_words(&updated);
+        }
         prev = old[TILE_WORDS - 1] >> 31;
     }
 
     let updated = pack_outputs(circuit.read_eval_outputs());
     states[TILES - 1] = updated;
-    digest.record_last_tile(&updated);
+    if VERIFY_IN_WINDOW {
+        digest.record_last_tile(&updated);
+    }
 }

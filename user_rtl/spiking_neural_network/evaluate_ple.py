@@ -33,7 +33,7 @@ fn sweep(circuit: &mut Circuit, states: &mut [Tile; TILES],
 '''
 
 
-def build_firmware(work, neurons, summaries, active, *, compare_pipeline=False):
+def build_firmware(work, neurons, summaries, active, *, compare_pipeline=False, verify_in_window=True):
     work.mkdir()
     model = compile_model(TILE, TILE.stem, {}, mode='PLE' if active else 'RV32IM',
                           ple_lanes=HARDWARE_PE if active else 0, ple_active_lanes=active or None,
@@ -47,6 +47,7 @@ def build_firmware(work, neurons, summaries, active, *, compare_pipeline=False):
     (work / 'circuit.rs').write_text(model.rust())
     constructor = 'unsafe { Circuit::attach() }' if active else 'Circuit::default()'
     backend = f'fn open_tile() -> Circuit {{ {constructor} }}\n'
+    backend += f'const VERIFY_IN_WINDOW: bool = {str(verify_in_window).lower()};\n'
     if active:
         copyfile(HERE / 'pipeline.rs', work / 'pipeline.rs')
         backend += 'include!("pipeline.rs");\n'

@@ -50,9 +50,10 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 - **SDRAM 版の CPU・PLE 比較**では、搭載 1・2・4・8 PE と実行 PE 数を分けて評価し、測定できた 306 条件で SystemVerilog の参照出力と一致しました。モーター 32 軸の 8 PE は **11,503.16 CPU クロック/tick**、同じ測定の CPU 単体は **37,597.73 CPU クロック/tick** でした。 [回路別の結果](docs/sv2rust-auto-performance.md) · [PE ごとのバンク化の効果](docs/ple-banked-cache-performance.md)
 - **大型ニューラルネット**では、固定 ±1 重みの全結合回路 **2 → 16 → 64 → 16 → 2** を測定しました。Rust 版 PSC-OS を起動した RTL シミュレーションでは、CPU 単体が **47,354.45 CPU クロック/tick**、8 PE が **13,661.16 CPU クロック/tick（3.47 倍）** でした。CPU 版と PLE 版の全 64 tick が参照出力と一致しました。 [CPU 単体・1/2/4/8 PE の比較](docs/neural-network-performance.md)
-- **スパイキングニューラルネット（SNN）**では、10 万ニューロンを 32 個ずつに分け、PLE が次のタイルを計算する間に CPU が前のタイルを保存・集計します。CPU_V1 のベアメタル RTL シミュレーションでは、8 PE で全ニューロンの更新が平均 **5,322,548 CPU クロック／ステップ**でした。改良前の 8 PE から **57.2% 短縮**し、同じ処理を行う CPU 単体に対して **2.02 倍**の処理速度でした。 [SNN の測定条件と再実行手順](docs/spiking-neural-network-performance.md)
+- **スパイキングニューラルネット（SNN）**では、CPU_V1 と SDRAM 版 PLE 8 PE の RTL シミュレーションで、10 万ニューロンの状態を PLE 側に保持し、1 ステップの起動を **3,125 回から 1 回**にまとめました。更新のみでは平均 **2,732,657 CPU クロック／ステップ**で、同じ計測区間の CPU 単体の **2.83 倍**でした。毎ステップ全状態を CPU に回収・集計する場合は **5,181,532 クロック**で、従来の **5,322,548 クロック**から **2.6% 短縮**しました。既存の SV 21 回路は、通常の実行経路で再評価した全 84 条件で各 tick のクロック数が一致しました。 [SNN の測定条件と再実行手順](docs/snn-streaming-performance.md) · [従来のタイル処理の評価](docs/spiking-neural-network-performance.md)
 - **実機**では、Tang Nano 20K 上で CPU_V1 が **60 MHz** の設定で動作しています。Rust 版 PSC-OS で算術・論理演算回路（ALU）を 32 tick 実行し、正常終了を確認しました。このときの処理時間は平均 **703.28 CPU クロック/tick** で、更新周波数に換算すると **85.31 kHz** です。SD カード内のファイルを一覧表示する `fat32_ls` も、試験版 `test_1.8.2` で正常動作が報告されています。[`fabric_run` の実機ログ](#psc-os-での-fabric_run-実機ログ) · [Tang Nano 20K のクロック設定](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [FAT32 一覧表示の実機確認](docs/evaluation.md#fat32-ls)
 - **実行幅切り替え対応後の SD ブート構成**は、Tang Nano 20K 向けの作業コピーで Logic **16,983 / 20,736**、BSRAM **43 / 46** を使用しました。CPU の 60 MHz 制約で、セットアップ・ホールド違反はともに 0 件です。 [配置配線結果](#tang-nano-20k-の配置配線結果)
+- **ストリーミング対応 RTL を反映した Gowin プロジェクト**は、Tang Nano 20K の 1 PE 構成で合成・配置配線を完了しました。CPU の Fmax は **60.202 MHz**で、60 MHz 制約に対するセットアップ・ホールド違反はともに 0 件です。ストリーミングを使う 8 PE 構成は同デバイスの資源上限を超過しました。 [Gowin の資源・タイミング結果](docs/snn-streaming-gowin.csv)
 
 ## 7. 想定される応用分野
 
@@ -245,4 +246,4 @@ make -f Makefile.psc_fpga elf_FPGA SV_FILE=alu APP_NAME=ALU CPU_CLOCK_HZ=6000000
 | CPU、メモリ、周辺回路の構成 | [CPU_V1](hardware/rtl/soc/cpu_v1/README.md) · [SDRAM 版 PLE](docs/evaluation.md#ple-sdram) |
 | OS のビルドとアプリの実行 | [Rust 版 PSC-OS](software/os_rust/README.md) · [C 版 PSC-OS](software/os/README.md) |
 | 変換できる回路と検証方法 | [回路例](user_rtl/) · [SV2Rust ガイド](SV2Rust/README.md) |
-| 回路ごとの性能 | [CPU・PE 自動選択](docs/sv2rust-auto-performance.md) · [全結合ニューラルネット](docs/neural-network-performance.md) · [スパイキングニューラルネット](docs/spiking-neural-network-performance.md) · [バンク化キャッシュ](docs/ple-banked-cache-performance.md) · [評価結果の一覧](docs/evaluation.md) · [ホスト上での比較](SV2Rust/practical/README.md) |
+| 回路ごとの性能 | [CPU・PE 自動選択](docs/sv2rust-auto-performance.md) · [全結合ニューラルネット](docs/neural-network-performance.md) · [SNN のストリーミング実行](docs/snn-streaming-performance.md) · [バンク化キャッシュ](docs/ple-banked-cache-performance.md) · [評価結果の一覧](docs/evaluation.md) · [ホスト上での比較](SV2Rust/practical/README.md) |

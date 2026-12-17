@@ -4,12 +4,16 @@ module banked_cache #(parameter integer PE_COUNT = 8);
     localparam [31:0] OTHER_LINE = BASE + 32;
     // With a 1 KiB cache, tag 1 folds into the upper two index bits.
     localparam [31:0] ALIAS_LINE = BASE + 1024 + 24*32;
+    localparam [31:0] STREAM_A = BASE + 32'h20000;
+    localparam [31:0] STREAM_B = BASE + 32'h40000 + 24*32;
 
     reg clock = 0;
     always #5 clock = !clock;
     reg reset_n = 0;
     reg valid = 0, write = 0, flush = 0;
     reg [31:0] addr = 0, wdata = 0;
+    reg line_write = 0, allocate_line = 0;
+    reg [255:0] wline = 0;
     wire ready, flush_done;
     wire [31:0] rdata;
     wire [255:0] rline;
@@ -23,15 +27,15 @@ module banked_cache #(parameter integer PE_COUNT = 8);
     wire [255:0] axi_wdata;
     reg axi_ready = 0;
     reg [255:0] axi_rdata;
-    reg [255:0] memory [0:63];
+    reg [255:0] memory [0:16383];
     integer reads = 0, writes = 0;
 
-    ple_banked_cache #(.CACHE_KIB(1), .PE_COUNT(PE_COUNT), .BASE(BASE)) dut (.*);
+    ple_banked_cache #(.CACHE_KIB(1), .PE_COUNT(PE_COUNT), .BASE(BASE), .STREAMING(1)) dut (.*);
 
     always @(posedge clock) begin
         axi_ready <= axi_valid;
         if (axi_valid) begin
-            if (axi_addr < BASE || axi_addr >= BASE + 2048 || axi_addr[4:0] != 0)
+            if (axi_addr < BASE || axi_addr >= BASE + 32'h80000 || axi_addr[4:0] != 0)
                 $fatal(1, "unexpected line address %h", axi_addr);
             if (axi_write) begin
                 memory[(axi_addr-BASE)/32] <= axi_wdata;
@@ -54,6 +58,20 @@ module banked_cache #(parameter integer PE_COUNT = 8);
             $fatal(1, "scalar address=%h data=%h expected=%h", address, rdata, data);
         @(negedge clock);
         valid = 0;
+    endtask
+
+    task automatic store_line(input [31:0] address, input [31:0] value, input bit no_refill);
+        @(negedge clock);
+        line_write = 1;
+        allocate_line = no_refill;
+        wline = {8{value}};
+        valid = 1;
+        write = 1;
+        addr = address;
+        do @(posedge clock); while (!ready);
+        @(negedge clock);
+        valid = 0;
+        line_write = 0;
     endtask
 
     initial begin
@@ -131,6 +149,19 @@ module banked_cache #(parameter integer PE_COUNT = 8);
         memory[(ALIAS_LINE-BASE)/32][31:0] = 1001;
         scalar(0, ALIAS_LINE, 1001);
         if (reads != 6) $fatal(1, "refill count %d", reads);
+
+        // Two lines in the expanded SDRAM window fold to the same index.
+        // A full overwrite must publish the victim and skip the target read.
+        store_line(STREAM_A, 32'h1234, 1);
+        store_line(STREAM_A, 32'h5678, 1);
+        store_line(STREAM_B, 32'habcd, 1);
+        if (reads != 6 || writes != 3 || memory[(STREAM_A-BASE)/32] !== {8{32'h5678}})
+            $fatal(1, "full-line allocation or high-bit dirty eviction");
+        scalar(0, STREAM_B + 28, 32'habcd);
+        store_line(STREAM_A, 32'hbeef, 0);
+        if (reads != 7 || writes != 4 || memory[(STREAM_B-BASE)/32] !== {8{32'habcd}})
+            $fatal(1, "read-for-ownership path or physical high-bit tag");
+        scalar(0, STREAM_A + 28, 32'hbeef);
         $display("PASS banked PLE cache, %0d PEs", PE_COUNT);
         $finish;
     end

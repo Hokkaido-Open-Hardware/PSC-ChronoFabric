@@ -2,7 +2,8 @@
 
 | 評価 | 実行環境 |
 | --- | --- |
-| [10 万ニューロンの SNN](spiking-neural-network-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。CPU 単体との比較と他の 21 回路への影響を評価 |
+| [10 万ニューロンの SNN のストリーミング実行](snn-streaming-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。状態常駐、発火率別の性能、他の 21 回路の回帰、Gowin の資源評価 |
+| [SNN の従来のタイル処理](spiking-neural-network-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。CPU がタイルごとに状態を転送する構成 |
 | [Phase 4B の VLIW 性能](#ple-vliw) | CPU_V1 と内部メモリ版 PLE の RTL シミュレーション |
 | [Tang Nano 20K の合成・配置配線](#tang-nano-20k) | Gowin EDA の資源集計と静的タイミング解析 |
 | [外部クロックと GPIO の検証](#gpio-counter) | CPU_V1 を搭載したチップの RTL シミュレーション |

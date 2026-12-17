@@ -16,14 +16,29 @@ module chip_tb;
     `define PLE `SOC.u_rv_core_axi.sdram_ple.u_ple
     `define CACHE `SOC.u_rv_core_axi.sdram_ple.private_cache.banked.u_cache
     // ple_sdram states. Keep these in the simulation monitor only.
-    localparam [4:0] FETCH_TAG = 8, FETCH_CODE = 9, EXEC = 17,
+    localparam [5:0] FETCH_TAG = 8, FETCH_CODE = 9, EXEC = 17,
                      BUNDLE_A = 24, BUNDLE_B = 25, BUNDLE_C = 26,
-                     BUNDLE_STATE = 27, BUNDLE_STORE = 28;
+                     BUNDLE_STATE = 27, BUNDLE_STORE = 28, STREAM_PREV = 29,
+                     STREAM_INPUT = 30, STREAM_REPLAY = 32,
+                     STREAM_WRITE = 33, STREAM_ZERO_CHECK = 34;
     int unsigned first_ple_cycles, first_ple_retired;
     int unsigned host_input, host_output, between_tiles;
     int unsigned fetch_cycles, operand_cycles, store_cycles, exec_cycles, control_cycles;
     int unsigned cache_read_lines, cache_write_lines, cache_service, bank_retry;
     int unsigned mmio_in_words, mmio_out_words, mmio_starts;
+    int unsigned first_active, first_skipped, requests, hits, tick_number;
+    bit scalar_pending;
+    bit [7:0] pending_lanes;
+    int expected_file, expected_neurons, observed_tiles;
+    string expected_path;
+    logic [255:0] observed;
+    logic [7:0] expected_byte;
+    initial if ($value$plusargs("STATE_EXPECTED=%s", expected_path)) begin
+        if (!$value$plusargs("NEURONS=%d", expected_neurons))
+            $fatal(1, "STATE_EXPECTED requires NEURONS");
+        expected_file = $fopen(expected_path, "r");
+        if (!expected_file) $fatal(1, "cannot open reference state");
+    end
     typedef enum logic [1:0] {TILE_GAP, TILE_INPUT, TILE_OUTPUT} tile_phase_t;
     tile_phase_t tile_phase;
     wire ple_mmio = `HOST.ple_valid && `HOST.ple_ready;
@@ -57,29 +72,57 @@ module chip_tb;
         if (measuring) begin
             if (`PLE.busy) begin
                 case (`PLE.phase)
-                    FETCH_TAG, FETCH_CODE: fetch_cycles++;
-                    BUNDLE_A, BUNDLE_B, BUNDLE_C, BUNDLE_STATE: operand_cycles++;
-                    BUNDLE_STORE: store_cycles++;
+                    FETCH_TAG, FETCH_CODE, STREAM_REPLAY: fetch_cycles++;
+                    BUNDLE_A, BUNDLE_B, BUNDLE_C, BUNDLE_STATE, STREAM_PREV, STREAM_INPUT:
+                        operand_cycles++;
+                    BUNDLE_STORE, STREAM_WRITE, STREAM_ZERO_CHECK: store_cycles++;
                     EXEC: exec_cycles++;
                     default: control_cycles++;
                 endcase
                 if (!`CACHE.idle) cache_service++;
                 if (`CACHE.idle && !`CACHE.valid && |(`CACHE.request_hit & ~`CACHE.lane_ready)) bank_retry++;
-                if (`CACHE.fill) cache_read_lines++;
-                if (`CACHE.axi_write && `CACHE.axi_ready) cache_write_lines++;
             end else if (input_start || tile_phase == TILE_INPUT) host_input++;
             else if (tile_phase == TILE_OUTPUT) host_output++;
             else between_tiles++;
+            if (`CACHE.fill) cache_read_lines++;
+            if (`CACHE.axi_write && `CACHE.axi_ready) cache_write_lines++;
 
             if (ple_mmio) begin
                 case ({`HOST.ple_rw, `HOST.ple_addr[7:0]})
                     {1'b1, 8'd24}: tile_phase = TILE_INPUT;
                     {1'b1, 8'd28}: mmio_in_words++;
-                    {1'b1, 8'd20}: begin tile_phase = TILE_OUTPUT; mmio_starts++; end
+                    {1'b1, 8'd20}, {1'b1, 8'd164}: begin tile_phase = TILE_OUTPUT; mmio_starts++; end
                     {1'b0, 8'd36}: mmio_out_words++;
-                    {1'b0, 8'd16}: if (!`PLE.busy && !`PLE.queued) tile_phase = TILE_GAP;
+                    {1'b0, 8'd16}, {1'b0, 8'd180}:
+                        if (!`PLE.busy && !`PLE.queued) tile_phase = TILE_GAP;
                     default: ;
                 endcase
+            end
+            if (`CACHE.valid && !scalar_pending) begin
+                requests++;
+                if (`CACHE.scalar_hit) hits++;
+            end
+            scalar_pending = `CACHE.valid && !`CACHE.ready;
+            for (int i = 0; i < 8; i++) begin
+                if (`CACHE.lane_valid[i] && !pending_lanes[i]) begin
+                    requests++;
+                    if (`CACHE.request_hit[i]) hits++;
+                end
+                pending_lanes[i] = `CACHE.lane_valid[i] && !`CACHE.lane_ready[i];
+            end
+            if (expected_file && `PLE.stream && `PLE.mem_done &&
+                (`PLE.phase == STREAM_WRITE ||
+                 (`PLE.phase == STREAM_ZERO_CHECK && `PLE.mem_rline == 0))) begin
+                if (int'(`PLE.stream_tile) != observed_tiles)
+                    $fatal(1, "missing, repeated or out-of-order stream tile");
+                observed = `PLE.phase == STREAM_WRITE ? `PLE.mem_wline : `PLE.mem_rline;
+                for (int i = 0; i < 32 && 32*observed_tiles+i < expected_neurons; i++) begin
+                    if ($fscanf(expected_file, "%h", expected_byte) != 1 ||
+                        observed[8*i +: 8] !== expected_byte)
+                        $fatal(1, "stream window %0d neuron %0d expected %h got %h",
+                               tick_number, 32*observed_tiles+i, expected_byte, observed[8*i +: 8]);
+                end
+                observed_tiles++;
             end
         end
 `endif
@@ -108,6 +151,13 @@ module chip_tb;
                 mmio_in_words = 0;
                 mmio_out_words = 0;
                 mmio_starts = 0;
+                scalar_pending = 0;
+                pending_lanes = 0;
+                requests = 0;
+                hits = 0;
+                observed_tiles = 0;
+                first_active = `PLE.active;
+                first_skipped = `PLE.stream_skipped;
 `endif
             end
             if (pc == end_pc) begin
@@ -124,6 +174,11 @@ module chip_tb;
                          host_input, host_output, between_tiles, fetch_cycles, operand_cycles,
                          store_cycles, exec_cycles, control_cycles, cache_read_lines, cache_write_lines,
                          cache_service, bank_retry, mmio_in_words, mmio_out_words, mmio_starts);
+                $display("DETAIL %0d %0d %0d %0d", requests, hits,
+                         `PLE.active - first_active, `PLE.stream_skipped - first_skipped);
+                if (expected_file && tick_number != 0 && observed_tiles != (expected_neurons+31)/32)
+                    $fatal(1, "incomplete stream state");
+                tick_number++;
 `endif
             end
             retired++;

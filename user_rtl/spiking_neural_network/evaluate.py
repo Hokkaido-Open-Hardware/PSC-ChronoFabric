@@ -146,13 +146,13 @@ def build_chip(work, *, enable_ple=False):
     return work / 'obj/Vchip_tb'
 
 
-def run_chip(sim, work, report_words):
+def run_chip(sim, work, report_words, *, extra=()):
     symbols = subprocess.check_output(['riscv64-unknown-elf-nm', 'fw'], cwd=work, text=True)
     marker = {label: re.search(rf'^(\w+) T tick_{label}$', symbols, re.M)[1] for label in ('begin', 'end')}
     with (work / 'cpu.log').open('w') as trace:
         subprocess.run([sim, f'+IMAGE={work / "fw.mem"}', '+BEGIN=' + marker['begin'],
                         '+END=' + marker['end'], '+MAX_CYCLES=1000000000',
-                        f'+REPORT_WORDS={report_words}'], cwd=ROOT / 'hardware/sim', stdout=trace,
+                        f'+REPORT_WORDS={report_words}', *extra], cwd=ROOT / 'hardware/sim', stdout=trace,
                        stderr=subprocess.STDOUT, check=True)
     log = (work / 'cpu.log').read_text()
     observed = [int(word, 16) for word in re.findall(r'^OUT (\w+)$', log, re.M)]
