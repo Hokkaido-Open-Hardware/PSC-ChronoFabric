@@ -312,7 +312,7 @@ def pair_issue(code):
     return packed
 
 class PleModel(Model):
-    def __init__(self,module,code_depth=512,state_depth=512,lanes=0,*,active_lanes=None):
+    def __init__(self,module,code_depth=512,state_depth=512,lanes=0,*,active_lanes=None,eval_only=False):
         if lanes not in (0,1,2,4,8):
             raise ValueError("invalid issue width")
         if active_lanes is not None and (active_lanes not in (1,2,4,8) or active_lanes > lanes):
@@ -353,7 +353,8 @@ class PleModel(Model):
                 self.input_order=list(self.inputs)
                 if max(len(self.inputs),len(self.outputs))>64:
                     raise CapacityError('more than 64 ports')
-                self.code=Graph(self).lower('tick')
+                if not eval_only:
+                    self.code=Graph(self).lower('tick')
                 self.eval_pc=len(self.code)//(self.lanes or 1)
                 self.code+=Graph(self).lower('eval')
                 if self.async_resets:
@@ -362,11 +363,11 @@ class PleModel(Model):
             if len(self.code)>code_depth*(self.lanes or 1) or (self.words if self.seeds else self.ram_words)>state_depth:
                 raise CapacityError('program/state capacity exceeded')
         except Pressure:
-            self.__init__(module,code_depth,state_depth)
+            self.__init__(module,code_depth,state_depth,eval_only=eval_only)
             self.scalar_reason='register pressure'
         except CapacityError as exc:
             if self.lanes:
-                self.__init__(module,code_depth,state_depth)
+                self.__init__(module,code_depth,state_depth,eval_only=eval_only)
                 self.scalar_reason=str(exc)
                 return
             self.fallback=str(exc)
@@ -435,14 +436,13 @@ class PleModel(Model):
         if self.active_lanes < self.hardware_lanes:
             guard += f'assert!(read(140)==1 && read(8)=={self.hardware_lanes});'
             configure = f'write(136,{self.active_lanes}); assert!(read(136)=={self.active_lanes});'
-        lines=[*self.port_declarations(),RUNTIME.read_text().replace('write(40, 0);','write(40, 0x80000000);')
-               if self.lanes else RUNTIME.read_text(),
+        lines=[*self.port_declarations(),RUNTIME.read_text(),
                f'const CODE:[u64;{len(self.code)}]={self.code};',
                f'const SEEDS:[u32;{len(self.seeds)}]={self.seeds};',
                'pub struct Circuit { _private: core::marker::PhantomData<*mut ()> }','impl Circuit {',
                '/// Caller must exclusively own the PLE MMIO device until this handle is dropped.',
                'pub unsafe fn attach() -> Self { let mut s=Self{_private:core::marker::PhantomData}; s.reset(); s }',
-               f'pub fn reset(&mut self) {{ {guard} install(&CODE,{self.words},&SEEDS); {configure} self.set_inputs(Inputs::default()); }}',
+               f'pub fn reset(&mut self) {{ {guard} install(&CODE,{self.words},&SEEDS,{str(bool(self.lanes)).lower()}); {configure} self.set_inputs(Inputs::default()); }}',
                'pub fn set_inputs(&mut self, v:Inputs) {write(24,0);']
         for n in self.input_order:
             lines.append(f'write(28,v.p_{n} & {2**len(self.inputs[n])-1});')

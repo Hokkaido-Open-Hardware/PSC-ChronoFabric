@@ -24,7 +24,7 @@ from phase3 import samples, simulate
 from sim import ROOT, rtl_sources
 
 
-def build_simulator(work, target):
+def build_simulator(work, target, testbench=None):
     directory = work / f'pe{target.physical_pe}-cache{target.ple_cache_kib}'
     directory.mkdir()
     rtl = ROOT / 'hardware/rtl'
@@ -34,7 +34,7 @@ def build_simulator(work, target):
                *sorted(cache.glob('cache_dma_controller*.sv')), *sorted(cache.glob('dm*.v')),
                *sorted((rtl / 'accelerator/ple/src').glob('*.sv')),
                *sorted((rtl / 'soc/npu/src').glob('*.sv')), *sorted((rtl / 'soc/npu/src').glob('*.v')),
-               HERE / 'cache_tb.sv']
+               testbench or (HERE / 'cache_tb.sv')]
     with (directory / 'compile.log').open('w') as log:
         sp.run(['verilator', '--binary', '--timing', '-Wno-fatal', '-j', '3',
                 '--top-module', 'v1_tb', '--Mdir', directory / 'obj',

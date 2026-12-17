@@ -36,6 +36,37 @@ class Workspace(unittest.TestCase):
 
 
 class CompilerTests(Workspace):
+    def test_explicit_tile_ports(self):
+        source = self.work / 'explicit_tile.sv'
+        source.write_text('''module explicit_tile(input [3:0] old, delta,
+            output [3:0] next_value, output [3:0] observed);
+            assign next_value = old + delta;
+            assign observed = old;
+        endmodule
+''')
+        kwargs = dict(tile_replicas=2, tile_shared=('delta',))
+        cpu = compile_model(source, 'explicit_tile', {}, **kwargs)
+        self.assertEqual(list(cpu.model.inputs), ['s_delta', 'l0_old', 'l1_old'])
+        self.assertEqual(list(cpu.model.outputs),
+                         ['l0_next_value', 'l0_observed', 'l1_next_value', 'l1_observed'])
+        (self.work / 'tile_probe.rs').write_text(cpu.rust().replace('#![no_std]', '') + '''
+fn main() {
+    assert_eq!(evaluate(&[0x13, 14, 0x28]), [1, 14, 11, 8]);
+}
+''')
+        subprocess.run(['rustc', '--edition=2021', 'tile_probe.rs'], cwd=self.work, check=True)
+        subprocess.run(['./tile_probe'], cwd=self.work, check=True)
+        for pe in (1, 2, 4, 8):
+            ple = compile_model(source, 'explicit_tile', {}, 'PLE', ple_lanes=pe, **kwargs)
+            self.assertGreater(ple.rows, 0)
+            self.assertLessEqual(ple.rows, 1024)
+        with self.assertRaisesRegex(ValueError, 'combinational ports'):
+            compile_model(ROOT / 'user_rtl/counter/counter.sv', 'counter', {}, tile_replicas=1)
+        with self.assertRaisesRegex(ValueError, 'exceeds 64'):
+            compile_model(source, 'explicit_tile', {}, tile_replicas=33)
+        with self.assertRaisesRegex(ValueError, 'shared tile ports must be inputs'):
+            compile_model(source, 'explicit_tile', {}, tile_replicas=1, tile_shared=('next_value',))
+
     def test_auto_selects_measured_active_width(self):
         source = ROOT / 'user_rtl/counter/counter.sv'
         module = elaborate(source, 'counter', {}, self.work)

@@ -65,7 +65,7 @@ def advance(state):
     return ((state << 1) | feedback) & 0xffff
 
 
-def oracle(rows, height, width, dwell):
+def oracle(rows, height, width, dwell, *, include_state=False):
     """Evaluate the signed Hamiltonian on a graph of undirected bonds."""
     sites = height * width
     coords = list(product(range(height), range(width)))
@@ -111,11 +111,16 @@ def oracle(rows, height, width, dwell):
                       for a, b, bit in bonds)
         energy -= sum(spin * (0, 1, -1, 0)[data >> 2] for spin, data in zip(spins, cfg))
         address = row['read_index']
-        yield dict(busy=int(steps is not None and steps < limit), done=int(steps == limit),
-                   temperature_level=max(0, 7 - (steps or 0) // (2 * dwell)),
-                   color_phase=(steps or 0) % 2, sweep_count=(steps or 0) // 2,
-                   energy=energy & 0xffffffff, spin_up_count=spins.count(1),
-                   spin_read=int(address < sites and spins[address] == 1))
+        result = dict(busy=int(steps is not None and steps < limit), done=int(steps == limit),
+                      temperature_level=max(0, 7 - (steps or 0) // (2 * dwell)),
+                      color_phase=(steps or 0) % 2, sweep_count=(steps or 0) // 2,
+                      energy=energy & 0xffffffff, spin_up_count=spins.count(1),
+                      spin_read=int(address < sites and spins[address] == 1))
+        if include_state:
+            yield result, tuple((config << 17) | (state << 1) | (spin == 1)
+                                for config, state, spin in zip(cfg, states, spins))
+        else:
+            yield result
 
 
 def default_ground_energy(height, width):

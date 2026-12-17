@@ -65,7 +65,7 @@ def lower_returns(source):
     return re.sub(r'\bfunction\b.*?\bendfunction\b', lower, source, flags=re.S)
 
 
-def elaborate(path, top, params, work):
+def elaborate(path, top, params, work, *, timeout=None):
     if not re.fullmatch(IDENT, top) or any(not re.fullmatch(IDENT, k) for k in params):
         raise ValueError('invalid top or parameter name')
     source = Path(path).read_text()
@@ -83,7 +83,8 @@ def elaborate(path, top, params, work):
               f'proc -norom; check -assert; {cleanup} '
               'opt_expr -mux_undef -mux_bool -fine t:$memwr_v2 %ci*; '
               'memory_collect; opt_clean t:$mem_v2 %m; write_json model.json')
-    run = subprocess.run(['yosys', '-Qq', '-p', script], cwd=work, capture_output=True, text=True)
+    run = subprocess.run(['yosys', '-Qq', '-p', script], cwd=work, capture_output=True,
+                         text=True, timeout=timeout)
     if run.returncode or run.stderr.strip():
         raise ValueError(run.stderr.strip() or 'Yosys failed')
     return json.loads((work / 'model.json').read_text())['modules'][top]
@@ -427,9 +428,20 @@ class Model:
 
 def compile_model(path, top, params, mode='RV32IM', stage='D', *, ple_code_depth=512,
                   ple_state_depth=512, ple_lanes=0, ple_active_lanes=None,
-                  ple_cache_kib=0, i_cache_kib=8, d_cache_kib=4, profile=None):
+                  ple_cache_kib=0, i_cache_kib=8, d_cache_kib=4, profile=None,
+                  tile_replicas=None, tile_shared=()):
     with tempfile.TemporaryDirectory() as tmp:
         module = elaborate(path, top, params, Path(tmp))
+        if tile_replicas is not None:
+            from ple.compiler.tile import TileKernel
+            if (mode not in ('RV32IM', 'PLE') or ple_active_lanes is not None
+                    or (mode == 'PLE' and not ple_lanes)):
+                raise ValueError('tile requires RV32IM or PLE with an explicit PE count')
+            return TileKernel(module, tile_replicas, tile_shared,
+                              lanes=ple_lanes if mode == 'PLE' else 0,
+                              code_depth=ple_code_depth, state_depth=ple_state_depth)
+        if tile_shared:
+            raise ValueError('shared tile inputs require --tile-replicas')
         if mode == 'PLE':
             from ple.compiler.backend import PleModel
             return PleModel(module, code_depth=ple_code_depth, state_depth=ple_state_depth,
@@ -465,19 +477,24 @@ if __name__ == '__main__':
     parser.add_argument('--profile', type=Path, help='measured SV2Rust profile for AUTO')
     parser.add_argument('--ple-code-depth', type=int, help='instruction rows in target PLE')
     parser.add_argument('--ple-state-depth', type=int, default=512, help='32-bit words per target PLE state bank')
+    parser.add_argument('--tile-replicas', type=int, metavar='N',
+                        help='generate one reusable entry from N copies of a combinational work item')
+    parser.add_argument('--tile-shared-input', action='append', default=[], metavar='PORT',
+                        help='place a shared input word before the per-replica ports')
     parser.add_argument('-o', required=True, type=Path)
     args = parser.parse_args()
     if args.ple_active_lanes is not None and args.mode != 'PLE':
         parser.error('--ple-active-lanes requires --mode PLE')
     if args.ple_code_depth is None:
-        args.ple_code_depth = 1024 if args.mode == 'AUTO' else 512
+        args.ple_code_depth = 1024 if args.mode == 'AUTO' or args.tile_replicas is not None else 512
     try:
         model = compile_model(args.source, args.top, dict(x.split('=') for x in args.P),
                               args.mode, args.stage, ple_code_depth=args.ple_code_depth,
                               ple_state_depth=args.ple_state_depth, ple_lanes=args.ple_lanes,
                               ple_active_lanes=args.ple_active_lanes, ple_cache_kib=args.ple_cache_kib,
                               i_cache_kib=args.i_cache_kib, d_cache_kib=args.d_cache_kib,
-                              profile=args.profile or (DEFAULT_PLE_PROFILE if args.mode == 'AUTO' else None))
+                              profile=args.profile or (DEFAULT_PLE_PROFILE if args.mode == 'AUTO' else None),
+                              tile_replicas=args.tile_replicas, tile_shared=args.tile_shared_input)
         if args.mode == 'AUTO':
             print('SV2Rust backend: ' + model.selection, file=sys.stderr)
         args.o.write_text(model.rust())

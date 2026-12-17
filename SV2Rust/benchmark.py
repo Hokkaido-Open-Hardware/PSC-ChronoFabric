@@ -41,12 +41,14 @@ def synthesis(work, lanes, lut):
     return (cells['$lut'] if lut else sum(cells.values())-ff), ff
 
 
-def build_image(work, firmware, linker=BENCH/"link.ld"):
+def build_image(work, firmware, linker=BENCH/"link.ld", *, firmware_flags=(), timeout=None, log=None):
     flags = ['--edition=2021', '--target=riscv32im-unknown-none-elf', '-Copt-level=3',
              '-Cpanic=abort', '-Ccodegen-units=1']
-    run(['rustc', *flags, '--crate-type=rlib', 'circuit.rs'], cwd=work)
+    output = {'stdout': log, 'stderr': subprocess.STDOUT} if log is not None else {}
+    run(['rustc', *flags, '--crate-type=rlib', 'circuit.rs'], cwd=work, timeout=timeout, **output)
     run(['rustc', *flags, '-Clto=fat', '-Clink-arg=-T'+str(linker),
-         '--extern', 'circuit=libcircuit.rlib', firmware, '-o', 'fw'], cwd=work)
+         '--extern', 'circuit=libcircuit.rlib', *firmware_flags, firmware, '-o', 'fw'],
+        cwd=work, timeout=timeout, **output)
     run(['riscv64-unknown-elf-objcopy', '-O', 'binary', 'fw', 'fw.bin'], cwd=work)
     binary = (work/'fw.bin').read_bytes()
     padded = binary + bytes(-len(binary) % 4)

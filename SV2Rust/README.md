@@ -49,6 +49,21 @@ CPU向けの生成では、0番地から始まる初期値指定のないメモ�
 
 合成可能な2値入力と定義済みの出力が比較対象になる。電源投入時のX伝播、Z、範囲外の動的選択に伴うX、ゼロ除算時のXは再現しない。ランタイムのゼロ除算・剰余は0を返す。明示的なX/Zリテラル、遅延、シミュレーション用タスク、派生信号による非同期リセット、ラッチ、複数クロック、未対応セルは変換エラーになる。組み合わせループと未駆動・多重駆動はYosysの `check -assert` と依存関係検査で診断する。
 
+## タイルカーネル
+
+`--tile-replicas N` は、旧状態・近傍・係数を入力ポート、次状態を出力ポートで受け渡す組み合わせモジュールから、再利用できるカーネルを生成する。`--tile-shared-input PORT` で複数の処理要素が共有する入力を指定する。各ポートは32ビット以下、複製後の入出力はそれぞれ64ワード以下。
+
+```sh
+work=$(mktemp -d "$PWD/tmp/sv2rust-tile.XXXXXX")
+python3 -B SV2Rust/sv2rust.py user_rtl/ising_anneal_matrix/tile_site.sv --top tile_site \
+  --tile-replicas 8 --tile-shared-input threshold_1_to_4 --tile-shared-input threshold_5 \
+  --mode PLE --ple-lanes 8 -o "$work/circuit.rs"
+```
+
+入力配列は共有ポートをオプション指定順に並べ、その後に各複製の固有入力をモジュールの宣言順に置く。出力も複製順・宣言順になる。`INPUT_PORTS` と `OUTPUT_PORTS` で配列の並びを確認できる。CPU向けは `--mode RV32IM` で `evaluate` を生成する。PLE向けは `TilePle::attach` で命令列を一度ロードし、必要なタイル数だけ `evaluate` を呼ぶ。サイズと境界、初期値、位相間の同期はホストが管理する。
+
+`Layout::line` と `Layout::new` で1次元・2次元の領域とタイル寸法を設定できる。`Grid` は行優先の状態を保持し、`load` と `store` でタイルを転送し、`read` でタイル相対座標のHaloを取得する。`phase` は色分け更新などの独立した書き込みに使う。`phase_to` は前の全状態を読むステンシル向けに別の出力領域を書き換える。両メソッドとも全タイルの処理完了後に戻る。`reduce` でSUM、XOR、MIN、MAXなどを集計する。[Rustランタイム](ple/runtime/tile.rs) · [PLEドライバー](ple/runtime/tile_ple.rs) · [イジングモデルの照合・性能結果](../docs/ising-tile-performance.md)
+
 ## GPIOシミュレーション
 
 GPIOアダプターは32ビットのピン状態を受ける。`clock` は外部クロックのピン番号、各ポート値は最下位ビットのピン番号で、上位ビットは続くピンを使用する。全入出力を指定し、ピンの重複や範囲超過はエラーにする。[8ビットカウンターの設定例](counter_gpio.json)
