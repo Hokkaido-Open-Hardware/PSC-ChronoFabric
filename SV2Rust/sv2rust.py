@@ -77,8 +77,12 @@ def elaborate(path, top, params, work):
     # Inlined function temporaries may have unused X-valued D inputs.
     # Check drivers first, then discard dead cells before two-state lowering.
     cleanup = 'opt_clean;' if re.search(r'\bfunction\b', code) else ''
+    # The frontend generates don't-care address/data mux arms for disabled
+    # writes. Fold those muxes in the write cone, leaving other logic alone.
     script = (f'read_verilog -sv -noautowire source.sv; hierarchy -check -top {top} {overrides}; '
-              f'proc -norom; check -assert; {cleanup} write_json model.json')
+              f'proc -norom; check -assert; {cleanup} '
+              'opt_expr -mux_undef -mux_bool -fine t:$memwr_v2 %ci*; '
+              'memory_collect; opt_clean t:$mem_v2 %m; write_json model.json')
     run = subprocess.run(['yosys', '-Qq', '-p', script], cwd=work, capture_output=True, text=True)
     if run.returncode or run.stderr.strip():
         raise ValueError(run.stderr.strip() or 'Yosys failed')
@@ -135,6 +139,7 @@ class Model:
     def __init__(self, module):
         self.inputs, self.outputs, self.regs = {}, {}, {}
         self.cells, self.drivers = {}, {}
+        self.memories = {}
         self.clock = None
         self.async_resets = {}
         if any('init' in n['attributes'] for n in module['netnames'].values()):
@@ -154,13 +159,11 @@ class Model:
                     active = int(cell['parameters']['ARST_POLARITY'], 2)
                     value = int(cell['parameters']['ARST_VALUE'], 2)
                     self.async_resets.setdefault((reset, active), {})[f'r{i}'] = value
-                clk = pins['CLK']
-                if self.clock is None:
-                    self.clock = next((n for n, b in self.inputs.items() if b == clk), None)
-                if self.clock is None or clk != self.inputs[self.clock] or int(cell['parameters']['CLK_POLARITY'], 2) != 1:
-                    raise ValueError('expected a single positive-edge input clock')
+                self.bind_clock(pins['CLK'], cell['parameters']['CLK_POLARITY'])
                 self.regs[f'r{i}'] = (pins['Q'], pins['D'])
                 self.drive(pins['Q'], f'self.r{i}')
+            elif op == '$mem_v2':
+                self.add_memory(f'm{i}', cell)
             elif op.removeprefix('$') in self.operations and op.startswith('$'):
                 name = f'v{i}'
                 self.cells[name] = cell
@@ -182,6 +185,32 @@ class Model:
             self.layers.append(ready)
             graph.done(*ready)
         self.order = [name for layer in self.layers for name in layer]
+
+    def bind_clock(self, bits, polarity):
+        if self.clock is None:
+            self.clock = next((n for n, pin in self.inputs.items() if pin == bits), None)
+        if self.clock is None or bits != self.inputs[self.clock] or int(polarity, 2) != 1:
+            raise ValueError('expected a single positive-edge input clock')
+
+    def add_memory(self, name, cell):
+        params, pins = cell['parameters'], cell['connections']
+        # Keep synchronous read registers as ordinary DFFs so their loads
+        # sample the old array, even when a write targets the same address.
+        required = dict(OFFSET=0, RD_PORTS=1, WR_PORTS=1, RD_CLK_ENABLE=0,
+                        WR_CLK_ENABLE=1, RD_WIDE_CONTINUATION=0, WR_WIDE_CONTINUATION=0)
+        if (any(int(params[k], 2) != value for k, value in required.items())
+                or pins['RD_EN'] != ['1'] or pins['RD_ARST'] != ['0'] or pins['RD_SRST'] != ['0']
+                or set(params['INIT']) != {'x'} or not 1 <= len(pins['RD_ADDR']) <= 32):
+            raise ValueError('expected an uninitialized zero-based memory with one read and one clocked write port')
+        self.bind_clock(pins['WR_CLK'], params['WR_CLK_POLARITY'])
+        width = len(pins['RD_DATA'])
+        word(width)
+        storage = next(f'u{n}' for n in (8, 16, 32, 64) if width <= n)
+        self.memories[name] = (int(params['SIZE'], 2), storage, pins)
+        read = f'{name}_read'
+        self.cells[read] = dict(type='$memrd', memory=name, parameters={},
+                                connections=dict(A=pins['RD_ADDR'], Y=pins['RD_DATA']))
+        self.drive(pins['RD_DATA'], read)
 
     def drive(self, bits, name):
         width = len(bits)
@@ -233,6 +262,10 @@ class Model:
         p = cell['connections']
         flags = cell['parameters']
         width = len(p['Y'])
+        if op == 'memrd':
+            address = self.signal(p['A'])
+            return (f'self.{cell["memory"]}.get({address} as usize)'
+                    f'.copied().unwrap_or(0) as {word(width)}')
         if op in ('mux', 'pmux'):
             # pmux B is an array of words, not a single machine integer.
             default = p['A']
@@ -330,14 +363,39 @@ class Model:
 
     def memory_code(self):
         """Extra state fields, write operands, staged writes, and their commits."""
-        return [], [], [], []
+        fields, operands, prepare, commit = [], [], [], []
+        for name, (size, storage, pins) in self.memories.items():
+            fields.append(f'    {name}: [{storage}; {size}],')
+            for port in ('WR_ADDR', 'WR_DATA', 'WR_EN'):
+                operands.append(pins[port])
+                value = self.signal(pins[port])
+                prepare.append(f'        let {name}_{port[3:].lower()} = {value};')
+            commit += [f'        if {name}_en != 0 {{',
+                       f'            if let Some(value) = self.{name}.get_mut({name}_addr as usize) {{',
+                       f'                let mask = {name}_en as {storage};',
+                       f'                *value = (*value & !mask) | ({name}_data as {storage} & mask);',
+                       '            }', '        }']
+        return fields, operands, prepare, commit
 
     def rust(self):
         fields, operands, prepare, commit = self.memory_code()
         lines = self.port_declarations()
-        lines += ['#[derive(Default)]', 'pub struct Circuit {', '    inputs: Inputs,']
+        if not self.memories:
+            lines += ['#[derive(Default)]']
+        lines += ['pub struct Circuit {', '    inputs: Inputs,']
         lines += [f'    {k}: {word(len(q))},' for k, (q, _) in self.regs.items()]
-        lines += ['}', 'impl Circuit {', '    pub fn reset(&mut self) { *self = Self::default(); }',
+        lines += fields + ['}']
+        if self.memories:
+            lines += ['impl Default for Circuit { fn default() -> Self { Self::new() } }']
+        lines += ['impl Circuit {']
+        if self.memories:
+            inputs = ', '.join(f'p_{name}: 0' for name in self.inputs)
+            lines += ['    pub const fn new() -> Self {', '        Self {',
+                      f'            inputs: Inputs {{ {inputs} }},']
+            lines += [f'            {reg}: 0,' for reg in self.regs]
+            lines += [f'            {name}: [0; {size}],' for name, (size, _, _) in self.memories.items()]
+            lines += ['        }', '    }']
+        lines += ['    pub fn reset(&mut self) { *self = Self::default(); }',
                   '    pub fn set_inputs(&mut self, inputs: Inputs) {', '        self.inputs = Inputs {']
         lines += [f'            p_{k}: inputs.p_{k} & {mask(len(v))},' for k, v in self.inputs.items()]
         lines += ['        };']
@@ -346,8 +404,9 @@ class Model:
             lines.extend(f'            self.{reg} = {val};' for reg, val in registers.items())
             lines.append('        }')
         lines += ['    }', '    pub fn tick(&mut self) {']
-        lines += self.body(d for _, d in self.regs.values())
+        lines += self.body([d for _, d in self.regs.values()] + operands)
         lines += [f'        let next_{k} = {self.signal(d)};' for k, (_, d) in self.regs.items()]
+        lines += prepare
         reset_values = {reg: (rst, active, val) for (rst, active), group in self.async_resets.items()
                         for reg, val in group.items()}
         for reg in self.regs:

@@ -28,7 +28,7 @@ def recurrence(m):
     """Match an entire feed-forward chain with a common reset and observable XOR.
     Keys are exact bit vectors. No signal names, parameter values or source paths are assumed.
     """
-    if m.async_resets or len(m.inputs)!=2 or len(m.outputs)!=1 or not m.regs:
+    if m.memories or m.async_resets or len(m.inputs)!=2 or len(m.outputs)!=1 or not m.regs:
         return
     ports = {len(bits): (name,tuple(bits)) for name,bits in m.inputs.items()}
     if set(ports)!={1,16}:
@@ -138,6 +138,7 @@ class AcceleratedModel(Model):
         self.stage=stage
         self.used=set()
         self.state_bytes=sum(4 if len(q)<=32 else 8 for q,_ in self.regs.values())
+        self.state_bytes+=sum(size*int(storage[1:])//8 for size,storage,_ in self.memories.values())
 
         self.pairs = self.find_packed_adds() if stage in ('B','C','D') else {}
 

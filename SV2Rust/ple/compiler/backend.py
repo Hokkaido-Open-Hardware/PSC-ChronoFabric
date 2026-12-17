@@ -323,12 +323,17 @@ class PleModel(Model):
         self.critical_path=self.peak_regs=self.spills=0
         self.scalar_reason=""
         self.original_module=module
-        super().__init__(lower_words(module))
+        has_memory=any(c['type']=='$mem_v2' for c in module['cells'].values())
+        super().__init__(module if has_memory else lower_words(module))
         self.ram_words=len(self.regs)
         self.fallback=''
         self.code=[]
         self.seeds=[]
         self.async_pc=None
+        if has_memory:
+            self.fallback='indexed RTL memories require RV32IM'
+            print('PLE -> RV32IM: '+self.fallback,file=sys.stderr)
+            return
         try:
             if any(len(bits)>32 for bits in (*self.inputs.values(),*self.outputs.values())):
                 raise CapacityError('port exceeds 32 bits')
@@ -370,8 +375,9 @@ class PleModel(Model):
 
     def capacity_guard(self):
         if self.lanes:
+            state_guard = f' && read(88)>={self.ram_words}' if self.ram_words else ''
             return (f'assert!(read(132)==1 && read(8)=={self.lanes} && '
-                    f'read(84)>={len(self.code)//self.lanes} && read(88)>={self.ram_words});')
+                    f'read(84)>={len(self.code)//self.lanes}{state_guard});')
         extra=any(word>>58 in (OP['ldnext'],OP['mul16']) for word in self.code)
         words=max(self.words,self.ram_words) if not self.seeds else self.words
         if extra or len(self.code)>512 or words>512:
@@ -443,15 +449,22 @@ class PleModel(Model):
         if self.async_pc is not None:
             condition=' || '.join(f'v.p_{rst} & 1 == {pol}' for rst,pol in self.async_resets)
             lines.append(f'if {condition} {{write(20,{self.async_pc});}}')
-        lines+=['}','pub fn tick(&mut self) { write(20,0); }','pub fn eval_comb(&self)->Outputs {']
+        lines+=['}','pub fn tick(&mut self) { write(20,0); }']
         output_rows = self.output_state_rows()
+        if self.eval_pc is not None and not output_rows:
+            lines += ['/// Start evaluation with the current inputs.',
+                      '/// Read the outputs before starting another evaluation or changing inputs.',
+                      '#[inline(always)]',
+                      f'pub fn start_eval(&mut self) {{ write(20,{self.eval_pc}); }}',
+                      '/// Wait for the evaluation to complete and collect its outputs.',
+                      '#[inline(always)]', 'pub fn read_eval_outputs(&self)->Outputs {']
+        else:
+            lines.append('pub fn eval_comb(&self)->Outputs {')
         if output_rows:
             # State MMIO waits for the tick to commit and reads the current bank.
             for (name, bits), row in zip(self.outputs.items(), output_rows):
                 lines.append(f'write(48,{row}); let p_{name}=read(52) & {2**len(bits)-1};')
         else:
-            if self.eval_pc is not None:
-                lines.append(f'write(20,{self.eval_pc});')
             for i,n in enumerate(self.outputs):
                 if len(self.outputs)>1:
                     lines.append(f'write(32,{i});')
@@ -459,7 +472,9 @@ class PleModel(Model):
         fields=', '.join('p_'+n for n in self.outputs)
         # The result reads normally wait for execution. Check the sticky
         # status once afterward, including any fault from a state MMIO read.
-        lines+=['check_completion();',f'Outputs {{ {fields} }} }}',
-                'pub fn get_outputs(&self)->Outputs {self.eval_comb()}',
+        lines+=['check_completion();',f'Outputs {{ {fields} }} }}']
+        if self.eval_pc is not None and not output_rows:
+            lines.append(f'pub fn eval_comb(&self)->Outputs {{ write(20,{self.eval_pc}); self.read_eval_outputs() }}')
+        lines+=['pub fn get_outputs(&self)->Outputs {self.eval_comb()}',
                 'pub fn finish(&mut self) { check_completion(); }','}']
         return '\n'.join(lines)+'\n'

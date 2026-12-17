@@ -117,6 +117,25 @@ def main(work):
         'output reg [7:0] a,b); always @(posedge clk or posedge rst) '
         "if (rst) begin a<=8'h5a; b<=0; end else begin a<=d; b<=a; end endmodule")
     compare(work, work/'async.sv', 'async_pair', {})
+    (work/'indexed.sv').write_text('''module indexed(input clk, rst, we, input [1:0] addr,
+        input [3:0] data, output wire [3:0] current, output reg [3:0] latched);
+        reg [7:0] words [0:3];
+        reg [3:0] valid;
+        assign current = valid[addr] ? words[addr][3:0] : 4'd0;
+        always @(posedge clk) begin
+            if (rst) begin
+                valid <= 0;
+                latched <= 0;
+            end else begin
+                latched <= current;
+                if (we) begin
+                    words[addr][3:0] <= data;
+                    valid <= valid | (4'b0001 << addr);
+                end
+            end
+        end
+    endmodule''')
+    compare(work, work/'indexed.sv', 'indexed', {})
     bad = ['// synthesis translate_off\ninitial q=0;\n// synthesis translate_on\n',
            'function f(input x); #1 f=x; endfunction assign q=d;',
            'function f(input x); if(x) return x; return 0; endfunction assign q=f(d);',
