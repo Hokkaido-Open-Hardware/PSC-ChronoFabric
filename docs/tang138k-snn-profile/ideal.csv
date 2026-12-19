@@ -1,0 +1,13 @@
+variant,step,busy,reads,writes
+ideal-new-banked,1,8518706,3150,2335
+ideal-new-banked,2,8518823,3141,3132
+ideal-new-banked,3,8518857,3141,3149
+ideal-new-serial,1,32126983,6312,2331
+ideal-new-serial,2,32125267,6282,3157
+ideal-new-serial,3,32125257,6282,3152
+ideal-old-banked,1,2489706,3150,2335
+ideal-old-banked,2,2490694,3141,3132
+ideal-old-banked,3,2490728,3141,3149
+ideal-old-serial,1,26097983,6312,2331
+ideal-old-serial,2,26097138,6282,3157
+ideal-old-serial,3,26097128,6282,3152

@@ -81,7 +81,7 @@ module PSC_AE350_PLE #(
 
     ple_sdram #(
         .PE_COUNT(PE_COUNT), .BASE(BASE), .PARALLEL_MEM(1'b1),
-        .STREAMING(PE_COUNT == 8), .TILE_DMA(TILE_DMA)
+        .STREAMING(PE_COUNT == 8), .STREAM_GROUP(1'b1), .TILE_DMA(TILE_DMA)
     ) u_engine (
         .clock(clock), .reset_n(reset_n),
         .valid(host_valid && !host_addr[8]), .wr(host_wr), .addr(host_addr[7:0]), .wdata(host_wdata),
@@ -94,15 +94,148 @@ module PSC_AE350_PLE #(
         .lane_wdata(lane_wdata), .lane_done(lane_done), .lane_rdata(lane_rdata)
     );
 
+    // The VLIW TEMP window is private while resident. Route scalar
+    // references and cache maintenance through the same ownership gate.
+    wire c_valid, c_write, c_line_write, c_ready, c_flush;
+    wire [31:0] c_addr;
+    wire [255:0] c_wline;
+    wire [PE_COUNT-1:0] c_lanes, c_ack;
+    wire [PE_COUNT*32-1:0] c_data;
+    PSC_AE350_PLE_temp #(.PE_COUNT(PE_COUNT), .BASE(BASE)) u_temp (
+        .clock, .reset_n, .mem_valid, .mem_write, .mem_addr, .mem_done,
+        .line_write, .wline, .rline, .lane_valid, .lane_write, .lane_addr,
+        .lane_wdata, .lane_done, .lane_rdata, .flush(flush && quiescent),
+        .c_valid, .c_write, .c_addr, .c_line_write, .c_wline, .c_ready,
+        .c_lanes, .c_ack, .c_data, .c_flush
+    );
+
     PSC_AE350_PLE_cache #(.CACHE_KIB(CACHE_KIB), .PE_COUNT(PE_COUNT)) u_cache (
         .clock(clock), .reset_n(reset_n),
-        .valid(mem_valid), .write(mem_write), .addr(mem_addr), .wdata(mem_wdata),
-        .line_write(line_write), .wline(wline), .ready(mem_done),
+        .valid(c_valid), .write(c_write), .addr(c_addr), .wdata(mem_wdata),
+        .line_write(c_line_write), .wline(c_wline), .ready(c_ready),
         .rdata(mem_rdata), .rline(rline),
-        .lane_valid(lane_valid), .lane_write(lane_write), .lane_addr(lane_addr),
-        .lane_wdata(lane_wdata), .lane_ready(lane_done), .lane_rdata(lane_rdata),
-        .flush(flush && quiescent), .flush_done(flush_done),
+        .lane_valid(c_lanes), .lane_write(lane_write), .lane_addr(lane_addr),
+        .lane_wdata(lane_wdata), .lane_ready(c_ack), .lane_rdata(c_data),
+        .flush(c_flush), .flush_done(flush_done),
         .axi_valid(axi_valid), .axi_write(axi_write), .axi_addr(axi_addr),
         .axi_wdata(axi_wdata), .axi_ready(axi_ready), .axi_rdata(axi_rdata)
     );
+endmodule
+
+// TEMP is 128 words starting at word offset 0x4a00 in ple_sdram.
+// Load all 16 lines on first lane use so reads of untouched words and
+// scalar/parallel transitions have exactly the same backing contents.
+// No host-visible address, instruction or maintenance operation changes.
+module PSC_AE350_PLE_temp #(
+    parameter integer PE_COUNT = 8,
+    parameter [31:0] BASE = 32'h0012_0000
+) (
+    input wire clock, reset_n, mem_valid, mem_write, line_write, flush,
+    input wire [31:0] mem_addr,
+    input wire [255:0] wline, rline,
+    output wire mem_done,
+    input wire [PE_COUNT-1:0] lane_valid,
+    input wire lane_write,
+    input wire [PE_COUNT*32-1:0] lane_addr, lane_wdata,
+    output wire [PE_COUNT-1:0] lane_done,
+    output wire [PE_COUNT*32-1:0] lane_rdata,
+    output wire c_valid, c_write, c_line_write, c_flush,
+    output wire [31:0] c_addr,
+    output wire [255:0] c_wline,
+    input wire c_ready,
+    output wire [PE_COUNT-1:0] c_lanes,
+    input wire [PE_COUNT-1:0] c_ack,
+    input wire [PE_COUNT*32-1:0] c_data
+);
+    localparam [31:0] TEMP = BASE + 32'h12800;
+    // A non-aligned custom BASE retains the original cache path.
+    localparam ENABLE = TEMP[8:0] == 0 && PE_COUNT == 8;
+    wire [PE_COUNT-1:0] local_req;
+    wire [255:0] bank_line;
+    reg resident, loading, saving;
+    reg [3:0] row;
+    wire copy_active = loading || saving;
+    wire acquire = !resident && |local_req;
+    wire release_req = resident && (flush || (mem_valid && mem_addr[31:9] == TEMP[31:9]));
+    assign c_flush = flush && !resident && !copy_active;
+    assign c_valid = copy_active || (mem_valid && !release_req);
+    assign c_write = copy_active ? saving : mem_write;
+    assign c_line_write = copy_active ? saving : line_write;
+    assign c_addr = copy_active ? {TEMP[31:9],row,5'b0} : mem_addr;
+    assign c_wline = saving ? bank_line : wline;
+    assign mem_done = c_ready && !copy_active;
+    assign c_lanes = (copy_active || acquire) ? '0 : lane_valid & ~local_req;
+
+    always @(posedge clock) begin
+        if (!reset_n) begin
+            resident <= 0;
+            loading <= 0;
+            saving <= 0;
+            row <= 0;
+        end else if (copy_active) begin
+            if (c_ready) begin
+                row <= row + 1'b1;
+                if (&row) begin
+                    resident <= loading;
+                    loading <= 0;
+                    saving <= 0;
+                end
+            end
+        end else begin
+            loading <= acquire;
+            saving <= release_req;
+        end
+    end
+
+    // All lanes share one pipelined word port. Grant the lowest pending
+    // lane first so the highest lane wins on coincident stores. One-hot
+    // selection keeps a single 32-bit bus between the PEs and TEMP.
+    reg [PE_COUNT-1:0] queued, grant, issued, done;
+    wire [PE_COUNT-1:0] pending = {PE_COUNT{resident}} & local_req & ~queued;
+    wire [PE_COUNT-1:0] first = pending & (~pending + 1'b1);
+    reg [6:0] selected, index;
+    reg [31:0] data, payload, operand;
+    wire [255:0] bank_data;
+    always @* begin
+        selected = 0;
+        data = 0;
+        for (integer i=0; i<PE_COUNT; i++) begin
+            selected = selected | ({7{grant[i]}} & lane_addr[32*i+2 +: 7]);
+            data = data | ({32{grant[i]}} & lane_wdata[32*i +: 32]);
+        end
+    end
+    always @(posedge clock) begin
+        if (!reset_n) begin
+            queued <= 0;
+            grant <= 0;
+            issued <= 0;
+            done <= 0;
+        end else begin
+            queued <= (queued | first) & ~done;
+            grant <= first;
+            issued <= grant;
+            done <= issued;
+        end
+        index <= selected;
+        payload <= data;
+        operand <= bank_data[index[2:0]*32 +: 32];
+    end
+
+    assign lane_done = c_ack | done;
+    for (genvar i=0; i<PE_COUNT; i++) begin : lanes
+        wire [31:0] a = lane_addr[32*i +: 32];
+        assign local_req[i] = ENABLE && lane_valid[i] && a[31:9] == TEMP[31:9];
+        assign lane_rdata[32*i +: 32] = done[i] ? operand : c_data[32*i +: 32];
+    end
+
+    // Retain a complete line port for filling and draining all 16 rows.
+    for (genvar b=0; b<8; b++) begin : banks
+        reg [31:0] words [0:15];
+        always @(posedge clock) begin
+            if (loading && c_ready) words[row] <= rline[32*b +: 32];
+            else if (lane_write && |issued && index[2:0] == b) words[index[6:3]] <= payload;
+        end
+        assign bank_data[32*b +: 32] = words[saving ? row : index[6:3]];
+    end
+    assign bank_line = bank_data;
 endmodule

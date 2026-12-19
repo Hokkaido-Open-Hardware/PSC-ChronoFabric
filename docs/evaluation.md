@@ -2,6 +2,8 @@
 
 | 評価 | 実行環境 |
 | --- | --- |
+| [Tang138KのSNN性能低下の原因とRTL改善](tang138k-snn-bottleneck.md) | 旧版と現行版のPLE・キャッシュを交差比較。実行波形、AXIとDDR3の待ち時間、低遅延メモリでの検証、改善前後の性能と配置配線 |
+| [Tang138Kの一般SVとスパイキングニューラルネットワーク](tang138k-sv-snn-performance.md) | 80 MHzのPLEとAHBバスモデル。一般SVの1・8 PE比較、10万ニューロンの全状態照合と発火分布別の性能、CPU_V1での除算回路の応答時間 |
 | [README掲載SVの再実行](readme-sv-regression.md) | CPU_V1・PLE 8 PEのRTLシミュレーション。チップ実行例、全結合ニューラルネット、SNN、イジング、汎用DMA、モーター、一般回路 |
 | [10 万ニューロンの SNN のストリーミング実行](snn-streaming-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。状態常駐、発火率別の性能、他の 21 回路の回帰、Gowin の資源評価 |
 | [SNN の従来のタイル処理](spiking-neural-network-performance.md) | `PSC_ONE_Chip_sim` の CPU_V1・SDRAM 版 PLE 8 PE。CPU がタイルごとに状態を転送する構成 |

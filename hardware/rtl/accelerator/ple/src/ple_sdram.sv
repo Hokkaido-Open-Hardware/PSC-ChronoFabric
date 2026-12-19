@@ -8,7 +8,8 @@ module ple_sdram #(
     parameter STREAMING = 1'b0,
     parameter [6:0] STREAM_FEATURES = 7'h7f,
     parameter TILE_DMA = 1'b0,
-    parameter TILE_REDUCE = 1'b1
+    parameter TILE_REDUCE = 1'b1,
+    parameter STREAM_GROUP = 1'b0
 )(
     input  wire        clock,
     input  wire        reset_n,
@@ -69,7 +70,7 @@ module ple_sdram #(
 
     localparam PACKET_LOAD = 35, VALIDATE = 36, ALU_INPUT = 37, ALU_RUN = 38,
                ALU_SELECT = 39, STREAM_INDEX = 40, STREAM_DATA = 41, CLASSIFY = 42,
-               REPLAY_LOOKUP = 43, CHECK_ZERO = 44, CHECK_SLOTS = 45;
+               REPLAY_LOOKUP = 43, CHECK_ZERO = 44, CHECK_SLOTS = 45, STREAM_BATCH = 46;
     reg [5:0] phase;
     // Invalid host cursors stay out of range until the next address write.
     // Each extra high bit also catches the increment past the last entry.
@@ -353,6 +354,46 @@ module ple_sdram #(
         assign stream_prefetch = 0;
         assign packet_in = fetched_packet;
     end
+    // After one checked tile, run groups of eight. Leave at least one
+    // ordinary tile at the end to publish all architectural TEMP values.
+    localparam GROUPS = STREAM_GROUP && STREAMING && PE_COUNT == 8;
+    wire group_eligible, group_done, group_tail, group_request, group_store;
+    // The remaining count is stable throughout a tile. Register the
+    // exit and replay decisions early, away from the high-fanout FSM.
+    reg stream_final, batch_next, batch_last;
+    always @(posedge clock) begin
+        stream_final <= stream_left == 1;
+        batch_next <= group_eligible && stream_left >= 10;
+        batch_last <= stream_left < 17;
+    end
+    wire group_run = GROUPS && phase == STREAM_BATCH;
+    wire group_fire, group_arith, group_commit;
+    wire [5:0] group_op;
+    wire [31:0] group_addr;
+    wire [255:0] group_line, group_a, group_b, group_c;
+    wire [32*PE_COUNT-1:0] raw_results;
+    if (GROUPS) begin : grouped
+        ple_stream_group #(.BASE(BASE)) unit (
+            .clock, .reset_n, .begin_stream(phase == STREAM_PREV),
+            .candidate(active_pe == 8 && stream_options[0] && stream_options[3] &&
+                       !stream_options[1] && stream_left >= 10),
+            .decode(phase == DECODE && stream && !decode_error),
+            .end_row(end_packet), .packet, .pc, .run(group_run), .prev(stream_prev),
+            .input_addr(stream_input_addr), .output_addr(stream_output_addr),
+            .first_port(stream_first_port), .carry_port(stream_carry_port),
+            .carry_bit(stream_carry_bit), .eligible(group_eligible), .done(group_done),
+            .tail(group_tail), .request(group_request), .store(group_store),
+            .address(group_addr), .line(group_line), .response(resp_done),
+            .read_line(resp_rline), .read_word(resp_rdata),
+            .fire(group_fire), .arithmetic(group_arith), .commit(group_commit),
+            .op(group_op), .a(group_a), .b(group_b), .c(group_c), .alu(raw_results)
+        );
+    end else begin : single_tile
+        assign {group_eligible,group_done,group_tail,group_request,group_store,
+                group_fire,group_arith,group_commit} = '0;
+        assign {group_op,group_addr,group_line,group_a,group_b,group_c} = '0;
+    end
+
     // Capture an entire scalar request before exposing it to the cache.
     // Consecutive fetches/stores can stay in the same phase on completion.
     reg issue, issue_write;
@@ -361,13 +402,13 @@ module ple_sdram #(
     reg req_q, write_q, line_q, word_q;
     reg [31:0] addr_q;
     reg line_write_q, line_read_q;
-    wire request_line = phase == FETCH_CODE ||
+    wire request_line = (group_run && !group_store) || phase == FETCH_CODE ||
                          (STREAMING && (phase == STREAM_INPUT || phase == STREAM_PREV ||
                                         phase == STREAM_ZERO_CHECK)) ||
                          (vector_line_read && (phase == READ_OLD || phase == READ_SEED));
-    wire direct_address = dma_req || (STREAMING && (phase == STREAM_PREV ||
+    wire direct_address = group_run || dma_req || (STREAMING && (phase == STREAM_PREV ||
                           phase == STREAM_INPUT || phase == STREAM_WRITE || phase == STREAM_ZERO_CHECK));
-    wire [31:0] external_address = dma_req ? dma_addr : phase == STREAM_PREV ? prev_addr :
+    wire [31:0] external_address = group_run ? group_addr : dma_req ? dma_addr : phase == STREAM_PREV ? prev_addr :
                                   phase == STREAM_INPUT ? stream_input_addr : stream_output_addr;
     always @(posedge clock) begin
         if (!reset_n || mem_done || resp_done) begin
@@ -378,7 +419,7 @@ module ple_sdram #(
             mem_valid <= req_q;
         end
         write_q <= issue_write;
-        line_q <= STREAMING && phase == STREAM_WRITE;
+        line_q <= (group_run && group_store) || (STREAMING && phase == STREAM_WRITE);
         word_q <= request_line;
         offset_q <= direct_address ? external_address : {15'b0, word_offset, 2'b00};
         info_q <= issue_data;
@@ -392,7 +433,7 @@ module ple_sdram #(
     assign mem_line_read = line_read_q;
     assign mem_line_write = line_write_q;
     assign mem_line_allocate = STREAMING && stream_options[4];
-    assign mem_wline = STREAMING ? stream_output_line : '0;
+    assign mem_wline = group_run ? group_line : STREAMING ? stream_output_line : '0;
 
     // 全スロットを検査してから最初の書き込みを許可する。
     wire [31:0] calculated [0:PE_COUNT-1];
@@ -570,7 +611,8 @@ module ple_sdram #(
         reg exec_vector;
         reg [31:0] exec_mask;
         always @(posedge clock) begin
-            exec_op <= alu_op;
+            if (!group_run) exec_op <= alu_op;
+            else if (group_fire) exec_op <= group_op;
             exec_vector <= vector_op;
             exec_mask <= vector_op ? (imm[24] && remaining == 10'(g + 1) ?
                                       32'hffff : 32'hffff_ffff) :
@@ -578,14 +620,20 @@ module ple_sdram #(
         end
         reg [31:0] in_a, in_b, in_c;
         always @(posedge clock) begin
-            in_a <= exec_vector ? old_word[g*32 +: 32] : arg_a[g*32 +: 32];
-            in_b <= exec_vector ? feed : arg_b[g*32 +: 32];
-            in_c <= arg_c[g*32 +: 32];
+            if (!group_run) begin
+                in_a <= exec_vector ? old_word[g*32 +: 32] : arg_a[g*32 +: 32];
+                in_b <= exec_vector ? feed : arg_b[g*32 +: 32];
+                in_c <= arg_c[g*32 +: 32];
+            end else if (group_fire) begin
+                in_a <= group_a[g*32 +: 32];
+                in_b <= group_b[g*32 +: 32];
+                in_c <= group_c[g*32 +: 32];
+            end
         end
         wire [31:0] y;
         ple_pe #(.PIPELINE_SHIFT(1)) alu (
             .clock (clock),
-            .latch_shift (phase == SHIFT_ALIGN),
+            .latch_shift (phase == SHIFT_ALIGN || group_run),
             .op (exec_op),
             .a  (in_a),
             .b  (in_b),
@@ -594,6 +642,7 @@ module ple_sdram #(
         );
         reg [31:0] alu_result;
         always @(posedge clock) alu_result <= y;
+        assign raw_results[32*g +: 32] = alu_result;
         wire [31:0] v = exec_vector && use_seed ? arg_a[g*32 +: 32] : alu_result;
         assign calculated[g] = v & exec_mask;
         assign opcode[g] = u[63:58];
@@ -742,6 +791,10 @@ module ple_sdram #(
             FETCH_TAG: word_offset = TAGS | 15'(pc);
             FETCH_CODE: word_offset = {1'b0, fetch_slot, 1'b0};
             STREAM_PREV, STREAM_INPUT, STREAM_ZERO_CHECK: issue = STREAMING;
+            STREAM_BATCH: begin
+                issue = group_request;
+                issue_write = group_store;
+            end
             STREAM_CARRY: begin
                 issue = 0;
                 if (STREAMING) begin
@@ -971,7 +1024,7 @@ module ple_sdram #(
                 end
                 CHECK_ZERO, STREAM_WRITE: if (STREAMING && (phase == CHECK_ZERO || resp_done)) begin
                     if (phase == CHECK_ZERO && input_nonzero) phase <= STREAM_WRITE;
-                    else if (stream_left == 1) begin
+                    else if (stream_final) begin
                         stream <= 0;
                         busy <= 0;
                         phase <= IDLE;
@@ -979,7 +1032,23 @@ module ple_sdram #(
                         stream_tile <= stream_tile + 12'd1;
                         stream_left <= stream_left - 13'd1;
                         stream_prev <= stream_tail;
-                        phase <= STREAM_INPUT;
+                        phase <= GROUPS && batch_next ? STREAM_BATCH : STREAM_INPUT;
+                    end
+                end
+                STREAM_BATCH: if (GROUPS) begin
+                    if (group_arith) active <= active + 8;
+                    // One committed bundle per tile, including the checked END.
+                    if (group_commit || group_done) begin
+                        issued <= issued + 8;
+                        retired <= retired + 8;
+                        exec_cycles <= exec_cycles + 8;
+                    end
+                    if (group_done) begin
+                        flushes <= flushes + 8;
+                        stream_tile <= stream_tile + 12'd8;
+                        stream_left <= stream_left - 13'd8;
+                        stream_prev <= group_tail;
+                        if (batch_last) phase <= STREAM_INPUT;
                     end
                 end
                 FETCH_TAG: if (resp_done) begin
@@ -1423,6 +1492,261 @@ module ple_tile_dma #(
                     state <= inputs != 0 ? MAP : LAUNCH;
                 end else state <= IDLE;
             end
+            default: state <= IDLE;
+        endcase
+    end
+endmodule
+
+// Transpose a group of eight independent stream tiles. Each PE executes
+// the same VLIW slot on a different tile. All eight slots read the old
+// register file before any slot commits. No compiler or MMIO changes.
+module ple_stream_group #(
+    parameter [31:0] BASE = 32'h0012_0000
+) (
+    input wire clock, reset_n, begin_stream, decode, end_row,
+    input wire [511:0] packet,
+    input wire [9:0] pc,
+    input wire candidate, run, prev,
+    input wire [31:0] input_addr, output_addr,
+    input wire [5:0] first_port, carry_port,
+    input wire [4:0] carry_bit,
+    output wire eligible, done, tail,
+    output wire request, store,
+    output wire [31:0] address,
+    output reg [255:0] line,
+    input wire response,
+    input wire [255:0] read_line,
+    input wire [31:0] read_word,
+    output wire fire, arithmetic, commit,
+    output wire [5:0] op,
+    output reg [255:0] a, b,
+    output wire [255:0] c,
+    input wire [255:0] alu
+);
+    localparam IMM = 34, OUT = 37, NOP = 63;
+    // Record only the first, fully validated, sequential execution.
+    // The ordinary pipeline spends more than eight clocks per row.
+    // Reject a read of TEMP that depends on a preceding tile (including
+    // reads of a destination first written in the very same bundle).
+    reg learning, safe, recorded;
+    reg [127:0] defined_words, visible;
+    // The regular pipeline holds the checked instruction until the next
+    // PACKET_LOAD. Capture one slot at a time instead of copying 512 bits.
+    reg [63:0] capture;
+    reg [3:0] remaining;
+    wire [2:0] capture_slot = 3'd1 - remaining[2:0];
+    reg [9:0] length;
+    reg [63:0] code [0:1023];
+    wire [5:0] fn = capture[63:58];
+    wire [7:0] sa = capture[45:38], sb = capture[37:30], sc = capture[29:22];
+    wire uses_a = fn != NOP && fn != IMM;
+    wire uses_b = uses_a && fn != OUT && fn != 0 && fn != 4 && fn != 22 && fn != 33;
+    wire uses_c = fn == 19 || fn == 20 || fn == 22 || fn == 23;
+    wire dependency = (uses_a && !sa[7] && !visible[sa[6:0]]) ||
+                      (uses_b && !sb[7] && !visible[sb[6:0]]) ||
+                      (uses_c && !sc[7] && !visible[sc[6:0]]);
+    // The last dependency check trails capture by one cycle.
+    reg dependency_q;
+    always @(posedge clock) dependency_q <= learning && remaining != 0 && dependency;
+    assign eligible = safe && recorded;
+    always @(posedge clock) begin
+        if (!reset_n || begin_stream) begin
+            learning <= reset_n && candidate;
+            safe <= reset_n && candidate;
+            recorded <= 0;
+            remaining <= 0;
+            length <= 0;
+            defined_words <= 0;
+        end else if (learning) begin
+            if (dependency_q) safe <= 0;
+            if (decode) begin
+                if (remaining != 0 || pc >= 128) safe <= 0;
+                if (end_row) begin
+                    learning <= 0;
+                    recorded <= length != 0;
+                end else begin
+                    visible <= defined_words;
+                    capture <= packet[63:0];
+                    remaining <= 8;
+                end
+            end else if (remaining != 0) begin
+                if (fn != NOP && fn != OUT) defined_words[capture[52:46]] <= 1;
+                capture <= packet[64*capture_slot +: 64];
+                length <= length + 1'b1;
+                remaining <= remaining - 1'b1;
+            end
+        end
+    end
+
+    typedef enum logic [3:0] {
+        IDLE, PORTS, LOAD, UNPACK, PRIME, READ_A, READ_B, READ_C,
+        DRAIN, WRITEBACK, GATHER, SEND, FINISH
+    } state_t;
+    state_t state;
+    reg ports_loaded, carry;
+    reg [5:0] port_id;
+    reg [2:0] tile, slot;
+    reg [3:0] word_id;
+    reg [255:0] input_line;
+    reg [9:0] pointer;
+    reg [63:0] inst, executing;
+    wire [9:0] next_pointer = pointer + 1'b1;
+    always @(posedge clock) begin
+        if (learning && remaining != 0) code[length] <= capture[63:0];
+        inst <= code[state == READ_C ? next_pointer : pointer];
+    end
+
+    assign tail = carry;
+    assign done = state == FINISH;
+    assign request = state == PORTS || state == LOAD || state == SEND;
+    assign store = state == SEND;
+    assign address = state == PORTS ? BASE + 32'h12a00 + {24'b0,port_id,2'b0} :
+                     (store ? output_addr : input_addr) + {24'b0,tile,5'b0};
+
+    // Unified vector file: 128 TEMP, 64 input ports, 8 outputs. Each
+    // physical bank has one synchronous read port and one write port.
+    wire [7:0] source = state == READ_A ? inst[45:38] :
+                        state == READ_B ? inst[37:30] : inst[29:22];
+    // Use the spare addresses 200..207 in each vector bank to buffer
+    // the eight results of a bundle. During issue only the write port
+    // is needed for results. During commit read the next slot ahead.
+    reg [2:0] head;
+    reg [8:0] queue [0:7];
+    reg [8:0] entry;
+    wire [2:0] lookahead = state == WRITEBACK ? slot + 3'd1 : 3'd0;
+    wire [7:0] read_index = state == GATHER ? {5'b11000,word_id[2:0]} :
+                            state == DRAIN || state == WRITEBACK ? {5'b11001,lookahead} :
+                            source[7] ? {2'b10,source[5:0]} : source;
+    wire [255:0] q;
+    reg [3:0] valid_pipe;
+    reg [7:0] dst, dst_q;
+    reg write_en, write_q, bypass, bypass_q;
+    reg [31:0] mask, mask_q;
+    reg [255:0] direct, direct_q;
+    wire [255:0] result = bypass_q ? direct_q : (alu & {8{mask_q}});
+    wire [5:0] local_port = word_id == 8 ? carry_port : first_port + {3'b0,word_id[2:0]};
+    wire [7:0] write_index = state == PORTS ? {2'b10,port_id} :
+                             state == UNPACK ? {2'b10,local_port} :
+                             state == WRITEBACK ? entry[7:0] : {5'b11001,head};
+    wire [31:0] input_value = word_id == 8 ? {31'b0,carry} : input_line[31:0];
+    for (genvar i=0; i<8; i++) begin : banks
+        (* ram_style = "block" *) reg [31:0] words [0:255];
+        reg [31:0] data;
+        wire write_en = (state == PORTS && response) || (state == UNPACK && tile == i) ||
+                        (state == WRITEBACK && entry[8]) || valid_pipe[3];
+        always @(posedge clock) begin
+            data <= words[read_index];
+            if (write_en)
+                words[write_index] <= state == PORTS ? read_word :
+                                      state == UNPACK ? input_value :
+                                      state == WRITEBACK ? data : result[32*i +: 32];
+        end
+        assign q[32*i +: 32] = data;
+    end
+
+    // Three clocks per slot for the three registered operand reads.
+    // The existing eight ALUs sample on fire. Hold their inputs through
+    // the barrel and select stages. Queue masked results four edges later.
+    assign c = q;
+    assign op = executing[63:58];
+    assign fire = (state == READ_A && slot != 0) || (state == DRAIN && word_id == 0);
+    assign arithmetic = fire && (op < IMM || op == 41);
+    assign commit = state == WRITEBACK && slot == 7;
+    always @(posedge clock) begin
+        valid_pipe <= !reset_n || !run ? 0 : {valid_pipe[2:0],fire};
+        if (fire) begin
+            dst <= op == OUT ? {5'b11000,executing[48:46]} : {1'b0,executing[52:46]};
+            write_en <= op != NOP;
+            mask <= 32'hffff_ffff >> ~executing[57:53];
+            bypass <= op == IMM || op == OUT;
+            direct <= op == IMM ? {8{executing[31:0]}} : a;
+        end
+        if (valid_pipe[1]) begin
+            dst_q <= dst;
+            write_q <= write_en;
+            mask_q <= mask;
+            bypass_q <= bypass;
+            direct_q <= direct;
+        end
+        if (state == PRIME) head <= 0;
+        else if (valid_pipe[3]) head <= head + 1'b1;
+        if (valid_pipe[3])
+            queue[head] <= {write_q, dst_q};
+        entry <= queue[lookahead];
+    end
+
+    always @(posedge clock) begin
+        if (!reset_n || !run) begin
+            state <= IDLE;
+            ports_loaded <= 0;
+        end else case (state)
+            IDLE: begin
+                port_id <= 0;
+                tile <= 0;
+                carry <= prev;
+                state <= ports_loaded ? LOAD : PORTS;
+            end
+            PORTS: if (response) begin
+                port_id <= port_id + 1'b1;
+                if (&port_id) begin
+                    ports_loaded <= 1;
+                    state <= LOAD;
+                end
+            end
+            LOAD: if (response) begin
+                input_line <= read_line;
+                word_id <= 0;
+                state <= UNPACK;
+            end
+            UNPACK: begin
+                if (word_id != 8) input_line <= {input_line[31:0],input_line[255:32]};
+                word_id <= word_id + 1'b1;
+                if (word_id == 8) begin
+                    carry <= input_line[{3'd7,carry_bit}];
+                    tile <= tile + 1'b1;
+                    pointer <= 0;
+                    state <= tile == 7 ? PRIME : LOAD;
+                end
+            end
+            PRIME: begin
+                slot <= 0;
+                state <= READ_A;
+            end
+            READ_A: state <= READ_B;
+            READ_B: begin
+                a <= q;
+                state <= READ_C;
+            end
+            READ_C: begin
+                b <= q;
+                executing <= inst;
+                pointer <= next_pointer;
+                slot <= slot + 1'b1;
+                word_id <= 0;
+                state <= slot == 7 ? DRAIN : READ_A;
+            end
+            DRAIN: begin
+                word_id <= word_id + 1'b1;
+                if (word_id == 4) state <= WRITEBACK;
+            end
+            WRITEBACK: begin
+                slot <= slot + 1'b1;
+                if (slot == 7) begin
+                    word_id <= 0;
+                    state <= pointer == length ? GATHER : PRIME;
+                end
+            end
+            GATHER: begin
+                word_id <= word_id + 1'b1;
+                if (word_id != 0) line <= {q[32*tile +: 32],line[255:32]};
+                if (word_id == 8) state <= SEND;
+            end
+            SEND: if (response) begin
+                tile <= tile + 1'b1;
+                word_id <= 0;
+                state <= tile == 7 ? FINISH : GATHER;
+            end
+            FINISH: state <= IDLE;
             default: state <= IDLE;
         endcase
     end

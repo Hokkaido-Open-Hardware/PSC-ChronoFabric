@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 // Single synchronous 256-bit port for Gowin block RAM. The PLE holds
-// requests until completion. A bundle is serviced one distinct line at
+// requests until completion. A bundle is serviced one distinct word at
 // a time, including broadcasts to lanes reading the same word.
 module PSC_AE350_PLE_cache #(
     parameter integer CACHE_KIB = 64,
@@ -51,19 +51,20 @@ module PSC_AE350_PLE_cache #(
     wire [T-1:0] tag = line[18:N];
     wire [N-1:0] index = sweeping ? cursor : request_index;
 
-    // Select the lowest pending lane, then service all its line peers.
+    // Select the lowest pending lane, then broadcast to all requesters of the same word.
     wire [PE_COUNT-1:0] first = lane_valid & (~lane_valid + 1'b1);
-    reg [18:0] selected;
+    reg [21:0] selected;
+    reg [2:0] word_index;
     always @* begin
-        selected = scalar ? single_addr[21:3] : 19'b0;
+        selected = scalar ? single_addr : 22'b0;
         for (integer i=0; i<PE_COUNT; i++)
-            selected = selected | ({19{grant[i]}} & address[i][21:3]);
+            selected = selected | ({22{grant[i]}} & address[i]);
     end
     always @(posedge clock) begin
         if (state == IDLE) begin
             scalar <= valid;
             writing <= valid ? write : lane_write;
-            whole <= line_write;
+            whole <= valid && write && line_write;
             single_addr <= addr[23:2];
             single_data <= line_write ? wline : {8{wdata}};
             grant <= valid ? '0 : first;
@@ -73,11 +74,11 @@ module PSC_AE350_PLE_cache #(
                 payload[i] <= lane_wdata[32*i +: 32];
             end
         end
-        if (state == SELECT_LINE) line <= selected;
+        if (state == SELECT_LINE) {line,word_index} <= selected;
         if (state == MATCH) begin
             request_index <= line[N-1:0] ^ N'(tag);
             for (integer i=0; i<PE_COUNT; i++)
-                match[i] <= active[i] && address[i][21:3] == line;
+                match[i] <= active[i] && address[i] == {line,word_index};
         end
         if (state == READ_WAIT && axi_ready) refill <= axi_rdata;
     end
@@ -103,37 +104,37 @@ module PSC_AE350_PLE_cache #(
     assign lane_ready = state == RESPONSE ? match : '0;
     reg [31:0] single_result;
     always @(posedge clock)
-        single_result <= rline[32*single_addr[2:0] +: 32];
+        single_result <= rline[32*word_index +: 32];
     assign rdata = single_result;
-    for (genvar i=0; i<PE_COUNT; i++) begin : lanes
-        reg [31:0] operand;
-        always @(posedge clock)
-            operand <= rline[32*address[i][2:0] +: 32];
-        assign lane_rdata[32*i +: 32] = operand;
-    end
+    assign lane_rdata = {PE_COUNT{single_result}};
 
-    // Register the bank grants in parallel with the SRAM read. Preserve
-    // the original highest-lane priority on coincident writes.
+    // Resolve coincident stores once, before distributing a single
+    // write word to the banks. No per-bank lane crossbar is needed.
+    reg [PE_COUNT-1:0] winner;
+    reg [31:0] merged, lane_data;
+    always @* begin
+        merged = 0;
+        for (integer i=0; i<PE_COUNT; i++)
+            merged = merged | ({32{winner[i]}} & payload[i]);
+    end
+    always @(posedge clock) begin
+        for (integer i=0; i<PE_COUNT; i++)
+            winner[i] <= match[i] && !(|(match >> (i+1)));
+        lane_data <= merged;
+    end
     for (genvar b=0; b<8; b++) begin : banks
         (* ram_style = "block" *) reg [31:0] words [0:LINES-1];
-        reg [31:0] q, data, merged;
+        // Register each BSRAM output locally during TAG_READ. The wide
+        // lane mux then uses only FF outputs during LOOKUP.
+        reg [31:0] ram_q, q, data;
         reg enable;
-        reg [PE_COUNT-1:0] contenders, winner;
-        always @* begin
-            merged = scalar ? single_data[b*32 +: 32] : 0;
-            for (integer i=0; i<PE_COUNT; i++)
-                merged = merged | ({32{winner[i]}} & payload[i]);
-        end
         always @(posedge clock) begin
-            for (integer i=0; i<PE_COUNT; i++) begin
-                contenders[i] <= match[i] && address[i][2:0] == b;
-                winner[i] <= contenders[i] && !(|(contenders >> (i+1)));
-            end
-            enable <= (scalar && (whole || single_addr[2:0] == b)) || |contenders;
-            data <= merged;
+            enable <= whole || word_index == b;
+            data <= scalar ? single_data[b*32 +: 32] : lane_data;
             if (fill || (store && enable))
                 words[index] <= fill ? refill[32*b +: 32] : data;
-            else if (reading) q <= words[index];
+            else if (reading) ram_q <= words[index];
+            q <= ram_q;
         end
         assign rline[32*b +: 32] = q;
     end
@@ -167,13 +168,15 @@ module PSC_AE350_PLE_cache #(
             MATCH: state <= ACCESS;
             ACCESS: state <= TAG_READ;
             TAG_READ: state <= LOOKUP;
-            LOOKUP: if (hit) state <= writing ? MERGE : RESPONSE;
+            // A full-line store needs no refill. Preserve a dirty victim
+            // before installing the new tag and all eight words together.
+            LOOKUP: if (hit || (whole && !dirty)) state <= writing ? MERGE : RESPONSE;
                     else state <= dirty ? WRITE_REQ : READ_REQ;
             MERGE: state <= COMMIT;
             COMMIT: state <= RESPONSE;
             RESPONSE: state <= IDLE;
             WRITE_REQ: state <= WRITE_WAIT;
-            WRITE_WAIT: if (axi_ready) state <= sweeping ? INVALIDATE : READ_REQ;
+            WRITE_WAIT: if (axi_ready) state <= sweeping ? INVALIDATE : whole ? MERGE : READ_REQ;
             READ_REQ: state <= READ_WAIT;
             READ_WAIT: if (axi_ready) state <= FILL;
             FILL: state <= ACCESS;
