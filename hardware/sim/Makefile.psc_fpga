@@ -19,6 +19,7 @@ PYTHON ?= python3
 SV_FILE ?= counter
 TICKS ?= 32
 ENABLE_PLE ?= 1
+export FPGA_MAKEFILE := $(firstword $(MAKEFILE_LIST))
 export SV_FILE TOP TICKS OUTPUT_WORDS PLE_CLK_PERIOD_NS
 export ENABLE_PLE
 export SV_BACKEND SV_PROFILE SV_PLE_TARGET
@@ -38,7 +39,9 @@ sd_FPGA:
 	@PYTHONPATH=python_tool $(PYTHON) -B -u ../../SV2Rust/simulate.py --sd
 
 ifeq ($(MAKECMDGOALS),run_chip)
-include makefiles/Makefile.cpu
+FPGA_CPU_MAKEFILE ?= makefiles/Makefile.cpu
+FPGA_CHIP_BUILD ?= ../../tmp/psc_fpga/chip_build
+include $(FPGA_CPU_MAKEFILE)
 FPGA_ROM_WORDS ?= 4096
 
 # Rebuild the simulator so changes to compile flags such as ENABLE_PLE take effect.
@@ -49,6 +52,6 @@ run_chip:
 	TOPLEVEL=$(PSCONE_TOP) TOPLEVEL_LANG=verilog SIM=verilator \
 	COCOTB_TEST_MODULES=cocotb_tb.cpu.sv2rust_chip VERILOG_SOURCES="$(INPUT_FILE_PSCONE)" \
 	COMPILE_ARGS="$(TOP_COMPILE_ARGS) -DDUMP_FST -DPSC_SIM_ROM_WORDS=$(FPGA_ROM_WORDS)" EXTRA_ARGS="$(EXTRA_ARGS)" \
-	SIM_BUILD="$(abspath ../../tmp/psc_fpga/chip_build)" COCOTB_RESULTS_FILE="$(FPGA_WORK)/results.xml" \
+	SIM_BUILD="$(abspath $(FPGA_CHIP_BUILD))" COCOTB_RESULTS_FILE="$(FPGA_WORK)/results.xml" \
 	$(MAKE) -B -f $(COCOTB_MAKEFILE)
 endif

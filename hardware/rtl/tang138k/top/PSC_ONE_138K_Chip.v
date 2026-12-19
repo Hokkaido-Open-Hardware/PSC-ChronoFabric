@@ -46,12 +46,29 @@ module PSC_ONE_138K_Chip #(
     parameter [31:0]  VRAM_ADDRESS       = 32'h0090_0000,
     parameter ENABLE_RGBZ = (COLOR_BAR_MODE == 0 && VRAM_ADDRESS == 32'h0090_0000),
     parameter PLE_TILE_DMA               = 0,
+`ifdef COCOTB_SIM
     parameter integer PLE_CACHE_KIB      = 0,
+`else
+    parameter integer PLE_CACHE_KIB      = 64,
+`endif
     parameter integer PLE_PE_COUNT       = 8
 )(
     // ==== RV32IS CPU IF ====
     input  wire         sys_clk,
     input  wire         sys_reset,
+
+`ifdef PSC_TANG138K_FPGA_SIM
+    input  wire         PLE_CLK,
+    inout  wire [31:0]  PLE_GPIO,
+`endif
+
+`ifndef COCOTB_SIM
+    // AE350 XIP flash and debug TAP.
+    inout wire FLASH_SPI_CSN, FLASH_SPI_MISO, FLASH_SPI_MOSI,
+    inout wire FLASH_SPI_CLK, FLASH_SPI_HOLDN, FLASH_SPI_WPN,
+    input wire TCK_IN, TMS_IN, TRST_IN, TDI_IN,
+    output wire TDO_OUT,
+`endif
 
     // ---- LED ----
     output[7:0]         led,
@@ -212,6 +229,17 @@ module PSC_ONE_138K_Chip #(
     assign clk_p  = hdmi_div < 2;
 `endif
 `else
+    wire ae350_core, ae350_ahb, ae350_apb, ae350_rtc, ae350_pll_lock;
+    wire tdo_data, tdo_enable;
+    assign TDO_OUT = tdo_enable ? tdo_data : 1'bz;
+    // Independent PLL outputs for the hard core and its two 50 MHz buses.
+    Gowin_PLL_AE350 u_ae350_pll (
+        .clkin(sys_clk), .init_clk(sys_clk), .reset(~sys_reset), .lock(ae350_pll_lock),
+        .enclk0(1'b1), .enclk1(1'b1), .enclk2(1'b1), .enclk3(1'b1), .enclk4(1'b1),
+        .clkout0(), .clkout1(ae350_core), .clkout2(ae350_ahb),
+        .clkout3(ae350_apb), .clkout4(ae350_rtc)
+    );
+
     // Main PLL
     wire memory_clk, pll_lock, pll_stop;
     Gowin_PLL Gowin_PLL_inst (
@@ -541,6 +569,9 @@ module PSC_ONE_138K_Chip #(
     //==========================================================
     wire sdram_init_fin = init_calib_complete;
     ddr3_axi_controller #(
+`ifndef COCOTB_SIM
+        .S0_SINGLE_WSTRB    (1),
+`endif
         .ADDR_WIDTH         (24),
         .DATA_WIDTH         (DATA_WIDTH),
         .ID_WIDTH           (ID_WIDTH)
@@ -780,7 +811,7 @@ module PSC_ONE_138K_Chip #(
             (VRAM_ADDRESS > 32'h0090_0000 && VRAM_ADDRESS < 32'h00c0_0000))) begin : invalid_rgbz_layout
         INVALID_TANG138K_RGBZ_MEMORY_CONFIGURATION invalid_configuration();
     end endgenerate
-    PSC_ONE_SOC #(
+    PSC_ONE_138K_SOC #(
         .ENABLE_RGBZ        (ENABLE_RGBZ),
         .PLE_TILE_DMA       (PLE_TILE_DMA),
         .PLE_CACHE_KIB      (PLE_CACHE_KIB),
@@ -796,8 +827,26 @@ module PSC_ONE_138K_Chip #(
     ) u_soc (
         // Clock / Reset
         .clock              (clk_x1),
+`ifdef COCOTB_SIM
+        .clock_RISCV        (clk_x1),
+`else
+        .clock_RISCV        (ae350_core),
+        .AHB_CLK(ae350_ahb), .APB_CLK(ae350_apb), .RTC_CLK(ae350_rtc),
+        .ae350_pll_lock(ae350_pll_lock),
+        .FLASH_SPI_CSN(FLASH_SPI_CSN), .FLASH_SPI_MISO(FLASH_SPI_MISO),
+        .FLASH_SPI_MOSI(FLASH_SPI_MOSI), .FLASH_SPI_CLK(FLASH_SPI_CLK),
+        .FLASH_SPI_HOLDN(FLASH_SPI_HOLDN), .FLASH_SPI_WPN(FLASH_SPI_WPN),
+        .TCK_IN(TCK_IN), .TMS_IN(TMS_IN), .TRST_IN(TRST_IN), .TDI_IN(TDI_IN),
+        .TDO_OUT(tdo_data), .TDO_OE(tdo_enable),
+        .UART2_RXD(UART_RXD), .UART2_TXD(UART_TXD),
+`endif
+`ifdef PSC_TANG138K_FPGA_SIM
+        .PLE_CLK            (PLE_CLK),
+        .PLE_GPIO           (PLE_GPIO),
+`else
         .PLE_CLK            (clk_x1),
         .PLE_GPIO           (),
+`endif
         .reset_n            (reset_n),
         .cpu_stop           (cpu_stop),
         .sdram_init_fin     (sdram_init_fin),
@@ -855,19 +904,19 @@ module PSC_ONE_138K_Chip #(
         .UART_TXD           (gpio_uart_tx),
 
         // I2C
-        .PSCONE_SCL         (),
-        .PSCONE_SDA         (),
+        .PSCONE_SCL         (1'b1),
+        .PSCONE_SDA         (1'b1),
         .PSCONE_SDA_DRIVE_LOW(),
 
         // Switch
-        .PSCONE_SW1         (),
-        .PSCONE_SW2         (),
+        .PSCONE_SW1         (1'b0),
+        .PSCONE_SW2         (1'b0),
 
         // I2S
         .I2S_SCK            (),
         .I2S_WS             (),
         .I2S_LR             (),
-        .I2S_SD             (),
+        .I2S_SD             (1'b0),
 
         // SD Card
         .SD_D3              (SD_D3),
@@ -882,11 +931,11 @@ module PSC_ONE_138K_Chip #(
         .PSCONE_LCD_DC      (),
         .PSCONE_LCD_SCK     (),
         .PSCONE_LCD_SDI     (),
-        .PSCONE_LCD_SDO     (),
+        .PSCONE_LCD_SDO     (1'b0),
 
         // Touch Panel
-        .PSCONE_TP_PEN      (),
-        .PSCONE_TP_TDO      (),
+        .PSCONE_TP_PEN      (1'b1),
+        .PSCONE_TP_TDO      (1'b0),
         .PSCONE_TP_TDI      (),
         .PSCONE_TP_TCS      (),
         .PSCONE_TP_TCK      (),

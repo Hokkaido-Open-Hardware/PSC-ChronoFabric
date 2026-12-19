@@ -9,7 +9,8 @@ module ddr3_axi_controller #(
     parameter integer ADDR_WIDTH        = 24,
     parameter integer DATA_WIDTH        = 32,
     parameter integer ID_WIDTH          = 1,
-    parameter integer SD_ADDR_BUS_WIDTH = 11
+    parameter integer SD_ADDR_BUS_WIDTH = 11,
+    parameter integer S0_SINGLE_WSTRB = 0
 )(
     input  wire                      aclk,
     input  wire                      aresetn,
@@ -427,7 +428,12 @@ module ddr3_axi_controller #(
     assign app_wdf_wren = legacy_wren || wide_write_issue;
     assign app_wdf_end = legacy_wend || wide_write_issue;
     assign app_wdf_data = wide_write ? (cur_port == 3 ? s3_axi_wdata : s4_axi_wdata) : legacy_wdata;
-    assign app_wdf_mask = wide_write ? ~(cur_port == 3 ? s3_axi_wstrb : s4_axi_wstrb) : legacy_mask;
+    // AE350 byte/halfword stores use one aligned AXI word. Only one lane
+    // is unmasked by the controller, so the nibble can repeat across BL8.
+    reg [3:0] byte_disable;
+    wire masked_store = S0_SINGLE_WSTRB != 0 && cur_port == 0 && w_beats_total == 1;
+    assign app_wdf_mask = wide_write ? ~(cur_port == 3 ? s3_axi_wstrb : s4_axi_wstrb) :
+                          legacy_mask | {8{byte_disable}};
 
     // ============================================================
     // selected port signals
@@ -747,6 +753,7 @@ module ddr3_axi_controller #(
             w_beats_total <= 4'd0;
             w_cnt         <= 4'd0;
             w_err         <= 1'b0;
+            byte_disable  <= 4'b0;
 
             r_id          <= {ID_WIDTH{1'b0}};
             r_base_word   <= {ADDR_WIDTH{1'b0}};
@@ -832,6 +839,7 @@ module ddr3_axi_controller #(
                     set_wready_port(cur_port, 1'b1);
 
                     if (w_fire) begin
+                        byte_disable <= masked_store ? ~sel_wstrb : 4'b0;
                         case (w_cnt)
                             4'd0: wbuf0 <= sel_wdata;
                             4'd1: wbuf1 <= sel_wdata;
@@ -850,7 +858,7 @@ module ddr3_axi_controller #(
                         // Reduction NAND preserves the full-byte-enable check
                         // for this 32-bit interface and avoids the miscompilation.
                         w_err <= w_err ||
-                                 (~&sel_wstrb) ||
+                                 (!masked_store && (~&sel_wstrb)) ||
                                  (sel_wlast != (w_cnt == (w_beats_total - 1'b1)));
 
                         if (w_cnt == (w_beats_total - 1'b1)) begin

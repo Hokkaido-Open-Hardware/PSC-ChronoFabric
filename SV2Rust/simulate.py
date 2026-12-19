@@ -15,6 +15,8 @@ from sv2rust import DEFAULT_PLE_PROFILE, IDENT, compile_model
 
 ROOT = HERE.parent
 SIM = ROOT / 'hardware/sim'
+CHIP = SIM / os.getenv('PSCONE_TOP_FILE', '../rtl/tang20k/top/PSC_ONE_Chip.v')
+SOC = SIM / os.getenv('PSCONE_SOC_TOP_FILE', '../rtl/soc/soc_top/PSC_ONE_SOC.v')
 
 
 def source_file(name):
@@ -32,34 +34,33 @@ def source_file(name):
     raise ValueError(f"Cannot resolve {name!r}, specify an explicit .sv path")
 
 
-def rtl_integer(path, name, *, last=False):
+def rtl_integer(path, name, *, last=False, fallback=None):
     code = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', path.read_text(), flags=re.S)
     values = re.findall(rf'\b(?:parameter|localparam)\s+(?:(?:integer|int)\s+)?{name}\s*=\s*(\d+)\s*[,);]', code)
+    if not values and fallback is not None:
+        return rtl_integer(fallback, name, last=last)
     if not values:
         raise ValueError(f'{path}: expected an integer for {name}')
     return int(values[-1] if last else values[0])
 
 
-def soc_ple_config():
-    # PSC_ONE_Chip instantiates this SoC with its default PLE configuration.
+def soc_ple_config(*, simulation=True):
     rtl = ROOT / 'hardware/rtl'
-    soc = rtl / 'soc/soc_top/PSC_ONE_SOC.v'
-    lanes = rtl_integer(soc, 'PLE_PE_COUNT')
+    lanes = rtl_integer(CHIP, 'PLE_PE_COUNT', last=not simulation, fallback=SOC)
     if lanes not in (1, 2, 4, 8):
-        raise ValueError(f'{soc}: expected PLE_PE_COUNT to be 1, 2, 4, or 8')
-    engine = 'ple_sdram.sv' if rtl_integer(soc, 'PLE_SDRAM') else 'ple.sv'
+        raise ValueError(f'{CHIP}: expected PLE_PE_COUNT to be 1, 2, 4, or 8')
+    engine = 'ple_sdram.sv' if rtl_integer(SOC, 'PLE_SDRAM') else 'ple.sv'
     rows = rtl_integer(rtl / 'accelerator/ple/src' / engine, 'CODE_DEPTH')
     return lanes, rows
 
 
 def board_ple_target(*, simulation=True):
-    board = ROOT / 'hardware/rtl/tang20k/top/PSC_ONE_Chip.v'
-    _, code_rows = soc_ple_config()
-    return dict(ple_lanes=rtl_integer(board, 'PLE_PE_COUNT', last=not simulation),
-                ple_cache_kib=rtl_integer(board, 'PLE_CACHE_KIB', last=not simulation),
+    lanes, code_rows = soc_ple_config(simulation=simulation)
+    return dict(ple_lanes=lanes,
+                ple_cache_kib=rtl_integer(CHIP, 'PLE_CACHE_KIB', last=not simulation),
                 ple_code_depth=code_rows,
-                i_cache_kib=1 << (rtl_integer(board, 'ICACHE_TAGLSB') - 10),
-                d_cache_kib=1 << (rtl_integer(board, 'DCACHE_TAGLSB') - 10))
+                i_cache_kib=1 << (rtl_integer(CHIP, 'ICACHE_TAGLSB', fallback=SOC) - 10),
+                d_cache_kib=1 << (rtl_integer(CHIP, 'DCACHE_TAGLSB', fallback=SOC) - 10))
 
 
 def stimulus(model, ticks, *, continuous_count=False):
@@ -122,7 +123,7 @@ def build_app(work, mode):
     board = os_dir / 'src/board/psc_one'
     shutil.copyfile(os_dir / 'src/kernel/syscall.rs', work / 'syscall.rs')
     # Default to the PSC-ONE board parameter. PLL overrides must match the bitstream.
-    top = (ROOT / 'hardware/rtl/tang20k/top/PSC_ONE_Chip.v').read_text()
+    top = CHIP.read_text()
     mhz = re.search(r'parameter\s+integer\s+CLK_FREQ\s*=\s*(\d+)', top)
     hz = int(os.environ['CPU_CLOCK_HZ']) if 'CPU_CLOCK_HZ' in os.environ else (
         int(mhz[1]) * 1_000_000 if mhz else 0)
@@ -215,13 +216,13 @@ def publish_simulation_artifacts(work, top):
 def run_simulation(work, source, top, model, rows, backend):
     expected = reference(work, source, top, model, rows)
     image = publish_simulation_artifacts(work, top)
-    print(f'Running PSC_ONE_Chip_sim (CPU_V1, Verilator): {image}')
+    print(f'Running {CHIP.stem}_sim (CPU_V1, Verilator): {image}')
     ticks = len(rows)
     stride = sum((len(bits)+31)//32 for bits in model.outputs.values())
     # The simulation boot loader copies pairs of words. Size its test ROM
     # for the firmware, including the SDRAM PLE program embedded in it.
     rom_words = max(4096, ((work / 'fw.bin').stat().st_size + 7) // 8 * 2)
-    subprocess.run(['make', '-f', 'Makefile.psc_fpga', 'run_chip',
+    subprocess.run(['make', '-f', os.getenv('FPGA_MAKEFILE', 'Makefile.psc_fpga'), 'run_chip',
                     f'TICKS={ticks}', f'OUTPUT_WORDS={stride}',
                     f'FPGA_ROM_WORDS={rom_words}',
                     f'FPGA_WORK={work}', f'FPGA_IMAGE={image}'], cwd=SIM, check=True)
@@ -286,7 +287,7 @@ def main():
         model = compile_model(source, top, {}, mode='AUTO', profile=profile, **target)
     elif ple_enabled:
         lanes, code_rows = soc_ple_config()
-        print(f'SV2Rust target: PSC_ONE_SOC.PLE_PE_COUNT={lanes}, code depth={code_rows}')
+        print(f'SV2Rust target: {CHIP.stem}.PLE_PE_COUNT={lanes}, code depth={code_rows}')
         model = compile_model(source, top, {}, mode='PLE', ple_lanes=lanes, ple_code_depth=code_rows)
     else:
         model = compile_model(source, top, {})

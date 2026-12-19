@@ -19,7 +19,11 @@ async def run_design(dut):
     assert len(words) <= len(rom), "firmware exceeds boot ROM capacity"
     for index, word in enumerate(words):
         rom[index].value = int(word, 16)
-    cocotb.start_soon(Clock(dut.clock, 10, unit="ns").start())
+    mhz = int(os.getenv("FPGA_SIM_CLK_MHZ", "100"))
+    period_ps, remainder = divmod(1_000_000, mhz)
+    assert not remainder and period_ps % 2 == 0, "CPU half-period must be an integer number of ps"
+    dut._log.info("CPU_V1 clock: %d MHz (%d ps)", mhz, period_ps)
+    cocotb.start_soon(Clock(dut.clock, period_ps, unit="ps").start())
     dut.PLE_CLK.value = 0
     await Timer(500, unit="ns")
     dut.rst.value = 0

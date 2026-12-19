@@ -73,7 +73,7 @@ PSCONE_TOP   = PSC_ONE_138K_Chip_sim
 CPU_SRC_DIR  = ../rtl/soc/cpu/src
 TOP_SRC_DIR  = ../rtl/tang138k/top
 CACHE_DIR    = ../rtl/soc/cache/src
-SOC_TOP_SRC_DIR  = ../rtl/soc/soc_top
+SOC_TOP_SRC_DIR  = ../rtl/soc/soc_tang138k_top
 USER_SRC_DIR  = ../rtl/tang138k/user_logic
 
 HDMI_DIR = ../rtl/tang138k/hdmi
@@ -103,7 +103,7 @@ PSCONE_TOP_FILE = \
 	$(TOP_SRC_DIR)/PSC_ONE_138K_Chip.v
 
 PSCONE_SOC_TOP_FILE = \
-	$(SOC_TOP_SRC_DIR)/PSC_ONE_SOC.v
+	$(SOC_TOP_SRC_DIR)/PSC_ONE_138K_SOC.v
 
 # USER_LOGIC
 USER_LOGIC_FILE = \
@@ -711,3 +711,24 @@ simulate_PSC_ONE_RUST:
 	echo "✅ All PSC-ONE Rust tests completed"; \
 	echo "📄 Log : $$run_log"; \
 	echo "========================================"
+
+# Hardware path with a bus driver in place of the AE350 hard macro.
+.PHONY: simulate_AE350_BUS simulate_AE350_COUNTER
+simulate_AE350_COUNTER: AE350_COUNTER_FLAGS = --timescale 1ns/1ps -DAE350_COUNTER ../../user_rtl/counter/counter.sv
+simulate_AE350_BUS simulate_AE350_COUNTER:
+	@mkdir -p "$(TEST_BUILD_ROOT)"
+	@set -e; build_dir=$$(mktemp -d "$(TEST_BUILD_ROOT)/psc-ae350-XXXXXX"); \
+	if [ "$@" = simulate_AE350_COUNTER ]; then \
+		PYTHONPATH=../../SV2Rust python3 -B testbench/ae350_counter.py > "$$build_dir/counter.hex"; \
+	fi; \
+	verilator --binary --timing -j 4 --top-module ae350_bus_tb --Mdir "$$build_dir" \
+		-Wno-PINMISSING -Wno-IEEEMAYDEPRECATE -Wno-ASCRANGE -Wno-INITIALDLY \
+		-Wno-COMBDLY -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-MULTIDRIVEN \
+		$(AE350_COUNTER_FLAGS) testbench/ae350_bus_tb.sv $(PSCONE_TOP_FILE) $(PSCONE_SOC_TOP_FILE) \
+		$(SOC_TOP_SRC_DIR)/PSC_AE350_DDR.v $(SOC_TOP_SRC_DIR)/PSC_AE350_MMIO.v \
+		$(SOC_TOP_SRC_DIR)/PSC_AE350_PLE.sv $(SOC_TOP_SRC_DIR)/PSC_AE350_PLE_cache.sv \
+		../rtl/accelerator/ple/src/ple_pe.sv ../rtl/accelerator/ple/src/ple_sdram.sv \
+		$(USER_LOGIC_FILE) $(HDMI_FILES) $(DDR3_AXI_FILES) $(PSC_ONE_DMA_FILE) \
+		$(filter-out $(SELECTED_CPU_CORE_FILES),$(CPU_FILES)) $(PSCONELCD_FILE) \
+		$(SD_READER_FILE) $(TIMER_FILE) $(I2S_RX_FILE) $(FPE_FILE); \
+	"$$build_dir/Vae350_bus_tb" "+code=$$build_dir/counter.hex"

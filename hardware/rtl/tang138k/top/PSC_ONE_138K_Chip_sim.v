@@ -18,6 +18,11 @@ module PSC_ONE_138K_Chip_sim #(
     input  wire         clock,
     input  wire         rst,
 
+`ifdef PSC_TANG138K_FPGA_SIM
+    input  wire         PLE_CLK,
+    inout  wire [31:0]  PLE_GPIO,
+`endif
+
     // ---- UART ----
     input  wire         uart_rx,
     output wire         uart_tx,
@@ -83,7 +88,9 @@ module PSC_ONE_138K_Chip_sim #(
     // DUT 本体
     // ------------------------------
     PSC_ONE_138K_Chip #(
-        `ifdef COCOTB_SIM
+        `ifdef PSC_SIM_CLK_MHZ
+        .CLK_FREQ           (`PSC_SIM_CLK_MHZ)
+        `elsif COCOTB_SIM
         .CLK_FREQ           (100)
         `else
         .CLK_FREQ           (80)
@@ -91,6 +98,10 @@ module PSC_ONE_138K_Chip_sim #(
     ) u_chip (
         .sys_clk             (clock),
         .sys_reset           (rst),
+`ifdef PSC_TANG138K_FPGA_SIM
+        .PLE_CLK             (PLE_CLK),
+        .PLE_GPIO            (PLE_GPIO),
+`endif
 
         // ---- UART ----
         .UART_RXD            (uart_rx),
