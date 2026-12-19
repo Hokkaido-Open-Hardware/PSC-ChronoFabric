@@ -214,9 +214,14 @@ async def RV32IS_chip_test1(dut):
         cocotb.start_soon(shared_monitor.run())
 
     # ---- clock, rst ----
-    cocotb.start_soon(generate_clock(dut, CLK_PERIOD_NS))
+    if hasattr(dut, "clock_RISCV") and "FPGA_SIM_CLK_MHZ" in os.environ:
+        from cocotb_tb.cpu.tang138k_clocks import start_clocks
+        await start_clocks(dut)
+    else:
+        cocotb.start_soon(generate_clock(dut, CLK_PERIOD_NS))
     await reset_dut(dut)
-    cocotb.start_soon(generate_ple_gpio(dut, CLK_PERIOD_NS))
+    if hasattr(dut, "PLE_CLK") and hasattr(dut, "PLE_GPIO"):
+        cocotb.start_soon(generate_ple_gpio(dut, CLK_PERIOD_NS))
 
     # ---- SDRAM init level wait (timeout 付き) ----
     ok_init = await wait_level(dut.u_chip.sdram_init_fin, 1, dut.clock, timeout_cycles=SDRAM_INIT_TIMEOUT)

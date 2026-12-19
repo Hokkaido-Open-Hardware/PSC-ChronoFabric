@@ -55,6 +55,9 @@ module PSC_ONE_138K_Chip #(
 )(
     // ==== RV32IS CPU IF ====
     input  wire         sys_clk,
+`ifdef COCOTB_SIM
+    input  wire         clock_RISCV,
+`endif
     input  wire         sys_reset,
 
 `ifdef PSC_TANG138K_FPGA_SIM
@@ -62,13 +65,20 @@ module PSC_ONE_138K_Chip #(
     inout  wire [31:0]  PLE_GPIO,
 `endif
 
-`ifndef COCOTB_SIM
-    // AE350 XIP flash and debug TAP.
-    inout wire FLASH_SPI_CSN, FLASH_SPI_MISO, FLASH_SPI_MOSI,
-    inout wire FLASH_SPI_CLK, FLASH_SPI_HOLDN, FLASH_SPI_WPN,
-    input wire TCK_IN, TMS_IN, TRST_IN, TDI_IN,
-    output wire TDO_OUT,
-`endif
+    // ---- SPI Flash ----
+    inout  wire         FLASH_SPI_CSN,
+    inout  wire         FLASH_SPI_MISO,
+    inout  wire         FLASH_SPI_MOSI,
+    inout  wire         FLASH_SPI_CLK,
+    inout  wire         FLASH_SPI_HOLDN,
+    inout  wire         FLASH_SPI_WPN,
+
+    // ---- JTAG ----
+    input  wire         TCK_IN,
+    input  wire         TMS_IN,
+    input  wire         TRST_IN,
+    input  wire         TDI_IN,
+    output wire         TDO_OUT,
 
     // ---- LED ----
     output[7:0]         led,
@@ -207,6 +217,14 @@ module PSC_ONE_138K_Chip #(
     };
 
 `endif
+    // ---- JTAG ----
+    wire tdo_data, tdo_enable;
+`ifdef COCOTB_SIM
+    assign TDO_OUT = 1'bz;   // PSC_RV32 has no AE350 debug TAP.
+`else
+    assign TDO_OUT = tdo_enable ? tdo_data : 1'bz;
+`endif
+
     // --------------------------------
     // 内部クロック/リセット
     // --------------------------------
@@ -231,8 +249,6 @@ module PSC_ONE_138K_Chip #(
 `else
     wire ddr_ref_80MHz;
     wire ae350_core, ae350_ahb, ae350_apb, ae350_rtc, ae350_pll_lock;
-    wire tdo_data, tdo_enable;
-    assign TDO_OUT = tdo_enable ? tdo_data : 1'bz;
     // Independent PLL outputs for the hard core and its two 50 MHz buses.
     Gowin_PLL_AE350 u_ae350_pll (
         .clkin(sys_clk), .init_clk(sys_clk), .reset(~sys_reset), .lock(ae350_pll_lock),
@@ -828,18 +844,32 @@ module PSC_ONE_138K_Chip #(
         // Clock / Reset
         .clock              (clk_x1),
 `ifdef COCOTB_SIM
-        .clock_RISCV        (clk_x1),
+        .clock_RISCV        (clock_RISCV),
+        .UART2_RXD          (1'b1),                 // input
+        .UART2_TXD          (),                     // output
 `else
         .clock_RISCV        (ae350_core),
         .AHB_CLK(ae350_ahb), .APB_CLK(ae350_apb), .RTC_CLK(ae350_rtc),
         .ae350_pll_lock(ae350_pll_lock),
-        .FLASH_SPI_CSN(FLASH_SPI_CSN), .FLASH_SPI_MISO(FLASH_SPI_MISO),
-        .FLASH_SPI_MOSI(FLASH_SPI_MOSI), .FLASH_SPI_CLK(FLASH_SPI_CLK),
-        .FLASH_SPI_HOLDN(FLASH_SPI_HOLDN), .FLASH_SPI_WPN(FLASH_SPI_WPN),
-        .TCK_IN(TCK_IN), .TMS_IN(TMS_IN), .TRST_IN(TRST_IN), .TDI_IN(TDI_IN),
-        .TDO_OUT(tdo_data), .TDO_OE(tdo_enable),
         .UART2_RXD(UART_RXD), .UART2_TXD(UART_TXD),
 `endif
+
+        // ---- SPI Flash ----
+        .FLASH_SPI_CSN      (FLASH_SPI_CSN),        // inout
+        .FLASH_SPI_MISO     (FLASH_SPI_MISO),       // inout
+        .FLASH_SPI_MOSI     (FLASH_SPI_MOSI),       // inout
+        .FLASH_SPI_CLK      (FLASH_SPI_CLK),        // inout
+        .FLASH_SPI_HOLDN    (FLASH_SPI_HOLDN),      // inout
+        .FLASH_SPI_WPN      (FLASH_SPI_WPN),        // inout
+
+        // ---- JTAG ----
+        .TCK_IN             (TCK_IN),               // input
+        .TMS_IN             (TMS_IN),               // input
+        .TRST_IN            (TRST_IN),              // input
+        .TDI_IN             (TDI_IN),               // input
+        .TDO_OUT            (tdo_data),             // output
+        .TDO_OE             (tdo_enable),           // output
+
 `ifdef PSC_TANG138K_FPGA_SIM
         .PLE_CLK            (PLE_CLK),
         .PLE_GPIO           (PLE_GPIO),

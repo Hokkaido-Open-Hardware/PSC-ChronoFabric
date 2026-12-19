@@ -70,6 +70,9 @@ module PSC_ONE_RV32_core #(
     parameter PLE_TILE_DMA                              = 0
 )(
     // CLK, RESET
+`ifdef PSC_TANG138K_DUAL_CLK
+    input  wire                         clock_bus,
+`endif
     input  wire                         clock,
     input  wire                         reset_n,
     input  wire                         cpu_stop,
@@ -411,6 +414,30 @@ module PSC_ONE_RV32_core #(
     wire [255:0] ple_axi_wdata, ple_axi_rdata;
     wire         ple_flush_valid, ple_flush_done;
 
+    // In the Tang138K functional model the CPU caches run on clock and
+    // the PLE, its private cache and the AXI bridge use the fabric clock.
+`ifdef PSC_TANG138K_DUAL_CLK
+    wire fabric_clock = clock_bus;
+    wire cpu_ple_valid, cpu_ple_rw, cpu_ple_ready, cpu_flush, cpu_flush_done;
+    wire [31:0] cpu_ple_addr, cpu_ple_wdata, cpu_ple_rdata;
+    tang138k_cdc #(.REQ(65)) u_ple_mmio_cdc (
+        .reset_n(reset_n),
+        .src_clk(clock), .src_valid(cpu_ple_valid), .src_done(cpu_ple_ready),
+        .src_data({cpu_ple_rw,cpu_ple_addr,cpu_ple_wdata}), .src_result(cpu_ple_rdata),
+        .dst_clk(clock_bus), .dst_valid(ple_valid), .dst_done(ple_ready),
+        .dst_data({ple_rw,ple_addr,ple_wdata}), .dst_result(ple_rdata)
+    );
+    tang138k_cdc #(.REQ(1), .RSP(1)) u_ple_flush_cdc (
+        .reset_n(reset_n),
+        .src_clk(clock), .src_valid(cpu_flush), .src_done(cpu_flush_done),
+        .src_data(1'b0), .src_result(),
+        .dst_clk(clock_bus), .dst_valid(ple_flush_valid), .dst_done(ple_flush_done),
+        .dst_data(), .dst_result(1'b0)
+    );
+`else
+    wire fabric_clock = clock;
+`endif
+
     if (PLE_SDRAM_LANES != 0) begin : sdram_ple
         localparam BANKED_CACHE = PRIVATE_PLE_CACHE && PLE_SDRAM_LANES > 1;
         localparam STREAMING = BANKED_CACHE && PLE_SDRAM_LANES == 8;
@@ -428,7 +455,7 @@ module PSC_ONE_RV32_core #(
             .TILE_DMA (PLE_TILE_DMA && PRIVATE_PLE_CACHE),
             .STREAMING (STREAMING)
         ) u_ple (
-            .clock     (clock),
+            .clock     (fabric_clock),
             .reset_n   (reset_n),
             .valid     (ple_valid),
             .wr        (ple_rw),
@@ -464,7 +491,7 @@ module PSC_ONE_RV32_core #(
                     .BASE      (PLE_RAM_BASE),
                     .STREAMING (STREAMING)
                 ) u_cache (
-                    .clock      (clock),
+                    .clock      (fabric_clock),
                     .reset_n    (reset_n),
                     .valid      (valid),
                     .write      (write),
@@ -497,7 +524,7 @@ module PSC_ONE_RV32_core #(
                     .TILE_DMA   (PLE_TILE_DMA),
                     .BASE       (PLE_RAM_BASE)
                 ) u_cache (
-                    .clock      (clock),
+                    .clock      (fabric_clock),
                     .reset_n    (reset_n),
                     .valid      (valid),
                     .write      (write),
@@ -526,6 +553,18 @@ module PSC_ONE_RV32_core #(
         end else begin : shared_cache
             assign lane_ready = 0;
             assign lane_rdata = 0;
+`ifdef PSC_TANG138K_DUAL_CLK
+            // Requests in the opposite direction must complete even while
+            // the CPU is waiting for a blocking PLE register read.
+            tang138k_cdc #(.REQ(65), .RSP(288)) u_ple_memory_cdc (
+                .reset_n(reset_n),
+                .src_clk(clock_bus), .src_valid(valid), .src_done(ready),
+                .src_data({write,addr,wdata}), .src_result({rdata,rline}),
+                .dst_clk(clock), .dst_valid(ple_mem_valid), .dst_done(ple_mem_ready),
+                .dst_data({ple_mem_rw,ple_mem_addr,ple_mem_wdata}),
+                .dst_result({ple_mem_rdata,ple_mem_rline})
+            );
+`else
             assign ple_mem_valid = valid;
             assign ple_mem_rw = write;
             assign ple_mem_addr = addr;
@@ -533,6 +572,7 @@ module PSC_ONE_RV32_core #(
             assign ready = ple_mem_ready;
             assign rdata = ple_mem_rdata;
             assign rline = ple_mem_rline;
+`endif
         end
     end else begin : local_ple
         assign ple_mem_valid = 0;
@@ -672,12 +712,21 @@ module PSC_ONE_RV32_core #(
         .mmio_ready         (mmio_ready),
         .mmio_wdata         (mmio_wdata),
         // PLE
+`ifdef PSC_TANG138K_DUAL_CLK
+        .ple_valid          (cpu_ple_valid),
+        .ple_rw             (cpu_ple_rw),
+        .ple_addr           (cpu_ple_addr),
+        .ple_wdata          (cpu_ple_wdata),
+        .ple_ready          (cpu_ple_ready),
+        .ple_rdata          (cpu_ple_rdata),
+`else
         .ple_valid          (ple_valid),
         .ple_rw             (ple_rw),
         .ple_addr           (ple_addr),
         .ple_wdata          (ple_wdata),
         .ple_ready          (ple_ready),
         .ple_rdata          (ple_rdata),
+`endif
         .ple_mem_valid      (ple_mem_valid),
         .ple_mem_rw         (ple_mem_rw),
         .ple_mem_addr       (ple_mem_addr),
@@ -686,8 +735,13 @@ module PSC_ONE_RV32_core #(
         .ple_mem_rdata      (ple_mem_rdata),
         .ple_mem_rline      (ple_mem_rline),
         // PLE 専用キャッシュを先に書き戻す
+`ifdef PSC_TANG138K_DUAL_CLK
+        .ple_flush_valid    (cpu_flush),
+        .ple_flush_done     (cpu_flush_done),
+`else
         .ple_flush_valid    (ple_flush_valid),
         .ple_flush_done     (ple_flush_done),
+`endif
         // 256b 側
         .mem_req_ready      (1'b1),             // 1'b1 fix
         .mem_valid          (d_mem_valid256),
@@ -707,7 +761,27 @@ module PSC_ONE_RV32_core #(
 
     wire d_cache_rd_ready;
     wire d_cache_wr_ready;
+`ifdef PSC_TANG138K_DUAL_CLK
+    wire bus_i_valid, bus_i_ready, bus_d_valid, bus_d_write;
+    wire [31:0] bus_i_addr, bus_d_addr;
+    wire [255:0] bus_i_rdata, bus_d_rdata, bus_d_wdata;
+    tang138k_cdc #(.REQ(32), .RSP(256), .PULSE(1)) u_icache_cdc (
+        .reset_n(reset_n),
+        .src_clk(clock), .src_valid(p_mem_valid256 && !p_mem_rw256), .src_done(p_mem_ready256),
+        .src_data(p_mem_addr256), .src_result(p_mem_rdata256),
+        .dst_clk(clock_bus), .dst_valid(bus_i_valid), .dst_done(bus_i_ready),
+        .dst_data(bus_i_addr), .dst_result(bus_i_rdata)
+    );
+    tang138k_cdc #(.REQ(289), .RSP(256), .PULSE(1)) u_dcache_cdc (
+        .reset_n(reset_n),
+        .src_clk(clock), .src_valid(d_mem_valid256), .src_done(d_mem_ready256),
+        .src_data({d_mem_rw256,d_mem_addr256,d_mem_wdata256}), .src_result(d_mem_rdata256),
+        .dst_clk(clock_bus), .dst_valid(bus_d_valid), .dst_done(d_cache_rd_ready | d_cache_wr_ready),
+        .dst_data({bus_d_write,bus_d_addr,bus_d_wdata}), .dst_result(bus_d_rdata)
+    );
+`else
     assign d_mem_ready256 = d_cache_rd_ready | d_cache_wr_ready;
+`endif
     
     // ============================================================
     // Bridge (256b ⇄ AXI4-M(32b)) と AXI配線
@@ -726,10 +800,24 @@ module PSC_ONE_RV32_core #(
         .DATA_WIDTH         (AXI_DATA_WIDTH),
         .ENABLE_PLE_PORT    (PRIVATE_PLE_CACHE)
     ) shared_axi_bridge (
-        .clock              (clock),
+        .clock              (fabric_clock),
         .reset_n            (reset_n),
 
         // Independent cache line ports; all transactions use p_axi_*.
+`ifdef PSC_TANG138K_DUAL_CLK
+        .i_read_valid       (bus_i_valid),
+        .i_read_ready       (bus_i_ready),
+        .i_read_addr        (bus_i_addr),
+        .i_read_data        (bus_i_rdata),
+        .d_read_valid       (bus_d_valid && !bus_d_write),
+        .d_read_ready       (d_cache_rd_ready),
+        .d_read_addr        (bus_d_addr),
+        .d_read_data        (bus_d_rdata),
+        .d_write_valid      (bus_d_valid && bus_d_write),
+        .d_write_ready      (d_cache_wr_ready),
+        .d_write_addr       (bus_d_addr),
+        .d_write_data       (bus_d_wdata),
+`else
         .i_read_valid       (p_mem_valid256 & ~p_mem_rw256),
         .i_read_ready       (p_mem_ready256),
         .i_read_addr        (p_mem_addr256),
@@ -742,6 +830,7 @@ module PSC_ONE_RV32_core #(
         .d_write_ready      (d_cache_wr_ready),
         .d_write_addr       (d_mem_addr256),
         .d_write_data       (d_mem_wdata256),
+`endif
         // PLE 専用キャッシュのライン転送ポート
         .ple_valid          (ple_axi_valid),
         .ple_write          (ple_axi_write),

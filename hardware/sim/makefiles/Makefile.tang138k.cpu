@@ -218,6 +218,10 @@ CPU_VERSION ?= v1
 
 ifeq ($(CPU_VERSION),v1)
 SELECTED_CPU_CORE_FILES = $(CPU_V1_CORE_FILES)
+# CPU_V1 only. The chip's sys_clk drives the 80 MHz fabric in cocotb.
+export FPGA_SIM_CLK_MHZ ?= 800
+TOP_COMPILE_ARGS += -DPSC_TANG138K_DUAL_CLK
+TANG138K_SIM_BRIDGE = testbench/tang138k_cdc.sv
 else ifeq ($(CPU_VERSION),v2)
 SELECTED_CPU_CORE_FILES = $(CPU_V2_CORE_FILES)
 else ifeq ($(CPU_VERSION),rv64)
@@ -345,7 +349,7 @@ I2S_MIC_MODEL = ../rtl/model/I2S_MIC_MODEL/PSC_I2S_MIC_MODEL.v
 LCD_ILI9488_MODEL = ../rtl/model/LCD_model/PSC_LCD_ILI9488_MODEL.v 
 
 INPUT_PSCONE_SIM_FILE = \
-	$(PSCONE_SIM_TOP_FILE) $(PSCONE_TOP_FILE) $(PSCONE_SOC_TOP_FILE) \
+	$(PSCONE_SIM_TOP_FILE) $(PSCONE_TOP_FILE) $(PSCONE_SOC_TOP_FILE) $(TANG138K_SIM_BRIDGE) \
 	$(USER_LOGIC_FILE) $(HDMI_FILES) \
 	$(CPU_FILES) $(DDR3_AXI_FILES) \
 	$(PSC_ONE_BOOT_FILE) $(PSC_ONE_DMA_FILE) \
@@ -713,9 +717,10 @@ simulate_PSC_ONE_RUST:
 	echo "========================================"
 
 # Hardware path with a bus driver in place of the AE350 hard macro.
-.PHONY: simulate_AE350_BUS simulate_AE350_COUNTER
+.PHONY: simulate_AE350_BUS simulate_AE350_COUNTER build_AE350_SV
+build_AE350_SV: AE350_COUNTER_FLAGS = -DAE350_SV_BENCH
 simulate_AE350_COUNTER: AE350_COUNTER_FLAGS = --timescale 1ns/1ps -DAE350_COUNTER ../../user_rtl/counter/counter.sv
-simulate_AE350_BUS simulate_AE350_COUNTER:
+simulate_AE350_BUS simulate_AE350_COUNTER build_AE350_SV:
 	@mkdir -p "$(TEST_BUILD_ROOT)"
 	@set -e; build_dir=$$(mktemp -d "$(TEST_BUILD_ROOT)/psc-ae350-XXXXXX"); \
 	if [ "$@" = simulate_AE350_COUNTER ]; then \
@@ -731,4 +736,5 @@ simulate_AE350_BUS simulate_AE350_COUNTER:
 		$(USER_LOGIC_FILE) $(HDMI_FILES) $(DDR3_AXI_FILES) $(PSC_ONE_DMA_FILE) \
 		$(filter-out $(SELECTED_CPU_CORE_FILES),$(CPU_FILES)) $(PSCONELCD_FILE) \
 		$(SD_READER_FILE) $(TIMER_FILE) $(I2S_RX_FILE) $(FPE_FILE); \
-	"$$build_dir/Vae350_bus_tb" "+code=$$build_dir/counter.hex"
+	if [ "$@" = build_AE350_SV ]; then echo "BENCH_EXE=$$build_dir/Vae350_bus_tb"; \
+	else "$$build_dir/Vae350_bus_tb" "+code=$$build_dir/counter.hex"; fi

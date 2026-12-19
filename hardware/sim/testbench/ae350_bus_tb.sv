@@ -8,7 +8,12 @@ module ae350_bus_tb;
     always #10 refclk = !refclk;
     initial begin
         #200 reset_n = 1;
+`ifdef AE350_SV_BENCH
+        repeat (100000000) @(posedge refclk);
+        $fatal(1, "SV benchmark timeout");
+`else
         #1000000 $fatal(1, "AE350 bus timeout");
+`endif
     end
     PSC_ONE_138K_Chip dut (.sys_clk(refclk), .sys_reset(reset_n),
         .UART_RXD(1'b1), .gpio_uart_rx(1'b1), .SD_D0(1'b1));
@@ -90,7 +95,7 @@ module RiscV_AE350_SOC_Top (
     endtask
 
     task automatic io(input bit wr, input logic [31:0] a, input logic [31:0] value,
-                      input bit fault = 0);
+                      input bit fault = 0, input logic [31:0] mask = '1);
         bit first_error;
         @(negedge AHB_CLK);
         EXTS_HSEL = 1;
@@ -109,7 +114,8 @@ module RiscV_AE350_SOC_Top (
             @(negedge AHB_CLK);
         end
         if (EXTS_HRESP !== fault || first_error != fault) $fatal(1,"EXTS response %h",a);
-        if (!wr && !fault && EXTS_HRDATA !== value) $fatal(1,"MMIO %h: %h != %h",a,EXTS_HRDATA,value);
+        if (!wr && !fault && (EXTS_HRDATA & mask) !== value)
+            $fatal(1,"MMIO %h: %h != %h (mask %h)",a,EXTS_HRDATA,value,mask);
     endtask
 
     localparam logic [31:0] PLE = 32'he800_b000;
@@ -263,12 +269,18 @@ module RiscV_AE350_SOC_Top (
     endtask
 `endif
 
+`ifdef AE350_SV_BENCH
+    `include "testbench/ae350_sv_bench.svh"
+`endif
     initial begin
         DDR_HTRANS = 0;
         EXTS_HTRANS = 0;
         EXTS_HSEL = 0;
         wait (DDR_HRSTN);
         repeat (5) @(posedge DDR_CLK);
+`ifdef AE350_SV_BENCH
+        run_sv_bench();
+`else
         mem(1, 'h18, 3, 64'h01234567_89abcdef);
         mem(0, 'h18, 3, 64'h01234567_89abcdef);
         mem(1, 'h1d, 0, 64'h0000aa00_00000000);
@@ -308,6 +320,7 @@ module RiscV_AE350_SOC_Top (
         counter_test();
 `endif
         $display("PASS AE350 DDR_H, EXTS MMIO, PSC DMA, 8-PE execution, IRQ, eviction, streaming and DDR writeback/refill");
+`endif
         $finish;
     end
 endmodule

@@ -16,6 +16,7 @@ module PSC_ONE_138K_Chip_sim #(
     parameter integer DATA_WIDTH   = 16    // fixed 16
 )(
     input  wire         clock,
+    input  wire         clock_RISCV,
     input  wire         rst,
 
 `ifdef PSC_TANG138K_FPGA_SIM
@@ -88,20 +89,30 @@ module PSC_ONE_138K_Chip_sim #(
     // DUT 本体
     // ------------------------------
     PSC_ONE_138K_Chip #(
-        `ifdef PSC_SIM_CLK_MHZ
-        .CLK_FREQ           (`PSC_SIM_CLK_MHZ)
-        `elsif COCOTB_SIM
-        .CLK_FREQ           (100)
-        `else
-        .CLK_FREQ           (80)
-        `endif
+        .CLK_FREQ           (80)    // PLE, DDR and peripheral clock in MHz
     ) u_chip (
         .sys_clk             (clock),
+        .clock_RISCV         (clock_RISCV),
         .sys_reset           (rst),
 `ifdef PSC_TANG138K_FPGA_SIM
         .PLE_CLK             (PLE_CLK),
         .PLE_GPIO            (PLE_GPIO),
 `endif
+
+        // ---- SPI Flash ----
+        .FLASH_SPI_CSN       (),                     // inout
+        .FLASH_SPI_MISO      (),                     // inout
+        .FLASH_SPI_MOSI      (),                     // inout
+        .FLASH_SPI_CLK       (),                     // inout
+        .FLASH_SPI_HOLDN     (),                     // inout
+        .FLASH_SPI_WPN       (),                     // inout
+
+        // ---- JTAG ----
+        .TCK_IN              (1'b0),                 // input
+        .TMS_IN              (1'b1),                 // input
+        .TRST_IN             (1'b0),                 // input
+        .TDI_IN              (1'b0),                 // input
+        .TDO_OUT             (),                     // output
 
         // ---- UART ----
         .UART_RXD            (uart_rx),

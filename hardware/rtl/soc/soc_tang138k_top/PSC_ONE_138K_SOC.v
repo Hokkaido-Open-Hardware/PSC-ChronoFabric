@@ -642,6 +642,57 @@ module PSC_ONE_138K_SOC #(
         end
     end
 `else
+`ifdef PSC_TANG138K_DUAL_CLK
+    // Only the cocotb CPU_V1 core and its I/D caches run at 800 MHz.
+    wire cpu_io_valid, cpu_io_rw, cpu_io_done;
+    wire [31:0] cpu_io_addr, cpu_io_wdata, cpu_io_rdata;
+    tang138k_cdc #(.REQ(65), .PULSE(1)) u_cpu_io_cdc (
+        .reset_n(reset_n),
+        .src_clk(clock_RISCV), .src_valid(cpu_io_valid), .src_done(cpu_io_done),
+        .src_data({cpu_io_rw,cpu_io_addr,cpu_io_wdata}), .src_result(cpu_io_rdata),
+        .dst_clk(clock), .dst_valid(mmio_valid), .dst_done(mmio_ready),
+        .dst_data({mmio_rw,mmio_addr,mmio_wdata}), .dst_result(mmio_rdata)
+    );
+
+    // DMA_CTRL can be asserted and cleared between two fabric edges.
+    wire [31:0] cpu_dma_ctrl, cpu_dma_words, cpu_dma_src, cpu_dma_dst;
+    reg dma_ctrl_d, dma_pending, dma_start_d;
+    reg [1:0] irq_sync, stop_sync, status_meta, status_sync;
+    wire dma_request = cpu_dma_ctrl[0] && !dma_ctrl_d;
+    wire dma_accepted;
+    wire [1:0] cpu_dma_status = (dma_request || dma_pending) ? 2'b10 : status_sync;
+    always @(posedge clock_RISCV or negedge reset_n) begin
+        if (!reset_n) begin
+            dma_ctrl_d <= 0;
+            dma_pending <= 0;
+            irq_sync <= 0;
+            stop_sync <= 2'b11;
+            status_meta <= 0;
+            status_sync <= 0;
+        end else begin
+            dma_ctrl_d <= cpu_dma_ctrl[0];
+            if (dma_request) dma_pending <= 1;
+            else if (dma_accepted) dma_pending <= 0;
+            irq_sync <= {irq_sync[0],irq_tx | irq_uart_cpu};
+            stop_sync <= {stop_sync[0],cpu_stop};
+            status_meta <= csr_DMA_STATUS[1:0];
+            status_sync <= status_meta;
+        end
+    end
+    // As in the AE350 register interface, allow one edge to leave ST_DONE
+    // and a second edge to accept the new command from ST_IDLE.
+    always @(posedge clock or negedge reset_n)
+        if (!reset_n) dma_start_d <= 0;
+        else dma_start_d <= csr_DMA_CTRL[0];
+    assign csr_DMA_CTRL[31:1] = 0;
+    tang138k_cdc #(.REQ(96), .RSP(1)) u_dma_start_cdc (
+        .reset_n(reset_n),
+        .src_clk(clock_RISCV), .src_valid(dma_request), .src_done(dma_accepted),
+        .src_data({cpu_dma_words,cpu_dma_src,cpu_dma_dst}), .src_result(),
+        .dst_clk(clock), .dst_valid(csr_DMA_CTRL[0]), .dst_done(dma_start_d),
+        .dst_data({csr_DMA_WORDS,csr_DMA_SRC,csr_DMA_DST}), .dst_result(1'b0)
+    );
+`endif
 `ifdef CPU_RV64
     PSC_ONE_RV64_core #(
         .CPU_DATA_WIDTH      (32), // Existing MMIO/DMA peripherals are 32-bit.
@@ -701,6 +752,29 @@ module PSC_ONE_138K_SOC #(
 `else
     ) u_rv_core_axi (
 `endif
+`ifdef PSC_TANG138K_DUAL_CLK
+        .clock              (clock_RISCV),
+        .clock_bus          (clock),
+        .reset_n            (reset_n),
+        .cpu_stop           (stop_sync[1]),
+        .timer_irq_ext      (irq_sync[1]),
+        .uart_out           (),
+
+        // ---- External MMIO ----
+        .mmio_valid         (cpu_io_valid),
+        .mmio_rw            (cpu_io_rw),
+        .mmio_addr          (cpu_io_addr),
+        .mmio_rdata         (cpu_io_rdata),
+        .mmio_ready         (cpu_io_done),
+        .mmio_wdata         (cpu_io_wdata),
+
+        // ---- DMA ----
+        .csr_DMA_CTRL       (cpu_dma_ctrl),
+        .csr_DMA_WORDS      (cpu_dma_words),
+        .csr_DMA_SRC        (cpu_dma_src),
+        .csr_DMA_DST        (cpu_dma_dst),
+        .csr_DMA_STATUS     ({30'd0,cpu_dma_status}),
+`else
         .clock              (clock),
         .reset_n            (reset_n),
         .cpu_stop           (cpu_stop),
@@ -722,6 +796,7 @@ module PSC_ONE_138K_SOC #(
         .csr_DMA_DST        (csr_DMA_DST),
         .csr_DMA_STATUS     (csr_DMA_STATUS),
 
+`endif
         // ---- Program AXI (SLAVE interface of this module) ----
         .p_axi_awid         (p_axi_awid),
         .p_axi_awaddr       (p_axi_awaddr),
