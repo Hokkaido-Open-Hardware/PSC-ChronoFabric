@@ -6,6 +6,9 @@ __pycache__/
 # VSCode
 .vscode/
 
+# Gowin
+docs/AE350/
+
 # Log
 log_gowin/
 
