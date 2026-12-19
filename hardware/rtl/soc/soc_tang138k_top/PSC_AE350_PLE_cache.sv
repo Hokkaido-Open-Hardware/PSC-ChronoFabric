@@ -32,62 +32,107 @@ module PSC_AE350_PLE_cache #(
     // Store absolute DDR3 line numbers. Fold high bits into the index
     // so code and data separated by 64 KiB can be resident together.
     localparam integer T = 19 - N;
-    typedef enum logic [3:0] {
-        INIT, IDLE, LOOKUP, WRITE_REQ, WRITE_WAIT, READ_REQ, READ_WAIT,
+    // IDLE snapshots the requests. No BSRAM address or write enable
+    // depends combinationally on the engine or on the returning AXI bus.
+    typedef enum logic [4:0] {
+        INIT, IDLE, SELECT_LINE, MATCH, ACCESS, TAG_READ, LOOKUP, MERGE, COMMIT, RESPONSE,
+        WRITE_REQ, WRITE_WAIT, READ_REQ, READ_WAIT, FILL,
         SCAN, CHECK_DIRTY, INVALIDATE, DONE
     } state_t;
     state_t state;
-    reg [N-1:0] cursor;
-    reg sweeping;
+    reg [N-1:0] cursor, request_index;
+    reg sweeping, scalar, writing, whole;
     reg [18:0] line;
-    always @* begin
-        line = addr[23:5];
-        if (!valid)
-            for (integer i = PE_COUNT-1; i >= 0; i = i-1)
-                if (lane_valid[i]) line = lane_addr[32*i+5 +: 19];
-    end
+    reg [PE_COUNT-1:0] active, grant, match;
+    reg [21:0] address [0:PE_COUNT-1];
+    reg [31:0] payload [0:PE_COUNT-1];
+    reg [21:0] single_addr;
+    reg [255:0] single_data, refill;
     wire [T-1:0] tag = line[18:N];
-    wire [N-1:0] index = sweeping ? cursor : line[N-1:0] ^ N'(tag);
+    wire [N-1:0] index = sweeping ? cursor : request_index;
+
+    // Select the lowest pending lane, then service all its line peers.
+    wire [PE_COUNT-1:0] first = lane_valid & (~lane_valid + 1'b1);
+    reg [18:0] selected;
+    always @* begin
+        selected = scalar ? single_addr[21:3] : 19'b0;
+        for (integer i=0; i<PE_COUNT; i++)
+            selected = selected | ({19{grant[i]}} & address[i][21:3]);
+    end
+    always @(posedge clock) begin
+        if (state == IDLE) begin
+            scalar <= valid;
+            writing <= valid ? write : lane_write;
+            whole <= line_write;
+            single_addr <= addr[23:2];
+            single_data <= line_write ? wline : {8{wdata}};
+            grant <= valid ? '0 : first;
+            active <= valid ? '0 : lane_valid;
+            for (integer i=0; i<PE_COUNT; i++) begin
+                address[i] <= lane_addr[32*i+2 +: 22];
+                payload[i] <= lane_wdata[32*i +: 32];
+            end
+        end
+        if (state == SELECT_LINE) line <= selected;
+        if (state == MATCH) begin
+            request_index <= line[N-1:0] ^ N'(tag);
+            for (integer i=0; i<PE_COUNT; i++)
+                match[i] <= active[i] && address[i][21:3] == line;
+        end
+        if (state == READ_WAIT && axi_ready) refill <= axi_rdata;
+    end
+
     reg [T+1:0] meta [0:LINES-1];
     reg [T+1:0] entry;
-    wire hit = entry[T+1] && entry[T-1:0] == tag;
-    wire dirty = entry[T];
-    wire complete = state == LOOKUP && hit;
-    wire store = complete && (valid ? write : lane_write);
-    wire fill = state == READ_WAIT && axi_ready;
+    reg hit, dirty;
+    always @(posedge clock) begin
+        hit <= entry[T+1] && entry[T-1:0] == tag;
+        dirty <= entry[T];
+    end
+    wire store = state == COMMIT && writing;
+    wire fill = state == FILL;
     wire invalidate = state == INIT || state == INVALIDATE;
-    wire reading = state == IDLE || state == SCAN;
+    wire reading = state == ACCESS || state == SCAN;
     always @(posedge clock) begin
         if (invalidate || fill || store)
             meta[index] <= invalidate ? '0 : {1'b1, store, tag};
         else if (reading) entry <= meta[index];
     end
 
-    assign ready = valid && complete;
-    assign rdata = rline[32*addr[4:2] +: 32];
+    assign ready = scalar && state == RESPONSE;
+    assign lane_ready = state == RESPONSE ? match : '0;
+    reg [31:0] single_result;
+    always @(posedge clock)
+        single_result <= rline[32*single_addr[2:0] +: 32];
+    assign rdata = single_result;
     for (genvar i=0; i<PE_COUNT; i++) begin : lanes
-        assign lane_ready[i] = complete && !valid && lane_valid[i] &&
-                               lane_addr[32*i+5 +: 19] == line;
-        assign lane_rdata[32*i +: 32] = rline[32*lane_addr[32*i+2 +: 3] +: 32];
+        reg [31:0] operand;
+        always @(posedge clock)
+            operand <= rline[32*address[i][2:0] +: 32];
+        assign lane_rdata[32*i +: 32] = operand;
     end
 
+    // Register the bank grants in parallel with the SRAM read. Preserve
+    // the original highest-lane priority on coincident writes.
     for (genvar b=0; b<8; b++) begin : banks
         (* ram_style = "block" *) reg [31:0] words [0:LINES-1];
-        reg [31:0] q, data;
+        reg [31:0] q, data, merged;
         reg enable;
+        reg [PE_COUNT-1:0] contenders, winner;
         always @* begin
-            enable = valid && (line_write || addr[4:2] == b);
-            data = line_write ? wline[32*b +: 32] : wdata;
-            for (integer i=0; i<PE_COUNT; i++) begin
-                if (lane_ready[i] && lane_addr[32*i+2 +: 3] == b) begin
-                    enable = 1;
-                    data = lane_wdata[32*i +: 32];
-                end
-            end
+            merged = scalar ? single_data[b*32 +: 32] : 0;
+            for (integer i=0; i<PE_COUNT; i++)
+                merged = merged | ({32{winner[i]}} & payload[i]);
         end
         always @(posedge clock) begin
+            for (integer i=0; i<PE_COUNT; i++) begin
+                contenders[i] <= match[i] && address[i][2:0] == b;
+                winner[i] <= contenders[i] && !(|(contenders >> (i+1)));
+            end
+            enable <= (scalar && (whole || single_addr[2:0] == b)) || |contenders;
+            data <= merged;
             if (fill || (store && enable))
-                words[index] <= fill ? axi_rdata[32*b +: 32] : data;
+                words[index] <= fill ? refill[32*b +: 32] : data;
             else if (reading) q <= words[index];
         end
         assign rline[32*b +: 32] = q;
@@ -117,15 +162,23 @@ module PSC_AE350_PLE_cache #(
                 sweeping <= 1;
                 cursor <= 0;
                 state <= SCAN;
-            end else if (valid || |lane_valid) state <= LOOKUP;
-            LOOKUP: if (hit) state <= IDLE;
+            end else if (valid || |lane_valid) state <= SELECT_LINE;
+            SELECT_LINE: state <= MATCH;
+            MATCH: state <= ACCESS;
+            ACCESS: state <= TAG_READ;
+            TAG_READ: state <= LOOKUP;
+            LOOKUP: if (hit) state <= writing ? MERGE : RESPONSE;
                     else state <= dirty ? WRITE_REQ : READ_REQ;
+            MERGE: state <= COMMIT;
+            COMMIT: state <= RESPONSE;
+            RESPONSE: state <= IDLE;
             WRITE_REQ: state <= WRITE_WAIT;
             WRITE_WAIT: if (axi_ready) state <= sweeping ? INVALIDATE : READ_REQ;
             READ_REQ: state <= READ_WAIT;
-            READ_WAIT: if (axi_ready) state <= IDLE;
+            READ_WAIT: if (axi_ready) state <= FILL;
+            FILL: state <= ACCESS;
             SCAN: state <= CHECK_DIRTY;
-            CHECK_DIRTY: state <= dirty ? WRITE_REQ : INVALIDATE;
+            CHECK_DIRTY: state <= entry[T] ? WRITE_REQ : INVALIDATE;
             DONE: state <= IDLE;
             default: state <= IDLE;
         endcase

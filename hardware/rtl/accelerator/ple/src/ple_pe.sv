@@ -28,7 +28,20 @@ module ple_pe #(
     wire [34:0] add_b = {rhs[31:24], byte_start, rhs[23:16], half_start,
                          rhs[15:8], byte_start, rhs[7:0]};
     // The low separator injects the subtraction carry in the same carry chain.
-    wire [36:0] sum_with_carry = {1'b0, add_a, 1'b1} + {1'b0, add_b, subtract};
+    wire [35:0] lhs_carry, rhs_carry;
+    if (PIPELINE_SHIFT) begin : g_add_stage
+        reg [35:0] x, z;
+        always @(posedge clock) begin
+            x <= {add_a, 1'b1};
+            z <= {add_b, subtract};
+        end
+        assign lhs_carry = x;
+        assign rhs_carry = z;
+    end else begin
+        assign lhs_carry = {add_a, 1'b1};
+        assign rhs_carry = {add_b, subtract};
+    end
+    wire [36:0] sum_with_carry = {1'b0, lhs_carry} + {1'b0, rhs_carry};
     wire [35:0] sum = sum_with_carry[36:1];
     wire [31:0] arithmetic = {sum[34:27], sum[25:18], sum[16:9], sum[7:0]};
 
@@ -48,26 +61,38 @@ module ple_pe #(
         // Separate input ordering/extension from the barrel shifter.
         reg [63:0] data_q;
         reg [4:0] distance_q;
-        reg [31:0] mask_q, field_mask_q;
+        reg [31:0] mask_q;
         always @(posedge clock) begin
             if (latch_shift) begin
                 data_q <= {fill, ordered};
                 distance_q <= distance;
                 mask_q <= mask;
-                field_mask_q <= field_mask;
             end
         end
         assign shift_data = data_q;
         assign shift_distance = distance_q;
         assign shift_mask = mask_q;
-        assign shift_field_mask = field_mask_q;
+        assign shift_field_mask = mask_q << distance_q;
     end else begin : g_shift_direct
         assign shift_data = {fill, ordered};
         assign shift_distance = distance;
         assign shift_mask = mask;
         assign shift_field_mask = field_mask;
     end
-    wire [31:0] right = 32'(shift_data >> shift_distance);
+    wire [31:0] right;
+    wire [31:0] insert_mask;
+    if (PIPELINE_SHIFT) begin : g_barrel_stage
+        reg [31:0] right_q, insert_q;
+        always @(posedge clock) begin
+            right_q <= 32'(shift_data >> shift_distance);
+            insert_q <= shift_field_mask;
+        end
+        assign right = right_q;
+        assign insert_mask = insert_q;
+    end else begin
+        assign right = 32'(shift_data >> shift_distance);
+        assign insert_mask = shift_field_mask;
+    end
     wire [31:0] logic_result;
     reg  [3:0]  truth;
     always @* begin
@@ -88,34 +113,73 @@ module ple_pe #(
         assign logic_result[j] = truth[{a[j], b[j]}];
     end
 
-    wire [31:0] select_mask = op == 23 ? shift_field_mask : op == 20 ? c : {32{|c}};
+    // Finish wide comparisons and reductions before the result mux.
+    wire [4:0] flags = {a == b, ^a, a[{1'b0, b[3:0]}], |c, |b[31:5]};
+    wire [4:0] flags_y;
+    if (PIPELINE_SHIFT) begin : g_flags
+        reg [4:0] flags_q;
+        always @(posedge clock) flags_q <= flags;
+        assign flags_y = flags_q;
+    end else begin
+        assign flags_y = flags;
+    end
+    wire [31:0] select_mask = op == 23 ? insert_mask : op == 20 ? c : {32{flags_y[1]}};
     wire [31:0] select_value = op == 23 ? shifted : b;
     wire [31:0] selected = (a & ~select_mask) | (select_value & select_mask);
 
-    integer i;
+    // The issuer holds op/a/b/c until EXEC. Align the independent
+    // arithmetic, multiply, rotate and logic paths with the barrel stage.
+    wire [31:0] rot8, rot16;
+    for (genvar j=0; j<4; j++)
+        assign rot8[j*8 +: 8] = 8'({2{a[j*8 +: 8]}} >> (3'd0 - b[2:0]));
+    for (genvar j=0; j<2; j++)
+        assign rot16[j*16 +: 16] = 16'({2{a[j*16 +: 16]}} >> (4'd0 - b[3:0]));
+    wire [31:0] product = a[15:0] * b[15:0];
+    wire [31:0] add_y, mul_y, logic_y, byte_y, half_y;
+    wire carry_y;
+    if (PIPELINE_SHIFT) begin : g_results
+        reg [31:0] add_q, mul_q, logic_q, byte_q, half_q;
+        // Two independent 16x8 products, then a single 24-bit addition.
+        // The low eight bits cannot receive a carry from the high product.
+        reg [23:0] mul_lo, mul_hi;
+        reg carry_q;
+        always @(posedge clock) begin
+            add_q <= arithmetic;
+            carry_q <= sum[35];
+            mul_lo <= a[15:0] * b[7:0];
+            mul_hi <= a[15:0] * b[15:8];
+            mul_q <= {mul_hi + {8'd0, mul_lo[23:8]}, mul_lo[7:0]};
+            logic_q <= logic_result;
+            byte_q <= rot8;
+            half_q <= rot16;
+        end
+        assign {add_y, carry_y, mul_y, logic_y, byte_y, half_y} =
+               {add_q, carry_q, mul_q, logic_q, byte_q, half_q};
+    end else begin
+        assign {add_y, carry_y, mul_y, logic_y, byte_y, half_y} =
+               {arithmetic, sum[35], product, logic_result, rot8, rot16};
+    end
     always @* begin
         y = 0;
         case (op)
-            41:  y = a[15:0] * b[15:0];
-            0, 1, 2, 3, 4, 5, 6, 7: y = logic_result;
-            8, 9, 24, 25, 26, 27, 32: y = arithmetic;
-            10, 11, 12: y = |b[31:5] ? shift_data[63:32] : shifted;
+            41:  y = mul_y;
+            0, 1, 2, 3, 4, 5, 6, 7: y = logic_y;
+            8, 9, 24, 25, 26, 27, 32: y = add_y;
+            10, 11, 12: y = flags_y[0] ? shift_data[63:32] : shifted;
             13, 14: y = shifted;
-            15:  y[0] = a == b;
-            16:  y[0] = a != b;
-            17:  y[0] = a[31] != b[31] ? a[31] : !sum[35];
-            18:  y[0] = !sum[35];
+            15:  y[0] = flags_y[4];
+            16:  y[0] = !flags_y[4];
+            17:  y[0] = a[31] != b[31] ? a[31] : !carry_y;
+            18:  y[0] = !carry_y;
             19, 20, 23: y = selected;
-            21:  y[0] = a[{1'b0, b[3:0]}];
+            21:  y[0] = flags_y[2];
             22:  y = shifted & shift_mask;
-            28: for (i = 0; i < 4; i = i + 1)
-                y[i*8 +: 8] = 8'({2{a[i*8 +: 8]}} >> (3'd0 - b[2:0]));
-            29: for (i = 0; i < 2; i = i + 1)
-                y[i*16 +: 16] = 16'({2{a[i*16 +: 16]}} >> (4'd0 - b[3:0]));
+            28:  y = byte_y;
+            29:  y = half_y;
             30:  y = {b[15:0], a[15:0]};
             31:  y = b[0] ? {16'd0, a[31:16]} : {16'd0, a[15:0]};
 
-            33:  y[0] = ^a;
+            33:  y[0] = flags_y[3];
 
             default: y = 0;
         endcase

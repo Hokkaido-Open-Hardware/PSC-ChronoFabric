@@ -65,15 +65,31 @@ module PSC_ONE_138K_SOC #(
     // ==== RV32IS CPU IF ====
     input  wire         clock,
     input  wire         clock_RISCV,
+
+    inout  wire         FLASH_SPI_CSN,
+    inout  wire         FLASH_SPI_MISO,
+    inout  wire         FLASH_SPI_MOSI,
+    inout  wire         FLASH_SPI_CLK,
+    inout  wire         FLASH_SPI_HOLDN,
+    inout  wire         FLASH_SPI_WPN,
+
+    input  wire         TCK_IN,
+    input  wire         TMS_IN,
+    input  wire         TRST_IN,
+    input  wire         TDI_IN,
+    output wire         TDO_OUT,
+    output wire         TDO_OE,
+
+    input  wire         UART2_RXD,
+    output wire         UART2_TXD,
+
 `ifndef COCOTB_SIM
-    input wire AHB_CLK, APB_CLK, RTC_CLK, ae350_pll_lock,
-    inout wire FLASH_SPI_CSN, FLASH_SPI_MISO, FLASH_SPI_MOSI,
-    inout wire FLASH_SPI_CLK, FLASH_SPI_HOLDN, FLASH_SPI_WPN,
-    input wire TCK_IN, TMS_IN, TRST_IN, TDI_IN,
-    output wire TDO_OUT, TDO_OE,
-    input wire UART2_RXD,
-    output wire UART2_TXD,
+    input  wire         AHB_CLK,
+    input  wire         APB_CLK,
+    input  wire         RTC_CLK,
+    input  wire         ae350_pll_lock,
 `endif
+
     input  wire         reset_n,
     input  wire         cpu_stop,
     input  wire         sdram_init_fin,
@@ -390,42 +406,80 @@ module PSC_ONE_138K_SOC #(
         .axi_wdata(line_wdata), .axi_ready(line_ready), .axi_rdata(line_rdata)
     );
 
-    PSC_RV32_CacheAXI #(.ID_WIDTH(ID_WIDTH), .ENABLE_PLE_PORT(1)) u_ple_axi (
-        .clock(clock), .reset_n(ae350_rstn),
-        .i_read_valid(1'b0), .i_read_addr(32'd0), .i_read_ready(), .i_read_data(),
-        .d_read_valid(1'b0), .d_read_addr(32'd0), .d_read_ready(), .d_read_data(),
-        .d_write_valid(1'b0), .d_write_addr(32'd0), .d_write_data(256'd0), .d_write_ready(),
-        .ple_valid(line_valid), .ple_write(line_write), .ple_addr(line_addr),
-        .ple_wdata(line_wdata), .ple_ready(line_ready), .ple_rdata(line_rdata),
-        .m_axi_awid(bt_axi_awid),
-        .m_axi_awaddr(bt_axi_awaddr),
-        .m_axi_awlen(bt_axi_awlen),
-        .m_axi_awsize(bt_axi_awsize),
-        .m_axi_awburst(bt_axi_awburst),
-        .m_axi_awvalid(bt_axi_awvalid),
-        .m_axi_awready(bt_axi_awready),
-        .m_axi_wdata(bt_axi_wdata),
-        .m_axi_wstrb(bt_axi_wstrb),
-        .m_axi_wlast(bt_axi_wlast),
-        .m_axi_wvalid(bt_axi_wvalid),
-        .m_axi_wready(bt_axi_wready),
-        .m_axi_bid(bt_axi_bid),
-        .m_axi_bresp(bt_axi_bresp),
-        .m_axi_bvalid(bt_axi_bvalid),
-        .m_axi_bready(bt_axi_bready),
-        .m_axi_arid(bt_axi_arid),
-        .m_axi_araddr(bt_axi_araddr),
-        .m_axi_arlen(bt_axi_arlen),
-        .m_axi_arsize(bt_axi_arsize),
-        .m_axi_arburst(bt_axi_arburst),
-        .m_axi_arvalid(bt_axi_arvalid),
-        .m_axi_arready(bt_axi_arready),
-        .m_axi_rid(bt_axi_rid),
-        .m_axi_rdata(bt_axi_rdata),
-        .m_axi_rresp(bt_axi_rresp),
-        .m_axi_rlast(bt_axi_rlast),
-        .m_axi_rvalid(bt_axi_rvalid),
-        .m_axi_rready(bt_axi_rready)
+
+    //==========================================================
+    // PSC-ONE: AXI
+    //==========================================================
+    PSC_RV32_CacheAXI #(
+        .ID_WIDTH           (ID_WIDTH),
+        .ENABLE_PLE_PORT    (1)
+    ) u_ple_axi (
+        // ---- Clock / Reset ----
+        .clock              (clock),                // input
+        .reset_n            (ae350_rstn),           // input
+
+        // ---- I-Cache (unused) ----
+        .i_read_valid       (1'b0),                 // input
+        .i_read_addr        (32'd0),                // input [31:0]
+        .i_read_ready       (),                     // output
+        .i_read_data        (),                     // output [255:0]
+
+        // ---- D-Cache (unused) ----
+        .d_read_valid       (1'b0),                 // input
+        .d_read_addr        (32'd0),                // input [31:0]
+        .d_read_ready       (),                     // output
+        .d_read_data        (),                     // output [255:0]
+        .d_write_valid      (1'b0),                 // input
+        .d_write_addr       (32'd0),                // input [31:0]
+        .d_write_data       (256'd0),               // input [255:0]
+        .d_write_ready      (),                     // output
+
+        // ---- PLE ----
+        .ple_valid          (line_valid),           // input
+        .ple_write          (line_write),           // input
+        .ple_addr           (line_addr),            // input [31:0]
+        .ple_wdata          (line_wdata),           // input [255:0]
+        .ple_ready          (line_ready),           // output
+        .ple_rdata          (line_rdata),           // output [255:0]
+
+        // ---- AXI Write Address ----
+        .m_axi_awid         (bt_axi_awid),          // output [ID_WIDTH-1:0]
+        .m_axi_awaddr       (bt_axi_awaddr),        // output [31:0]
+        .m_axi_awlen        (bt_axi_awlen),         // output [7:0]
+        .m_axi_awsize       (bt_axi_awsize),        // output [2:0]
+        .m_axi_awburst      (bt_axi_awburst),       // output [1:0]
+        .m_axi_awvalid      (bt_axi_awvalid),       // output
+        .m_axi_awready      (bt_axi_awready),       // input
+
+        // ---- AXI Write Data ----
+        .m_axi_wdata        (bt_axi_wdata),         // output [31:0]
+        .m_axi_wstrb        (bt_axi_wstrb),         // output [3:0]
+        .m_axi_wlast        (bt_axi_wlast),         // output
+        .m_axi_wvalid       (bt_axi_wvalid),        // output
+        .m_axi_wready       (bt_axi_wready),        // input
+
+        // ---- AXI Write Response ----
+        .m_axi_bid          (bt_axi_bid),           // input [ID_WIDTH-1:0]
+        .m_axi_bresp        (bt_axi_bresp),         // input [1:0]
+        .m_axi_bvalid       (bt_axi_bvalid),        // input
+        .m_axi_bready       (bt_axi_bready),        // output
+
+        // ---- AXI Read Address ----
+        .m_axi_arid         (bt_axi_arid),          // output [ID_WIDTH-1:0]
+        .m_axi_araddr       (bt_axi_araddr),        // output [31:0]
+        .m_axi_arlen        (bt_axi_arlen),         // output [7:0]
+        .m_axi_arsize       (bt_axi_arsize),        // output [2:0]
+        .m_axi_arburst      (bt_axi_arburst),       // output [1:0]
+        .m_axi_arvalid      (bt_axi_arvalid),       // output
+        .m_axi_arready      (bt_axi_arready),       // input
+
+        // ---- AXI Read Data ----
+        .m_axi_rid          (bt_axi_rid),           // input [ID_WIDTH-1:0]
+        .m_axi_rdata        (bt_axi_rdata),         // input [31:0]
+        .m_axi_rresp        (bt_axi_rresp),         // input [1:0]
+        .m_axi_rlast        (bt_axi_rlast),         // input
+        .m_axi_rvalid       (bt_axi_rvalid),        // input
+        .m_axi_rready       (bt_axi_rready)         // output
     );
 
     wire [63:0] DDR_HRDATA, DDR_HWDATA;
@@ -441,31 +495,89 @@ module PSC_ONE_138K_SOC #(
         else ple_irq_sync <= {ple_irq_sync[0], ple_irq};
 
     RiscV_AE350_SOC_Top u_RiscV_AE350_SOC_Top (
-        .FLASH_SPI_CSN(FLASH_SPI_CSN), .FLASH_SPI_MISO(FLASH_SPI_MISO),
-        .FLASH_SPI_MOSI(FLASH_SPI_MOSI), .FLASH_SPI_CLK(FLASH_SPI_CLK),
-        .FLASH_SPI_HOLDN(FLASH_SPI_HOLDN), .FLASH_SPI_WPN(FLASH_SPI_WPN),
-        .TCK_IN(TCK_IN), .TMS_IN(TMS_IN), .TRST_IN(TRST_IN), .TDI_IN(TDI_IN),
-        .TDO_OUT(TDO_OUT), .TDO_OE(TDO_OE),
-        .DDR_HRDATA(DDR_HRDATA), .DDR_HREADY(DDR_HREADY), .DDR_HRESP(DDR_HRESP),
-        .DDR_HADDR(DDR_HADDR), .DDR_HBURST(), .DDR_HPROT(), .DDR_HSIZE(DDR_HSIZE),
-        .DDR_HTRANS(DDR_HTRANS), .DDR_HWDATA(DDR_HWDATA), .DDR_HWRITE(DDR_HWRITE),
-        .DDR_HCLK(DDR_HCLK), .DDR_HRSTN(DDR_HRSTN),
-        .EXTS_HRDATA(EXTS_HRDATA), .EXTS_HREADYIN(EXTS_HREADY), .EXTS_HRESP(EXTS_HRESP),
-        .EXTS_HADDR(EXTS_HADDR), .EXTS_HBURST(), .EXTS_HPROT(), .EXTS_HSEL(EXTS_HSEL),
-        .EXTS_HSIZE(EXTS_HSIZE), .EXTS_HTRANS(EXTS_HTRANS), .EXTS_HWDATA(EXTS_HWDATA),
-        .EXTS_HWRITE(EXTS_HWRITE), .EXTS_HCLK(EXTS_HCLK), .EXTS_HRSTN(EXTS_HRSTN),
+        // ---- SPI Flash ----
+        .FLASH_SPI_CSN      (FLASH_SPI_CSN),        // inout
+        .FLASH_SPI_MISO     (FLASH_SPI_MISO),       // inout
+        .FLASH_SPI_MOSI     (FLASH_SPI_MOSI),       // inout
+        .FLASH_SPI_CLK      (FLASH_SPI_CLK),        // inout
+        .FLASH_SPI_HOLDN    (FLASH_SPI_HOLDN),      // inout
+        .FLASH_SPI_WPN      (FLASH_SPI_WPN),        // inout
+
+        // ---- JTAG ----
+        .TCK_IN             (TCK_IN),               // input
+        .TMS_IN             (TMS_IN),               // input
+        .TRST_IN            (TRST_IN),              // input
+        .TDI_IN             (TDI_IN),               // input
+        .TDO_OUT            (TDO_OUT),              // output
+        .TDO_OE             (TDO_OE),               // output
+
+        // ---- DDR AHB ----
+        .DDR_HRDATA         (DDR_HRDATA),           // input [63:0]
+        .DDR_HREADY         (DDR_HREADY),           // input
+        .DDR_HRESP          (DDR_HRESP),            // input
+        .DDR_HADDR          (DDR_HADDR),            // output [31:0]
+        .DDR_HBURST         (),                     // output [2:0]
+        .DDR_HPROT          (),                     // output [3:0]
+        .DDR_HSIZE          (DDR_HSIZE),            // output [2:0]
+        .DDR_HTRANS         (DDR_HTRANS),           // output [1:0]
+        .DDR_HWDATA         (DDR_HWDATA),           // output [63:0]
+        .DDR_HWRITE         (DDR_HWRITE),           // output
+        .DDR_HCLK           (DDR_HCLK),             // output
+        .DDR_HRSTN          (DDR_HRSTN),            // output
+
+        // ---- EXTS AHB ----
+        .EXTS_HRDATA        (EXTS_HRDATA),          // input [31:0]
+        .EXTS_HREADYIN      (EXTS_HREADY),          // input
+        .EXTS_HRESP         (EXTS_HRESP),           // input
+        .EXTS_HADDR         (EXTS_HADDR),           // output [31:0]
+        .EXTS_HBURST        (),                     // output [2:0]
+        .EXTS_HPROT         (),                     // output [3:0]
+        .EXTS_HSEL          (EXTS_HSEL),            // output
+        .EXTS_HSIZE         (EXTS_HSIZE),           // output [2:0]
+        .EXTS_HTRANS        (EXTS_HTRANS),          // output [1:0]
+        .EXTS_HWDATA        (EXTS_HWDATA),          // output [31:0]
+        .EXTS_HWRITE        (EXTS_HWRITE),          // output
+        .EXTS_HCLK          (EXTS_HCLK),            // output
+        .EXTS_HRSTN         (EXTS_HRSTN),           // output
+
+        // ---- EXTM AHB ----
         // PSC DMA has a dedicated DDR3 AXI channel. No external AHB master.
-        .EXTM_HADDR(32'd0), .EXTM_HBURST(3'd0), .EXTM_HPROT(4'd0),
-        .EXTM_HREADY(1'b1), .EXTM_HSEL(1'b0), .EXTM_HSIZE(3'd0),
-        .EXTM_HTRANS(2'd0), .EXTM_HWDATA(64'd0), .EXTM_HWRITE(1'b0),
-        .EXTM_HRDATA(), .EXTM_HREADYOUT(), .EXTM_HRESP(),
-        .EXT_INT({13'd0,ple_irq_sync[1],irq_uart_cpu,irq_tx}),
-        .UART2_TXD(UART2_TXD), .UART2_RXD(UART2_RXD), .UART2_RTSN(),
-        .UART2_CTSN(1'b0), .UART2_DCDN(1'b0), .UART2_DSRN(1'b0), .UART2_RIN(1'b1),
-        .UART2_DTRN(), .UART2_OUT1N(), .UART2_OUT2N(),
-        .CORE_CLK(clock_RISCV), .DDR_CLK(clock),
-        .AHB_CLK(AHB_CLK), .APB_CLK(APB_CLK), .RTC_CLK(RTC_CLK),
-        .POR_RSTN(ae350_rstn), .HW_RSTN(ae350_rstn)
+        .EXTM_HADDR         (32'd0),                // input [31:0]
+        .EXTM_HBURST        (3'd0),                 // input [2:0]
+        .EXTM_HPROT         (4'd0),                 // input [3:0]
+        .EXTM_HREADY        (1'b1),                 // input
+        .EXTM_HSEL          (1'b0),                 // input
+        .EXTM_HSIZE         (3'd0),                 // input [2:0]
+        .EXTM_HTRANS        (2'd0),                 // input [1:0]
+        .EXTM_HWDATA        (64'd0),                // input [63:0]
+        .EXTM_HWRITE        (1'b0),                 // input
+        .EXTM_HRDATA        (),                     // output [63:0]
+        .EXTM_HREADYOUT     (),                     // output
+        .EXTM_HRESP         (),                     // output
+
+        // ---- External Interrupt ----
+        .EXT_INT            ({13'd0, ple_irq_sync[1], irq_uart_cpu, irq_tx}),    // input [15:0]
+
+        // ---- UART2 ----
+        .UART2_TXD          (UART2_TXD),            // output
+        .UART2_RXD          (UART2_RXD),            // input
+        .UART2_RTSN         (),                     // output
+        .UART2_CTSN         (1'b0),                 // input
+        .UART2_DCDN         (1'b0),                 // input
+        .UART2_DSRN         (1'b0),                 // input
+        .UART2_RIN          (1'b1),                 // input
+        .UART2_DTRN         (),                     // output
+        .UART2_OUT1N        (),                     // output
+        .UART2_OUT2N        (),                     // output
+
+        // ---- Clock / Reset ----
+        .CORE_CLK           (clock_RISCV),          // input
+        .DDR_CLK            (clock),                // input
+        .AHB_CLK            (AHB_CLK),              // input
+        .APB_CLK            (APB_CLK),              // input
+        .RTC_CLK            (RTC_CLK),              // input
+        .POR_RSTN           (ae350_rstn),           // input
+        .HW_RSTN            (ae350_rstn)            // input
     );
 
     assign p_axi_awid = 0;

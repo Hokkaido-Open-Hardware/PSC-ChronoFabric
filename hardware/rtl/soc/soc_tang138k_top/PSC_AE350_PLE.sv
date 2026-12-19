@@ -19,29 +19,52 @@ module PSC_AE350_PLE #(
     input wire axi_ready,
     input wire [255:0] axi_rdata
 );
+    reg host_valid, host_wr, ack;
+    reg [8:0] host_addr;
+    reg [31:0] host_wdata, read_result;
+    assign ready = ack;
+    assign rdata = read_result;
     wire reg_ready, quiescent, flush_done;
     wire [31:0] reg_data;
-    wire control = valid && addr == 9'h100;
-    wire flush = valid && wr && addr == 9'h104;
+    wire control = host_valid && host_addr == 9'h100;
+    wire flush = host_valid && host_wr && host_addr == 9'h104;
     reg armed, pending, irq_enable;
     assign irq = pending && irq_enable;
-    assign ready = reg_ready || control || flush_done || (valid && !wr && addr == 9'h104);
-    assign rdata = control ? {29'd0, armed, irq_enable, pending} :
-                   addr[8] ? 32'd0 : reg_data;
+    wire accepted = reg_ready || control || flush_done || (host_valid && !host_wr && host_addr == 9'h104);
+    wire [31:0] response = control ? {29'd0, armed, irq_enable, pending} :
+                   host_addr[8] ? 32'd0 : reg_data;
+
+    // Buffer one EXTS transaction. The master holds valid through ack.
+    always @(posedge clock) begin
+        if (!reset_n) begin
+            host_valid <= 0;
+            ack <= 0;
+        end else begin
+            ack <= accepted;
+            if (accepted) read_result <= response;
+            if (accepted || ack) host_valid <= 0;
+            else if (valid && !host_valid) begin
+                host_valid <= 1;
+                host_addr <= addr;
+                host_wr <= wr;
+                host_wdata <= wdata;
+            end
+        end
+    end
 
     // Latch completion once the entire queue drains. Host uploads and
     // cache flushes alone must never raise an execution interrupt.
     always @(posedge clock) begin
-        if (!reset_n || (reg_ready && wr && addr == 12)) begin
+        if (!reset_n || (reg_ready && host_wr && host_addr == 12)) begin
             armed <= 0;
             pending <= 0;
             irq_enable <= 0;
         end else begin
-            if (control && wr) begin
-                irq_enable <= wdata[1];
-                if (wdata[0]) pending <= 0;
+            if (control && host_wr) begin
+                irq_enable <= host_wdata[1];
+                if (host_wdata[0]) pending <= 0;
             end
-            if (reg_ready && wr && (addr == 20 || addr == 164)) armed <= 1;
+            if (reg_ready && host_wr && (host_addr == 20 || host_addr == 164)) armed <= 1;
             if (armed && quiescent) begin
                 armed <= 0;
                 pending <= 1;
@@ -61,7 +84,7 @@ module PSC_AE350_PLE #(
         .STREAMING(PE_COUNT == 8), .TILE_DMA(TILE_DMA)
     ) u_engine (
         .clock(clock), .reset_n(reset_n),
-        .valid(valid && !addr[8]), .wr(wr), .addr(addr[7:0]), .wdata(wdata),
+        .valid(host_valid && !host_addr[8]), .wr(host_wr), .addr(host_addr[7:0]), .wdata(host_wdata),
         .ready(reg_ready), .rdata(reg_data), .quiescent(quiescent),
         .mem_valid(mem_valid), .mem_write(mem_write), .mem_addr(mem_addr),
         .mem_wdata(mem_wdata), .mem_done(mem_done), .mem_rdata(mem_rdata),

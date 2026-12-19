@@ -1,0 +1,93 @@
+# From hardware/sim: make -f makefiles/Makefile.tang138k.nextpnr.chip [synth|pack|place|pnr|timing]
+# Run build-yosys once if the installed Yosys lacks GW5A support.
+# Use a separate BUILD_DIR for each RTL_DIR under comparison.
+# For real 138B timing including hard IP, use the gowin target (80 MHz).
+DESIGN := chip
+TOP := PSC_ONE_138K_Chip
+CLOCK := clk_x1
+BUILD_DIR ?= ../../tmp/tang138k_yosys
+PNR_INPUT := fabric
+NETLIST := chip_fabric
+SCOPE := $(TOP) fabric with registered IP boundaries, no PHY or hard IP timing
+EXTRA_OUTPUTS := chip_fabric.json chip_fabric.cst chip_fabric.sdc
+# One BUFG is available in this database. Reserve it for clk_x1.
+CONSTRAINTS = --vopt disable_gp_clock_routing --vopt cst=$(BUILD_DIR)/chip_fabric.cst --sdc $(BUILD_DIR)/chip_fabric.sdc
+include makefiles/tang138k.nextpnr.mk
+
+IP_LIB := $(TIMING_DIR)/tang138k_blackboxes.v
+CST := $(TIMING_DIR)/PSC_ONE_tang138k_cst.cst
+# Hand-written sources enabled in PSC-ChronoFabric_TANG138K.gprj.
+SOC_FILES := $(addprefix $(RTL_DIR)/, \
+	soc/axi/PSC_RV32_CacheAXI.v \
+	soc/dma/PSC_ONE_DMA_axi.v \
+	soc/mmio/GPIO/PSC_RV32_GPIO.v \
+	soc/mmio/I2C/PSC_I2C_capture.sv \
+	soc/mmio/I2C/PSC_RV32_I2C.sv \
+	soc/mmio/I2S_RX/PSC_I2SRX.sv \
+	soc/mmio/LCD/PSC_ONE_LCD.v \
+	soc/mmio/LCD/tft_clock_divider.v \
+	soc/mmio/LCD/tft_ili9488.v \
+	soc/mmio/LCD/tft_ili9488_spi.v \
+	soc/mmio/LED/PSC_RV32IS_LED.v \
+	soc/mmio/PSC_SDCARD/src/PSC_SDCard.sv \
+	soc/mmio/PSC_SDCARD/src/PSC_SDCard_SPI.sv \
+	soc/mmio/TIMER/PSC_RV32IS_TIMER.v \
+	soc/mmio/UART/PSC_RV32IS_UART.v \
+	soc/pfe/src/PSC_PFE.v \
+	soc/soc_tang138k_top/PSC_AE350_DDR.v \
+	soc/soc_tang138k_top/PSC_AE350_MMIO.v \
+	soc/soc_tang138k_top/PSC_ONE_138K_SOC.v \
+	tang138k/ddr3_sdram_controller/ddr3_axi_controller.v \
+	tang138k/ddr3_sdram_controller/ddr3_controller_if.sv \
+	tang138k/hdmi/dvi_tx_clk_drv.v \
+	tang138k/hdmi/dvi_tx_tmds_enc.v \
+	tang138k/hdmi/dvi_tx_tmds_phy.v \
+	tang138k/hdmi/dvi_tx_top.v \
+	tang138k/hdmi/dvi_vram_scanout.v \
+	tang138k/hdmi/test_pattern_gen.v \
+	tang138k/hdmi/video_timing_ctrl.v \
+	tang138k/top/Delay_N.v \
+	tang138k/top/PSC_ONE_138K_Chip.v \
+	tang138k/user_logic/USER_LOGIC.v \
+	tang138k/user_logic/rgbz_axi_master.v \
+	tang138k/user_logic/rgbz_to_vram.v)
+CHIP_FILES := $(PLE_FILES) $(SOC_FILES)
+
+check-files: $(CHIP_FILES) $(IP_LIB)
+
+synth: check-tools check-files
+	$(call synthesize,chip,$(TOP),$(CHIP_FILES),read_verilog -lib $(IP_LIB);,-noiopads)
+	$(call depth_report,chip,$(TOP),clk_x1)
+
+.PHONY: fabric
+fabric: synth $(CST) python_tool/tang138k_fabric.py
+	$(PYTHON) python_tool/tang138k_fabric.py $(BUILD_DIR) $(CST) $(FREQ)
+
+# Use the board project for its IP and process settings. Overlay the same
+# hand-written RTL as synth. Never write into the original project.
+BOARD_PROJECT ?= ../../../Gowin/PSC-ChronoFabric_TANG138K
+GOWIN_IDE ?= /opt/gowin/IDE
+BOARD_NAME := PSC-ChronoFabric_TANG138K
+SDC := $(TIMING_DIR)/PSC_ONE_tang138k_sdc.sdc
+.PHONY: gowin
+gowin: $(CHIP_FILES) $(CST) $(SDC) $(TIMING_DIR)/build.tcl
+	@set -eo pipefail; \
+	test "$(FREQ)" = 80 || { echo "The board IP and SDC are configured for 80 MHz."; exit 1; }; \
+	grep -q 'name="GW5AST-138B"' $(BOARD_PROJECT)/$(BOARD_NAME).gprj; \
+	grep -qw 'MEMORY_CLK=320' $(BOARD_PROJECT)/src/ddr3_memory_interface/ddr3_memory_interface.ipc; \
+	grep -qw 'Clkout0ExpectedFrequency=80' $(BOARD_PROJECT)/src/gowin_pll_ae350/gowin_pll_ae350.ipc; \
+	grep -qw 'Clkout2ExpectedFrequency=320' $(BOARD_PROJECT)/src/gowin_pll/gowin_pll.ipc; \
+	mkdir -p "$(BUILD_DIR)"; \
+	run=$$(mktemp -d "$(BUILD_DIR)/gowin.XXXXXX"); \
+	echo "GW5AST-138B board timing: $$run"; \
+	mkdir "$$run/impl"; \
+	cp -R $(BOARD_PROJECT)/src $(BOARD_PROJECT)/$(BOARD_NAME).gprj $(TIMING_DIR)/build.tcl "$$run/"; \
+	cp $(BOARD_PROJECT)/impl/$(BOARD_NAME)_process_config.json "$$run/impl/"; \
+	for f in $(patsubst $(RTL_DIR)/%,%,$(CHIP_FILES)); do cp "$(RTL_DIR)/$$f" "$$run/src/$$f"; done; \
+	cp $(CST) $(SDC) "$$run/src/"; \
+	pushd "$$run" >/dev/null; unset QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE; \
+	QT_QPA_PLATFORM=minimal QT_PLUGIN_PATH=$(GOWIN_IDE)/plugins/qt \
+	QT_QPA_PLATFORM_PLUGIN_PATH=$(GOWIN_IDE)/plugins/qt/platforms LD_LIBRARY_PATH=$(GOWIN_IDE)/lib \
+	$(GOWIN_IDE)/bin/gw_sh build.tcl 2>&1 | tee gowin.log; \
+	popd >/dev/null; \
+	$(PYTHON) python_tool/report_gowin_timing.py "$$run/impl/pnr/$(BOARD_NAME)_tr_content.html" $(CLOCK) | tee "$$run/timing.txt"

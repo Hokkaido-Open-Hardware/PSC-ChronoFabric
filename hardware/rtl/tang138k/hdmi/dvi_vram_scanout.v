@@ -46,7 +46,10 @@ module dvi_vram_scanout #(
 
     wire [13:0] hpos, vpos, x, y;
     wire timing_hsync, timing_vsync, timing_den, line_start;
+    localparam HSYNC_LEN = 44, HBP_LEN = 148;
     video_timing_ctrl #(
+        .video_hsync_len     (HSYNC_LEN),
+        .video_hbp_len       (HBP_LEN),
         .video_h_visible     (WIDTH),
         .video_v_visible     (HEIGHT)
     ) timing (
@@ -166,25 +169,34 @@ module dvi_vram_scanout #(
     reg [255:0] lines [0:63];
     reg [255:0] pixel_beat;
     // A word-aligned VRAM base may place pixel zero partway through a beat.
-    wire [7:0] pixel_word_index = x[10:3] + {5'b0, VRAM_ADDRESS[4:2]};
+    // Fetch two pixels ahead, including the last two blanking clocks.
+    // Keep RGB, sync and DE on their original output edge.
+    localparam [10:0] FETCH_ORIGIN = HSYNC_LEN + HBP_LEN - 2;
+    wire [10:0] fetch_x = hpos[10:0] - FETCH_ORIGIN;
+    wire [7:0] pixel_word_index = fetch_x[10:3] + {5'b0, VRAM_ADDRESS[4:2]};
+    reg [2:0] word_select;
+    reg [31:0] pixel_word;
     always @(posedge axi_clock)
         if (rvalid && rready)
             lines[{bank, beat_index}] <= rresp == 2'b00 ? rdata : 256'b0;
-    always @(posedge pixel_clock)
+    always @(posedge pixel_clock) begin
         pixel_beat <= lines[{y[0], pixel_word_index[7:3]}];
+        word_select <= pixel_word_index[2:0];
+        pixel_word <= pixel_beat[word_select*32 +: 32];
+    end
 
-    reg [5:0] nibble;
+    reg [3:0] nibble;
     reg pixel_valid;
     always @(posedge pixel_clock) begin
         hsync <= timing_hsync;
         vsync <= timing_vsync;
         den <= timing_den && !pix_reset;
         pixel_valid <= timing_den && show_line && !pix_reset;
-        nibble <= {pixel_word_index[2:0], x[2:0]};
+        nibble <= pixel_word[x[2:0]*4 +: 4];
     end
 
     // Fixed EGA 16-colour palette. Index zero is also the underrun colour.
-    wire [3:0] colour = pixel_valid ? pixel_beat[nibble*4 +: 4] : 4'h0;
+    wire [3:0] colour = pixel_valid ? nibble : 4'h0;
     always @* begin
         case (colour)
             4'h0: rgb = 24'h000000;

@@ -70,6 +70,14 @@ module PSC_ONE_DMA_axi #(
 
     reg [3:0]  st;
     reg [31:0] word_count;
+    // The transfer length is stable during DMA. Resolve the last-word
+    // comparison before consuming the write response.
+    reg [31:0] last_index;
+    reg last_word;
+    always @(posedge clock) begin
+        last_index <= DMA_WORDS - 1'b1;
+        last_word <= word_count == last_index;
+    end
     reg [31:0] dma_buf;
 
     wire ar_fire = dma_axi_arvalid & dma_axi_arready;
@@ -184,7 +192,7 @@ module PSC_ONE_DMA_axi #(
                     if (b_fire) begin
                         dma_axi_bready <= 1'b0;
 
-                        if (word_count == DMA_WORDS - 1) begin
+                        if (last_word) begin
                             st <= ST_DONE;
                         end else begin
                             word_count <= word_count + 32'd1;

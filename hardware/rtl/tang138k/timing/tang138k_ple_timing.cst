@@ -1,0 +1,5 @@
+// PG484 timing harness only. No board bitstream.
+IO_LOC "clock" V22;
+IO_LOC "reset_n" AB13;
+IO_LOC "serial_in" V14;
+IO_LOC "observed" Y21;

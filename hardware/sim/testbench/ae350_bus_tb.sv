@@ -191,6 +191,32 @@ module RiscV_AE350_SOC_Top (
         mem(0, 'h160008, 3, 64'h00000005_00000006);
         mem(0, 'h160010, 3, 64'h00000003_00000004);
         mem(0, 'h160018, 3, 64'h00000001_00000002);
+
+        // Reuse the program across two different input sets. Every third
+        // input is zero. Its destination may already be zero or need clearing.
+        io(1, PLE + 152, 9);
+        io(1, PLE + 160, 9 << 12);
+        for (int pass = 0; pass < 2; pass++) begin
+            for (int t = 0; t < 10; t++) begin
+                for (int j = 0; j < 4; j++) begin
+                    int x = pass*100 + t*8 + 2*j;
+                    mem(1, 'h140000 + t*32 + j*8, 3, t%3 == 0 ? 0 : {32'(x+2), 32'(x+1)});
+                    mem(1, 'h160000 + t*32 + j*8, 3, t == 6 ? 0 : '1);
+                end
+            end
+            io(1, PLE + 148, pass == 0 ? 'h7f : 'h45);
+            io(1, PLE + 164, 8);
+            io(0, PLE + 180, 0);
+            io(0, PLE + 72, 0);
+            io(1, PLE + 'h104, 1);
+            for (int t = 0; t < 10; t++) begin
+                for (int j = 0; j < 4; j++) begin
+                    int x = pass*100 + t*8 - 2*j;
+                    mem(0, 'h160000 + t*32 + j*8, 3, t%3 == 0 ? 0 : {32'(x+7), 32'(x+8)});
+                end
+            end
+        end
+        $display("PASS two 10-line stream passes, replay and zero suppression");
         io(1, PLE + 12, 1);
         io(0, PLE + 'h100, 0);
         if (EXT_INT[2]) $fatal(1,"Reset failed to clear IRQ");
@@ -288,14 +314,15 @@ endmodule
 
 module Gowin_PLL_AE350(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2, enclk3, enclk4,
                        output wire clkout0, clkout1, clkout2, clkout3, clkout4, lock);
+    bit ref80;
+    always #6.25 ref80 = !ref80;
+    assign clkout0 = ref80;
     assign clkout2 = clkin;
     assign lock = !reset;
 endmodule
 module Gowin_PLL(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2,
                  output wire clkout0, clkout1, clkout2, lock);
-    bit clk;
-    always #6.25 clk = !clk;
-    assign clkout0 = clk;
+    assign clkout0 = clkin;
     assign lock = !reset;
 endmodule
 module Gowin_HDMI_PLL(input wire clkin, init_clk, reset, enclk0, enclk1,

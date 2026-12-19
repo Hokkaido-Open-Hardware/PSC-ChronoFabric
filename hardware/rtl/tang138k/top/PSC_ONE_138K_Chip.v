@@ -229,6 +229,7 @@ module PSC_ONE_138K_Chip #(
     assign clk_p  = hdmi_div < 2;
 `endif
 `else
+    wire ddr_ref_80MHz;
     wire ae350_core, ae350_ahb, ae350_apb, ae350_rtc, ae350_pll_lock;
     wire tdo_data, tdo_enable;
     assign TDO_OUT = tdo_enable ? tdo_data : 1'bz;
@@ -236,22 +237,21 @@ module PSC_ONE_138K_Chip #(
     Gowin_PLL_AE350 u_ae350_pll (
         .clkin(sys_clk), .init_clk(sys_clk), .reset(~sys_reset), .lock(ae350_pll_lock),
         .enclk0(1'b1), .enclk1(1'b1), .enclk2(1'b1), .enclk3(1'b1), .enclk4(1'b1),
-        .clkout0(), .clkout1(ae350_core), .clkout2(ae350_ahb),
+        .clkout0(ddr_ref_80MHz), .clkout1(ae350_core), .clkout2(ae350_ahb),
         .clkout3(ae350_apb), .clkout4(ae350_rtc)
     );
 
-    // Main PLL
+    // AE350 PLL output 0 supplies the 80 MHz DDR PLL reference.
+    // Wait for that reference to lock before starting the DDR PLL.
     wire memory_clk, pll_lock, pll_stop;
     Gowin_PLL Gowin_PLL_inst (
         .lock       (pll_lock), 
         .clkout0    (clock_100MHz), 
         .clkout1    (), 
         .clkout2    (memory_clk),
-        .clkin      (sys_clk), 
-
-
-        .init_clk   (sys_clk), 
-        .reset      (~sys_reset),
+        .clkin      (ddr_ref_80MHz),
+        .init_clk   (sys_clk),
+        .reset      (~sys_reset || !ae350_pll_lock),
         .enclk0     (1'b1), 
         .enclk1     (1'b1), 
         .enclk2     (pll_stop)

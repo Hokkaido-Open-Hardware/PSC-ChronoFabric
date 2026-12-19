@@ -16,7 +16,7 @@ module rgbz_to_vram #(parameter [31:0] VRAM_ADDRESS = 32'h0090_0000) (
     localparam PAGE_BYTES = 32'h0010_0000;
     localparam IDLE=0, CLEAR_ROW=1, FETCH_RGB=2, FETCH_Z=3, LOAD_POINT=4,
                DIVIDE_COLOUR=5, LOOKUP_Z=6, UPDATE_Z=7, NEXT_POINT=8,
-               READ_PIXEL=9, PACK_PIXEL=10, WRITE_BEAT=11, WAIT_DISPLAY=12;
+               READ_PIXEL=9, PACK_PIXEL=10, WRITE_BEAT=11, WAIT_DISPLAY=12, DRAIN_COLOUR=13;
     reg [3:0] state;
     reg done, error;
     assign status = {displayed_page, error, done, state != IDLE};
@@ -38,17 +38,34 @@ module rgbz_to_vram #(parameter [31:0] VRAM_ADDRESS = 32'h0090_0000) (
     wire [7:0] pr = {4{candidate[2],candidate[3]}};
     wire [7:0] pg = candidate == 6 ? 8'h55 : {4{candidate[1],candidate[3]}};
     wire [7:0] pb = {4{candidate[0],candidate[3]}};
-    function [15:0] squared_difference;
-        input [7:0] a, b;
-        reg [7:0] diff;
-        begin
-            diff = a >= b ? a-b : b-a;
-            squared_difference = diff * diff;
+    // Evaluate distances in palette order so ties pick the first index.
+    // Drain the last three candidates before committing the projected point.
+    reg signed [8:0] dr, dg, db;
+    reg [15:0] r2, g2, b2;
+    reg [17:0] distance;
+    reg [3:0] index_1, index_2, index_3;
+    reg [2:0] colour_valid;
+    always @(posedge clock) begin
+        dr <= {1'b0,red} - {1'b0,pr};
+        dg <= {1'b0,green} - {1'b0,pg};
+        db <= {1'b0,blue} - {1'b0,pb};
+        r2 <= dr * dr;
+        g2 <= dg * dg;
+        b2 <= db * db;
+        distance <= {2'b0,r2} + {2'b0,g2} + {2'b0,b2};
+        index_1 <= candidate;
+        index_2 <= index_1;
+        index_3 <= index_2;
+        if (!reset_n || state == LOAD_POINT)
+            colour_valid <= 0;
+        else
+            colour_valid <= {colour_valid[1:0], state == DIVIDE_COLOUR};
+        if (state == LOAD_POINT) best_distance <= 18'h3ffff;
+        else if (colour_valid[2] && distance < best_distance) begin
+            best_distance <= distance;
+            best_colour <= index_3;
         end
-    endfunction
-    wire [17:0] distance = {2'b0,squared_difference(red,pr)} +
-                           {2'b0,squared_difference(green,pg)} +
-                           {2'b0,squared_difference(blue,pb)};
+    end
     reg [15:0] quotient, remainder;
     wire [16:0] trial = {remainder,quotient[15]};
     wire subtract_z = trial >= {1'b0,z};
@@ -107,19 +124,15 @@ module rgbz_to_vram #(parameter [31:0] VRAM_ADDRESS = 32'h0090_0000) (
                 quotient <= 16'd16000 + (z >> 1);
                 remainder <= 0;
                 candidate <= 0;
-                best_distance <= 18'h3ffff;
                 state <= (z == 0 || z == 16'hffff) ? NEXT_POINT : DIVIDE_COLOUR;
             end
             DIVIDE_COLOUR: begin
                 quotient <= {quotient[14:0],subtract_z};
                 remainder <= subtract_z ? trial[15:0]-z : trial[15:0];
-                if (distance < best_distance) begin
-                    best_distance <= distance;
-                    best_colour <= candidate;
-                end
                 candidate <= candidate + 1'b1;
-                if (candidate == 15) state <= LOOKUP_Z;
+                if (candidate == 15) state <= DRAIN_COLOUR;
             end
+            DRAIN_COLOUR: if (index_3 == 15) state <= LOOKUP_Z;
             LOOKUP_Z: state <= (quotient <= {6'd0,x}) ? UPDATE_Z : NEXT_POINT;
             UPDATE_Z: state <= NEXT_POINT;
             NEXT_POINT: begin

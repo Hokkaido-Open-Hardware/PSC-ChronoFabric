@@ -1,0 +1,28 @@
+# From hardware/sim: make -f makefiles/Makefile.tang138k.nextpnr.ple [synth|test-alu|pack|place|pnr|timing]
+DESIGN := ple
+TOP := tang138k_ple_timing
+CLOCK := clock
+BUILD_DIR ?= ../../tmp/tang138k_ple
+PNR_INPUT := synth
+NETLIST := ple
+SCOPE := PLE only, serial test harness
+EXTRA_OUTPUTS := pe_pipeline.vvp
+CONSTRAINTS = --vopt cst=$(PLE_CST)
+include makefiles/tang138k.nextpnr.mk
+
+IVERILOG ?= iverilog
+VVP ?= vvp
+PLE_TB := $(TIMING_DIR)/tang138k_ple_timing.sv
+PLE_CST ?= $(TIMING_DIR)/tang138k_ple_timing.cst
+check-files: $(PLE_FILES) $(PLE_TB) $(PLE_CST)
+
+.PHONY: ple test-alu
+ple: synth
+synth: check-tools check-files
+	$(call synthesize,ple,$(TOP),$(PLE_FILES) $(PLE_TB))
+	$(call depth_report,ple,$(TOP),$(CLOCK))
+
+test-alu: $(RTL_DIR)/accelerator/ple/src/ple_pe.sv ../rtl/accelerator/ple/tb/pe_pipeline.sv
+	@mkdir -p $(BUILD_DIR)
+	$(IVERILOG) -g2012 -s pe_pipeline -o $(BUILD_DIR)/pe_pipeline.vvp $^
+	$(VVP) $(BUILD_DIR)/pe_pipeline.vvp

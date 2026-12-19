@@ -156,7 +156,20 @@ module PSC_SDCard #(
     logic [FIFO_AW-1:0] fifo_W_wr_ptr, fifo_W_rd_ptr;
 
     logic [7:0]   fifo_W_push_data;
-    logic [7:0]   fifo_write_data;
+    logic [7:0]   fifo_W_q;
+    logic         fifo_W_valid;
+    wire  [7:0]   fifo_write_data = fifo_W_valid ? fifo_W_q : 8'h00;
+
+    // Keep the RAM and its read register free of asynchronous reset.
+    // The pointer logic below uses the same flush > push > pop priority.
+    always @(posedge clock) begin
+        if (reset_n && !fifo_flush) begin
+            if (fifo_wdata_push)
+                fifo_W_mem[fifo_W_wr_ptr] <= fifo_W_push_data;
+            else if (fifo_wdata_pop)
+                fifo_W_q <= fifo_W_mem[fifo_W_rd_ptr];
+        end
+    end
 
     // crc data
     logic         crc_write1;
@@ -252,7 +265,7 @@ module PSC_SDCard #(
             fifo_W_wr_ptr <= {FIFO_AW{1'b0}};
             fifo_W_rd_ptr <= {FIFO_AW{1'b0}};
             fifo_W_push_data <= 8'h0;
-            fifo_write_data  <= 8'h0;
+            fifo_W_valid     <= 1'b0;
 
             crc_data1   <= 8'h0;
             crc_data2   <= 8'h0;
@@ -411,13 +424,12 @@ module PSC_SDCard #(
 
             // push
             else if (fifo_wdata_push) begin
-                fifo_W_mem[fifo_W_wr_ptr] <= fifo_W_push_data;
                 fifo_W_wr_ptr <= fifo_W_wr_ptr + FIFO_AW'(1);
             end
 
             // pop
             else if (fifo_wdata_pop) begin
-                fifo_write_data <= fifo_W_mem[fifo_W_rd_ptr];
+                fifo_W_valid <= 1'b1;
                 fifo_W_rd_ptr <= fifo_W_rd_ptr + FIFO_AW'(1);
             end
 

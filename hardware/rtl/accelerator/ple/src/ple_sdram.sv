@@ -67,7 +67,10 @@ module ple_sdram #(
                STREAM_PREV = 29, STREAM_INPUT = 30, STREAM_CARRY = 31,
                STREAM_REPLAY = 32, STREAM_WRITE = 33, STREAM_ZERO_CHECK = 34;
 
-    reg [(STREAMING ? 5 : 4):0] phase;
+    localparam PACKET_LOAD = 35, VALIDATE = 36, ALU_INPUT = 37, ALU_RUN = 38,
+               ALU_SELECT = 39, STREAM_INDEX = 40, STREAM_DATA = 41, CLASSIFY = 42,
+               REPLAY_LOOKUP = 43, CHECK_ZERO = 44, CHECK_SLOTS = 45;
+    reg [5:0] phase;
     // Invalid host cursors stay out of range until the next address write.
     // Each extra high bit also catches the increment past the last entry.
     localparam CODE_BITS = PC_BITS + 1 + $clog2(PE_COUNT);
@@ -105,38 +108,81 @@ module ple_sdram #(
     wire [31:0] upload_pc = upload_wide ? upload / PE_COUNT : upload;
     wire [31:0] upload_slot = upload_wide ? upload : upload * PE_COUNT;
 
+    // Break the return path from the cache before decoding the next phase.
+    reg resp_done;
+    reg [31:0] resp_rdata;
+    reg [255:0] resp_rline;
+    always @(posedge clock) begin
+        resp_done <= reset_n && mem_done;
+        resp_rdata <= mem_rdata;
+        resp_rline <= mem_rline;
+    end
+
     // パケットと演算中のオペランドだけをフリップフロップに保持する。
     reg [64*PE_COUNT-1:0] fetched_packet;
-    wire [64*PE_COUNT-1:0] packet;
+    wire [64*PE_COUNT-1:0] packet_in;
+    reg [64*PE_COUNT-1:0] packet;
+    // Never drive the 8 lane decoders directly from the replay BSRAM.
+    always @(posedge clock)
+        if (phase == PACKET_LOAD) packet <= packet_in;
     reg [32*PE_COUNT-1:0] arg_a, arg_b, arg_c, old_word, result;
     wire [63:0] insn = packet[63:0];
-    wire [63:0] slot = packet[lane*64 +: 64];
+    // In parallel mode the scalar datapath only executes slot 0.
+    wire [63:0] slot = PARALLEL_MEM ? insn : packet[lane*64 +: 64];
     wire [5:0] op = insn[63:58];
     wire [5:0] dest = insn[52:47];
     wire [31:0] imm = insn[31:0];
-    wire bundle = wide && op != END_OP;
-    wire pair_op = !bundle && op == PAIR;
-    wire vector_op = !bundle && op == VECTOR;
+    reg bundle, pair_op, vector_op;
+    always @(posedge clock) begin
+        bundle <= wide && op != END_OP;
+        pair_op <= !wide && op == PAIR;
+        vector_op <= !wide && op == VECTOR;
+    end
     wire [28:0] half_op = second || lane != 0 ? insn[28:0] : insn[57:29];
-    wire [5:0] fn = bundle ? slot[63:58] : op;
-    wire [5:0] alu_fn = vector_op ? insn[46:41] : pair_op ? half_op[28:23] : fn;
-    wire no_operands = fn == NOP || fn == IMM;
-    wire load_state = fn == LD || fn == LD_NEXT;
-    wire read_a_only = fn == OUT || fn == IN_PORT ||
-                       (fn == ST && (bundle || !insn[34]));
+    reg [5:0] scalar_fn;
+    always @(posedge clock) scalar_fn <= op;
+    wire [5:0] fn = !PARALLEL_MEM && bundle ? slot[63:58] : scalar_fn;
+    wire [5:0] alu_fn = vector_op ? insn[46:41] : pair_op ? half_op[28:23] : op;
+    // Slot zero is stable throughout scalar issue. Serial bundles still
+    // decode the active slot on every lane change.
+    reg scalar_skip, scalar_load, scalar_a_only, scalar_old, end_packet;
+    always @(posedge clock) begin
+        scalar_skip <= op == NOP || op == IMM;
+        scalar_load <= op == LD || op == LD_NEXT;
+        scalar_a_only <= op == OUT || op == IN_PORT || (op == ST && !insn[34]);
+        scalar_old <= vector_op || (!bundle && op == ST && insn[34]);
+        end_packet <= op == END_OP;
+    end
+    wire serial_bundle = !PARALLEL_MEM && bundle;
+    wire no_operands = serial_bundle ? fn == NOP || fn == IMM : scalar_skip;
+    wire load_state = serial_bundle ? fn == LD || fn == LD_NEXT : scalar_load;
+    wire read_a_only = serial_bundle ? fn == OUT || fn == IN_PORT || fn == ST : scalar_a_only;
     // MOV, NOT, bit extraction and parity do not consume B. Only the
     // select, mask and bitfield ALU operations consume a third operand.
-    wire need_b = alu_fn != 0 && alu_fn != 4 && alu_fn != 22 && alu_fn != 33;
-    wire need_c = alu_fn == 19 || alu_fn == 20 || alu_fn == 22 || alu_fn == 23;
+    reg [5:0] selected_fn;
+    always @(posedge clock) selected_fn <= alu_fn;
+    wire [5:0] read_fn = serial_bundle ? fn : selected_fn;
+    wire consumes_b = read_fn != 0 && read_fn != 4 && read_fn != 22 && read_fn != 33;
+    wire consumes_c = read_fn == 19 || read_fn == 20 || read_fn == 22 || read_fn == 23;
+    // Scalar and PAIR always wait for READ_A before using these flags.
+    reg scalar_b, scalar_c;
+    always @(posedge clock) begin
+        scalar_b <= consumes_b;
+        scalar_c <= consumes_c;
+    end
+    wire need_b = serial_bundle ? consumes_b : scalar_b;
+    wire need_c = serial_bundle ? consumes_c : scalar_c;
     // A vector group advances by the active width, so its unit-stride words fit
     // in one 32-byte line even when the final group contains fewer lanes.
-    wire vector_line_read = vector_op && PE_COUNT > 1 && !need_c;
+    reg vector_line_read;
+    always @(posedge clock)
+        vector_line_read <= vector_op && PE_COUNT > 1 && !consumes_c;
     wire [4:0] vector_read_phase = need_c ? READ_C : READ_OLD;
-    wire [255:0] shifted_line = mem_rline >> {cursor[2:0], 5'b0};
+    wire [255:0] shifted_line = resp_rline >> {cursor[2:0], 5'b0};
     wire [32*PE_COUNT-1:0] vector_words = shifted_line[32*PE_COUNT-1:0];
     // DECODE checks all state indices before any memory request.
     wire [8:0] vector_index = PE_COUNT == 1 ? cursor * imm[23:16] : cursor + 9'(lane);
-    wire [8:0] index = bundle ? slot[8:0] : vector_op ? vector_index : imm[8:0];
+    wire [8:0] index = !PARALLEL_MEM && bundle ? slot[8:0] : vector_op ? vector_index : imm[8:0];
     wire [31:0] count = {16'd0, imm[15:0]};
     wire [31:0] last_word = (count - 1) * imm[23:16];
     // Multi-lane vectors require unit stride, so the bound needs no multiply.
@@ -145,11 +191,18 @@ module ple_sdram #(
     // DECODE guarantees 1..512 words and cursor advances by whole groups.
     wire [9:0] remaining = count[9:0] - {1'b0, cursor};
     wire [3:0] vector_lanes = remaining < 10'(active_pe) ? remaining[3:0] : active_pe;
-    wire [3:0] lanes = bundle ? active_pe : pair_op && PE_COUNT > 1 ? 4'd2 :
-                       vector_op ? vector_lanes : 4'd1;
+    reg [3:0] lanes;
+    reg more_vector;
+    always @(posedge clock) begin
+        more_vector <= remaining > 10'(active_pe);
+        lanes <= bundle ? active_pe : pair_op && PE_COUNT > 1 ? 4'd2 :
+                 vector_op ? vector_lanes : 4'd1;
+    end
     wire last_lane = {1'b0, lane} + 4'd1 >= lanes;
-    wire [31:0] a = arg_a[lane*32 +: 32];
-    wire [31:0] b = arg_b[lane*32 +: 32];
+    wire [31:0] a = PARALLEL_MEM ? arg_a[31:0] : arg_a[lane*32 +: 32];
+    reg [31:0] scalar_store;
+    always @(posedge clock)
+        scalar_store <= insn[34] && arg_b[31:0] == 0 ? old_word[31:0] : arg_a[31:0];
     wire [31:0] old = old_word[lane*32 +: 32];
     wire [31:0] value = result[lane*32 +: 32];
 
@@ -159,9 +212,11 @@ module ple_sdram #(
     wire [5:0] scalar_src = phase == READ_A ? (pair_op ? half_op[11:6] : insn[46:41]) :
                             phase == READ_B ? (pair_op ? half_op[5:0] : insn[40:35]) :
                                               insn[34:29];
-    wire direct_port = phase == READ_A && op == IN_PORT;
-    wire src_is_port = bundle ? bundle_src[7] : direct_port || scalar_src >= 48;
-    wire [6:0] src_index = bundle ? (src_is_port ? {1'b0, bundle_src[5:0]} : bundle_src[6:0]) :
+    reg input_op;
+    always @(posedge clock) input_op <= op == IN_PORT;
+    wire direct_port = phase == READ_A && input_op;
+    wire src_is_port = !PARALLEL_MEM && bundle ? bundle_src[7] : direct_port || scalar_src >= 48;
+    wire [6:0] src_index = !PARALLEL_MEM && bundle ? (src_is_port ? {1'b0, bundle_src[5:0]} : bundle_src[6:0]) :
                            direct_port ? {1'b0, imm[5:0]} :
                            src_is_port ? {3'b0, scalar_src[3:0]} : {1'b0, scalar_src};
     // VLIW fetch starts at slot zero, then slot four for an 8-PE row.
@@ -169,9 +224,9 @@ module ple_sdram #(
                                      (SLOT_BITS'(lane) & SLOT_BITS'(PE_COUNT-1));
     localparam integer FETCH_BITS = 64 * (PE_COUNT < 4 ? PE_COUNT : 4);
     wire [FETCH_BITS-1:0] code_line;
-    if (PE_COUNT == 1) assign code_line = mem_rline[fetch_slot[1:0]*64 +: 64];
-    else if (PE_COUNT == 2) assign code_line = mem_rline[fetch_slot[1]*128 +: 128];
-    else assign code_line = mem_rline;
+    if (PE_COUNT == 1) assign code_line = resp_rline[fetch_slot[1:0]*64 +: 64];
+    else if (PE_COUNT == 2) assign code_line = resp_rline[fetch_slot[1]*128 +: 128];
+    else assign code_line = resp_rline;
     reg [14:0] word_offset;
 
     // Optional strided VLIW execution over two line-aligned SDRAM windows.
@@ -194,9 +249,12 @@ module ple_sdram #(
     wire [31:0] stream_output_addr = stream_next_base + {15'b0, stream_tile, 5'b0};
     wire [11:0] prev_tile = stream_tile == 0 ? stream_last : stream_tile - 12'd1;
     wire [31:0] prev_addr = stream_current_base + {15'b0, prev_tile, 5'b0};
-    wire [7:0] prev_bit = stream_tile == 0 ? {stream_last_word, stream_last_bit} :
-                                                               {3'd7, stream_carry_bit};
+    reg [7:0] prev_bit;
+    always @(posedge clock)
+        prev_bit <= stream_tile == 0 ? {stream_last_word, stream_last_bit} : {3'd7, stream_carry_bit};
 
+    reg [31:0] prev_word;
+    reg input_nonzero;
     wire [5:0] opcode [0:PE_COUNT-1];
     wire [PE_COUNT-1:0] arithmetic, state_op;
     wire parallel_bundle = PARALLEL_MEM && bundle;
@@ -207,9 +265,11 @@ module ple_sdram #(
     wire dma_mmio = TILE_DMA && addr >= 184;
     wire dma_kernel = TILE_DMA && dma_busy && busy;
     wire dma_bad = dma_kernel && (!wide || (op == END_OP ? imm != 0 : |state_op));
-    wire decode_error = bad || (pc == PC_BITS'(CODE_DEPTH - 1) && op != END_OP) ||
+    wire invalid_packet = bad || (pc == PC_BITS'(CODE_DEPTH - 1) && op != END_OP) ||
                        dma_bad || (STREAMING && stream && (!wide || (op == END_OP &&
                        (stream_written != '1 || imm != 0))));
+    reg decode_error;
+    always @(posedge clock) decode_error <= invalid_packet;
     reg [63:0] dma_outputs;
     if (TILE_DMA) begin : tile_dma
         always @(posedge clock) begin
@@ -219,7 +279,7 @@ module ple_sdram #(
                     for (integer i = 0; i < PE_COUNT; i++)
                         if (lane_valid[i] && lane_done[i] && opcode[i] == OUT)
                             dma_outputs[packet[i*64+46 +: 6]] <= 1;
-                end else if (phase == STORE && fn == OUT && mem_done)
+                end else if (phase == STORE && fn == OUT && resp_done)
                     dma_outputs[bundle ? slot[51:46] : dest] <= 1;
             end
         end
@@ -235,7 +295,7 @@ module ple_sdram #(
             .kernel_done(dma_kernel && phase == DECODE && (decode_error || op == END_OP)),
             .kernel_error(decode_error), .outputs_written(dma_outputs),
             .request(dma_req), .write(dma_write), .address(dma_addr), .data(dma_wdata),
-            .done(mem_done && !busy), .read_data(mem_rdata)
+            .done(resp_done && !busy), .read_data(resp_rdata)
         );
     end else begin : no_tile_dma
         assign dma_busy = 0;
@@ -250,28 +310,32 @@ module ple_sdram #(
         assign dma_error = 0;
     end
     wire replay_enabled = (stream && stream_options[0]) || (dma_kernel && dma_replay);
-    wire stream_fetch_hit, stream_prefetch, stream_next_end;
+    wire stream_fetch_hit, stream_prefetch;
     if (STREAMING && STREAM_FEATURES[0]) begin : instruction_replay
         reg [REPLAY_ROWS-1:0] valid_rows;
         reg replay_dma;
         wire launch_stream = ready && wr && addr == 164;
         wire replay_change = TILE_DMA && ((dma_launch && !replay_dma) ||
                                           (launch_stream && replay_dma));
-        reg [REPLAY_ROWS-1:0] end_rows;
+
         reg [64*PE_COUNT-1:0] rows [0:REPLAY_ROWS-1];
         reg [64*PE_COUNT-1:0] cached_packet;
         wire [6:0] row = pc[6:0];
         wire [6:0] next_row = row + 1'b1;
-        assign stream_fetch_hit = replay_enabled &&
-                                  pc < PC_BITS'(REPLAY_ROWS) && valid_rows[row];
-        assign packet = stream_replayed ? cached_packet : fetched_packet;
-        // A verified next packet can enter the operand stage as the current
-        // row finishes writing. The END row still checks the output mask.
-        assign stream_prefetch = STREAM_FEATURES[6] && stream_options[6] &&
-                                 stream && stream_replayed && stream_options[0] &&
-                                 phase == BUNDLE_STORE && bundle_memory_done &&
-                                 pc < PC_BITS'(REPLAY_ROWS-1) && valid_rows[next_row];
-        assign stream_next_end = end_rows[next_row];
+        reg row_hit, next_hit;
+        assign stream_fetch_hit = row_hit;
+        assign packet_in = stream_replayed ? cached_packet : fetched_packet;
+        always @(posedge clock) begin
+            row_hit <= replay_enabled && pc < PC_BITS'(REPLAY_ROWS) && valid_rows[row];
+            next_hit <= pc < PC_BITS'(REPLAY_ROWS-1) && valid_rows[next_row];
+        end
+        // Prefetch the next replay row during writeback, including END.
+        reg prefetch_q;
+        always @(posedge clock)
+            prefetch_q <= STREAM_FEATURES[6] && stream_options[6] && stream &&
+                          stream_replayed && stream_options[0] && next_hit && phase == BUNDLE_STORE;
+        assign stream_prefetch = prefetch_q;
+
         wire cache_row = phase == DECODE && replay_enabled && wide &&
                          !stream_replayed && !decode_error && pc < PC_BITS'(REPLAY_ROWS);
         always @(posedge clock) begin
@@ -280,34 +344,86 @@ module ple_sdram #(
             else if (cache_row) valid_rows[row] <= 1;
             if (!reset_n || launch_stream) replay_dma <= 0;
             else if (dma_launch) replay_dma <= 1;
-            if (cache_row) begin
-                rows[row] <= fetched_packet;
-                end_rows[row] <= op == END_OP;
-            end
-            if (stream_prefetch || (phase == STREAM_REPLAY && stream_fetch_hit))
-                cached_packet <= rows[stream_prefetch ? next_row : row];
+            if (cache_row) rows[row] <= fetched_packet;
+            if (phase == BUNDLE_STORE || phase == STREAM_REPLAY)
+                cached_packet <= rows[phase == BUNDLE_STORE ? next_row : row];
         end
     end else begin : no_replay
         assign stream_fetch_hit = 0;
         assign stream_prefetch = 0;
-        assign stream_next_end = 0;
-        assign packet = fetched_packet;
+        assign packet_in = fetched_packet;
     end
-    assign mem_addr = dma_req ? dma_addr : STREAMING && phase == STREAM_PREV ? prev_addr :
-                      STREAMING && phase == STREAM_INPUT ? stream_input_addr :
-                      STREAMING && (phase == STREAM_WRITE || phase == STREAM_ZERO_CHECK) ? stream_output_addr :
-                      BASE + {15'b0, word_offset, 2'b00};
-    assign mem_line_write = STREAMING && phase == STREAM_WRITE;
+    // Capture an entire scalar request before exposing it to the cache.
+    // Consecutive fetches/stores can stay in the same phase on completion.
+    reg issue, issue_write;
+    reg [31:0] issue_data;
+    reg [31:0] offset_q, info_q;
+    reg req_q, write_q, line_q, word_q;
+    reg [31:0] addr_q;
+    reg line_write_q, line_read_q;
+    wire request_line = phase == FETCH_CODE ||
+                         (STREAMING && (phase == STREAM_INPUT || phase == STREAM_PREV ||
+                                        phase == STREAM_ZERO_CHECK)) ||
+                         (vector_line_read && (phase == READ_OLD || phase == READ_SEED));
+    wire direct_address = dma_req || (STREAMING && (phase == STREAM_PREV ||
+                          phase == STREAM_INPUT || phase == STREAM_WRITE || phase == STREAM_ZERO_CHECK));
+    wire [31:0] external_address = dma_req ? dma_addr : phase == STREAM_PREV ? prev_addr :
+                                  phase == STREAM_INPUT ? stream_input_addr : stream_output_addr;
+    always @(posedge clock) begin
+        if (!reset_n || mem_done || resp_done) begin
+            req_q <= 0;
+            mem_valid <= 0;
+        end else begin
+            req_q <= issue;
+            mem_valid <= req_q;
+        end
+        write_q <= issue_write;
+        line_q <= STREAMING && phase == STREAM_WRITE;
+        word_q <= request_line;
+        offset_q <= direct_address ? external_address : {15'b0, word_offset, 2'b00};
+        info_q <= issue_data;
+        addr_q <= direct_address ? 0 : BASE;
+        mem_addr <= addr_q + offset_q;
+        mem_write <= write_q;
+        mem_wdata <= info_q;
+        line_write_q <= line_q;
+        line_read_q <= word_q;
+    end
+    assign mem_line_read = line_read_q;
+    assign mem_line_write = line_write_q;
     assign mem_line_allocate = STREAMING && stream_options[4];
     assign mem_wline = STREAMING ? stream_output_line : '0;
 
     // 全スロットを検査してから最初の書き込みを許可する。
     wire [31:0] calculated [0:PE_COUNT-1];
-    wire [PE_COUNT-1:0] shift_op;
+
+    reg [PE_COUNT-1:0] take_a, take_b, take_c, take_state;
+    reg [32*PE_COUNT-1:0] incoming;
     wire [PE_COUNT-1:0] bundle_uses_b, bundle_uses_c, stream_local;
-    wire [32*PE_COUNT-1:0] stream_local_data;
     wire bundle_memory = PARALLEL_MEM && phase >= BUNDLE_A && phase <= BUNDLE_STORE;
-    wire bundle_memory_done = (lane_valid & ~lane_done) == 0;
+    // Decode each bundle phase before source selection and address generation.
+    // Drop requests on the completion edge before starting the next phase.
+    reg first_stage, second_stage;
+    reg select_a, select_b, select_c, select_state, select_store;
+    reg lanes_primed, bundle_memory_done;
+    always @(posedge clock) begin
+        select_a <= phase == BUNDLE_A;
+        select_b <= phase == BUNDLE_B;
+        select_c <= phase == BUNDLE_C;
+        select_state <= phase == BUNDLE_STATE;
+        select_store <= phase == BUNDLE_STORE;
+        if (!reset_n || bundle_memory_done) begin
+            first_stage <= 0;
+            second_stage <= 0;
+            lanes_primed <= 0;
+            bundle_memory_done <= 0;
+        end else begin
+            first_stage <= bundle_memory;
+            second_stage <= first_stage;
+            lanes_primed <= second_stage;
+            bundle_memory_done <= lanes_primed && (lane_valid & ~lane_done) == 0;
+        end
+    end
     reg [PE_COUNT-1:0] completed_lanes;
     assign lane_write = phase == BUNDLE_STORE;
 
@@ -322,18 +438,19 @@ module ple_sdram #(
             wire uses_b = uses_a && operation != ST && operation != OUT &&
                           operation != 0 && operation != 4 && operation != 22 && operation != 33;
             wire uses_c = operation == 19 || operation == 20 || operation == 22 || operation == 23;
-            wire [7:0] source = phase == BUNDLE_A ? u[45:38] :
-                               phase == BUNDLE_B ? u[37:30] : u[29:22];
+            wire [7:0] source = select_a ? u[45:38] : select_b ? u[37:30] : u[29:22];
             wire [14:0] source_word = source[7] ? PORT | 15'(source[5:0]) : TEMP | 15'(source[6:0]);
             wire [5:0] stream_index = source[5:0] - stream_first_port;
             wire line_port = STREAMING && stream && source[7] && stream_index < 8;
             wire carry_port = STREAMING && stream && source[7] && source[5:0] == stream_carry_port;
-            wire operand = phase == BUNDLE_A || phase == BUNDLE_B || phase == BUNDLE_C;
+            wire operand = select_a || select_b || select_c;
             assign bundle_uses_b[g] = uses_b;
             assign bundle_uses_c[g] = uses_c;
-            assign stream_local[g] = operand && request && stream_options[3] && (line_port || carry_port);
-            assign stream_local_data[32*g +: 32] = carry_port ? {31'b0, stream_prev} :
-                              stream_input_line[32*stream_index[2:0] +: 32];
+            reg local_q, local_qq, carry_q, line_q, request_q, request_qq;
+            reg [2:0] source_q;
+            reg [14:0] word_q;
+            reg [31:0] lane_address_q, lane_data_q, local_data_q;
+            assign stream_local[g] = lanes_primed && local_qq;
             reg request;
             reg [14:0] address_word;
             reg [31:0] data;
@@ -342,15 +459,15 @@ module ple_sdram #(
                 request = 0;
                 address_word = source_word;
                 data = result[32*g +: 32];
-                case (phase)
-                    BUNDLE_A: request = uses_a;
-                    BUNDLE_B: request = uses_b;
-                    BUNDLE_C: request = uses_c;
-                    BUNDLE_STATE: begin
+                case (1'b1)
+                    select_a: request = uses_a;
+                    select_b: request = uses_b;
+                    select_c: request = uses_c;
+                    select_state: begin
                         request = state_load;
                         address_word = (operation == LD_NEXT ? next_base : current_base) | 15'(u[8:0]);
                     end
-                    BUNDLE_STORE: begin
+                    select_store: begin
                         request = operation != NOP;
                         address_word = TEMP | 15'(u[52:46]);
                         case (operation)
@@ -371,12 +488,33 @@ module ple_sdram #(
                 endcase
             end
 
-            assign lane_valid[g] = request && !completed_lanes[g] && !stream_local[g] &&
-                                   !(STREAMING && stream && lane_write && operation == OUT);
-            assign lane_addr[32*g +: 32] = operand && line_port ?
-                stream_input_addr + {27'b0, stream_index[2:0], 2'b00} :
-                BASE + {15'b0, address_word, 2'b00};
-            assign lane_wdata[32*g +: 32] = data;
+            // Separate source selection from absolute addressing and the
+            // local line mux. The request remains stable until lane_done.
+            always @(posedge clock) begin
+                local_q <= operand && request && stream_options[3] && (line_port || carry_port);
+                line_q <= operand && line_port;
+                carry_q <= carry_port;
+                source_q <= stream_index[2:0];
+                word_q <= address_word;
+                request_q <= request && !(STREAMING && stream && select_store && operation == OUT);
+                lane_data_q <= data;
+                local_qq <= local_q;
+                request_qq <= request_q && !local_q;
+                local_data_q <= carry_q ? {31'b0,stream_prev} : stream_input_line[32*source_q +: 32];
+                lane_address_q <= line_q ? {stream_input_addr[31:5], source_q, 2'b00} :
+                                          BASE + {15'b0, word_q, 2'b00};
+            end
+            assign lane_valid[g] = lanes_primed && request_qq && !completed_lanes[g];
+            wire take = lane_valid[g] && lane_done[g];
+            always @(posedge clock) begin
+                take_a[g] <= select_a && (take || stream_local[g]);
+                take_b[g] <= select_b && (take || stream_local[g]);
+                take_c[g] <= select_c && (take || stream_local[g]);
+                take_state[g] <= select_state && take;
+                incoming[32*g +: 32] <= stream_local[g] ? local_data_q : lane_rdata[32*g +: 32];
+            end
+            assign lane_addr[32*g +: 32] = lane_address_q;
+            assign lane_wdata[32*g +: 32] = lane_data_q;
         end else begin : disabled
             assign lane_valid[g] = 0;
             assign lane_addr[32*g +: 32] = 0;
@@ -384,27 +522,29 @@ module ple_sdram #(
             assign bundle_uses_b[g] = 0;
             assign bundle_uses_c[g] = 0;
             assign stream_local[g] = 0;
-            assign stream_local_data[32*g +: 32] = 0;
         end
     end
+    reg [PE_COUNT-1:0] errors, errors_q;
+    always @(posedge clock) errors_q <= errors;
     reg malformed;
+    always @(posedge clock) malformed <= |errors_q;
     always @* begin
-        malformed = 0;
+        errors = '0;
         for (integer i = 0; i < PE_COUNT; i++) begin
-            if (i >= 32'(active_pe) && opcode[i] != NOP) malformed = 1;
+            if (i >= 32'(active_pe) && opcode[i] != NOP) errors[i] = 1;
             if (opcode[i] > OUT && opcode[i] != MUL16 && opcode[i] != LD_NEXT &&
-                opcode[i] != NOP) malformed = 1;
-            if (state_op[i] && packet[i*64 +: 32] >= STATE_DEPTH) malformed = 1;
-            if (opcode[i] == OUT && packet[i*64+52]) malformed = 1;
+                opcode[i] != NOP) errors[i] = 1;
+            if (state_op[i] && packet[i*64 +: 32] >= STATE_DEPTH) errors[i] = 1;
+            if (opcode[i] == OUT && packet[i*64+52]) errors[i] = 1;
             if (STREAMING && stream && (state_op[i] ||
-                (opcode[i] == OUT && packet[i*64+49 +: 3] != 0))) malformed = 1;
+                (opcode[i] == OUT && packet[i*64+49 +: 3] != 0))) errors[i] = 1;
             for (integer j = 0; j < i; j++) begin
-                if (packet[i*64 +: 32] == packet[j*64 +: 32] &&
+                if (packet[i*64 +: 9] == packet[j*64 +: 9] &&
                     ((opcode[i] == ST && (opcode[j] == ST || opcode[j] == LD_NEXT)) ||
-                     (opcode[j] == ST && opcode[i] == LD_NEXT))) malformed = 1;
+                     (opcode[j] == ST && opcode[i] == LD_NEXT))) errors[i] = 1;
                 if (opcode[i] != NOP && opcode[j] != NOP && opcode[i] != ST &&
                     opcode[j] != ST && (opcode[i] == OUT) == (opcode[j] == OUT) &&
-                    packet[i*64+46 +: 7] == packet[j*64+46 +: 7]) malformed = 1;
+                    packet[i*64+46 +: 7] == packet[j*64+46 +: 7]) errors[i] = 1;
             end
         end
     end
@@ -436,22 +576,73 @@ module ple_sdram #(
                                       32'hffff : 32'hffff_ffff) :
                                      (32'hffff_ffff >> (5'd31 - width_m1));
         end
+        reg [31:0] in_a, in_b, in_c;
+        always @(posedge clock) begin
+            in_a <= exec_vector ? old_word[g*32 +: 32] : arg_a[g*32 +: 32];
+            in_b <= exec_vector ? feed : arg_b[g*32 +: 32];
+            in_c <= arg_c[g*32 +: 32];
+        end
         wire [31:0] y;
         ple_pe #(.PIPELINE_SHIFT(1)) alu (
             .clock (clock),
             .latch_shift (phase == SHIFT_ALIGN),
             .op (exec_op),
-            .a  (exec_vector ? old_word[g*32 +: 32] : arg_a[g*32 +: 32]),
-            .b  (exec_vector ? feed : arg_b[g*32 +: 32]),
-            .c  (arg_c[g*32 +: 32]),
+            .a  (in_a),
+            .b  (in_b),
+            .c  (in_c),
             .y  (y)
         );
-        wire [31:0] v = exec_vector && use_seed ? arg_a[g*32 +: 32] : y;
+        reg [31:0] alu_result;
+        always @(posedge clock) alu_result <= y;
+        wire [31:0] v = exec_vector && use_seed ? arg_a[g*32 +: 32] : alu_result;
         assign calculated[g] = v & exec_mask;
         assign opcode[g] = u[63:58];
         assign arithmetic[g] = opcode[g] < IMM || opcode[g] == MUL16;
         assign state_op[g] = opcode[g] == ST || opcode[g] == LD || opcode[g] == LD_NEXT;
-        assign shift_op[g] = (alu_op >= 10 && alu_op <= 14) || alu_op == 22 || alu_op == 23;
+
+    end
+
+    // Validation rejects duplicate output indices. Decode the destination
+    // before the ALU stages so each output uses one balanced OR tree.
+    reg [PE_COUNT-1:0] stream_dest [0:7];
+    reg [31:0] stream_data [0:7];
+    for (genvar d = 0; d < 8; d++) begin : stream_port
+        reg [31:0] merged;
+        always @* begin
+            merged = 0;
+            for (integer i = 0; i < PE_COUNT; i++)
+                merged = merged | ({32{stream_dest[d][i]}} & arg_a[32*i +: 32]);
+        end
+        always @(posedge clock) begin
+            for (integer i = 0; i < PE_COUNT; i++)
+                stream_dest[d][i] <= opcode[i] == OUT && packet[64*i+46 +: 3] == 3'(d);
+            stream_data[d] <= merged;
+        end
+    end
+
+    reg any_b, any_c;
+    always @(posedge clock) begin
+        any_b <= |bundle_uses_b;
+        any_c <= |bundle_uses_c;
+    end
+    reg [5:0] bundle_next;
+    always @(posedge clock) begin
+        if (((STREAMING && stream && stream_options[2]) || dma_kernel) && phase != BUNDLE_STORE) begin
+            if (phase == BUNDLE_A && any_b) bundle_next <= BUNDLE_B;
+            else if (phase != BUNDLE_C && any_c) bundle_next <= BUNDLE_C;
+            else bundle_next <= ALU_INPUT;
+        end else case (phase)
+            BUNDLE_A: bundle_next <= BUNDLE_B;
+            BUNDLE_B: bundle_next <= BUNDLE_C;
+            BUNDLE_C: bundle_next <= BUNDLE_STATE;
+            BUNDLE_STATE: bundle_next <= ALU_INPUT;
+            default: bundle_next <= RETIRE;
+        endcase
+    end
+    reg [3:0] arith_count, state_count;
+    always @(posedge clock) begin
+        arith_count <= 4'($countones(arithmetic));
+        state_count <= 4'($countones(state_op));
     end
 
     // MMIO。処理中はカウンタ参照と次の起動要求だけを受け付ける。
@@ -464,13 +655,18 @@ module ple_sdram #(
     wire immediate = (!wr && !host_memory && addr != 52 && !(STREAMING && addr == 180) &&
                       !(dma_mmio && addr == 252)) ||
                      (wr && addr == 20 && !queued && !dma_busy);
-    assign quiescent = !valid && ((phase == IDLE && !queued && !dma_busy) ||
+    reg clear_pending;
+    assign quiescent = !clear_pending && !valid && ((phase == IDLE && !queued && !dma_busy) ||
                                  (phase == CLEAR_OUT && !initialized));
-    assign mem_line_read = phase == FETCH_CODE ||
-                           (STREAMING && (phase == STREAM_INPUT || phase == STREAM_PREV ||
-                                          phase == STREAM_ZERO_CHECK)) ||
-                           (vector_line_read && (phase == READ_OLD || phase == READ_SEED));
-    assign ready = valid && (phase == HOST_DONE ||
+    reg stream_legal, config_dirty;
+    always @(posedge clock) begin
+        config_dirty <= reset_n && ready && wr && (addr == 152 || addr == 156 || addr == 160);
+        stream_legal <= ({1'b0, stream_start} + {1'b0, stream_count_m1} <= {1'b0, stream_last}) &&
+                        stream_first_port <= 56 && (stream_carry_port < stream_first_port ||
+                        stream_carry_port - stream_first_port >= 8);
+    end
+    always @(posedge clock) clear_pending <= reset_n && ready && wr && addr == 12;
+    assign ready = valid && !clear_pending && !(STREAMING && config_dirty && addr == 164) && (phase == HOST_DONE ||
                    (phase == IDLE && !queued && !dma_busy && !host_memory) ||
                    (phase != CLEAR_OUT && (busy || queued || dma_busy) && immediate));
 
@@ -508,20 +704,20 @@ module ple_sdram #(
 
     // MMIO要求はキャッシュ側で応答まで保持される。
     always @* begin
-        mem_valid = 1;
-        mem_write = 0;
+        issue = 1;
+        issue_write = 0;
         word_offset = 0;
-        mem_wdata = wdata;
+        issue_data = wdata;
         case (phase)
             CLEAR_OUT: begin
                 // ブート中は自発的にキャッシュを起動しない。
-                mem_valid = initialized || valid;
+                issue = initialized || valid;
                 word_offset = OUTS;
-                mem_write = 1;
-                mem_wdata = 0;
+                issue_write = 1;
+                issue_data = 0;
             end
             HOST: begin
-                mem_write = wr;
+                issue_write = wr;
                 case (addr)
                     28: word_offset = PORT | 15'(input_addr[5:0]);
                     36: word_offset = OUTS | 15'(output_addr[5:0]);
@@ -530,87 +726,87 @@ module ple_sdram #(
                 endcase
             end
             HOST_SEED: begin
-                mem_write = 1;
+                issue_write = 1;
                 word_offset = SEED | 15'(state_addr[8:0]);
             end
             PUT_LO, PUT_HI: begin
-                mem_write = 1;
+                issue_write = 1;
                 word_offset = {1'b0, upload_slot[SLOT_BITS-1:0], phase == PUT_HI};
-                if (phase == PUT_LO) mem_wdata = code_low;
+                if (phase == PUT_LO) issue_data = code_low;
             end
             PUT_TAG: begin
-                mem_write = 1;
+                issue_write = 1;
                 word_offset = TAGS | 15'(upload_pc[PC_BITS-1:0]);
-                mem_wdata = {31'd0, upload_wide};
+                issue_data = {31'd0, upload_wide};
             end
             FETCH_TAG: word_offset = TAGS | 15'(pc);
             FETCH_CODE: word_offset = {1'b0, fetch_slot, 1'b0};
-            STREAM_PREV, STREAM_INPUT, STREAM_ZERO_CHECK: mem_valid = STREAMING;
+            STREAM_PREV, STREAM_INPUT, STREAM_ZERO_CHECK: issue = STREAMING;
             STREAM_CARRY: begin
-                mem_valid = 0;
+                issue = 0;
                 if (STREAMING) begin
-                    mem_valid = 1;
+                    issue = 1;
                     word_offset = PORT | 15'(stream_carry_port);
-                    mem_write = 1;
-                    mem_wdata = {31'b0, stream_prev};
+                    issue_write = 1;
+                    issue_data = {31'b0, stream_prev};
                 end
             end
             STREAM_WRITE: begin
-                mem_valid = STREAMING;
-                mem_write = 1;
+                issue = STREAMING;
+                issue_write = 1;
             end
             VECTOR_INIT: word_offset = PORT;
             VECTOR_MODE: word_offset = PORT | 15'd1;
             READ_A, READ_B, READ_C: begin
-                mem_valid = phase != READ_A || (!no_operands && !load_state);
+                issue = phase != READ_A || (!no_operands && !load_state);
                 word_offset = (src_is_port ? PORT : TEMP) | 15'(src_index);
             end
             READ_OLD: word_offset = (fn == LD_NEXT ? next_base : current_base) | 15'(index);
             READ_SEED: word_offset = SEED | 15'(index);
             STORE: begin
-                mem_valid = fn != NOP;
-                mem_write = 1;
-                word_offset = bundle ? TEMP | 15'(slot[52:46]) :
+                issue = fn != NOP;
+                issue_write = 1;
+                word_offset = !PARALLEL_MEM && bundle ? TEMP | 15'(slot[52:46]) :
                            pair_op ? TEMP | 15'(half_op[17:12]) : TEMP | 15'(dest);
-                mem_wdata = value;
+                issue_data = value;
                 case (fn)
                     ST, VECTOR: begin
                         word_offset = next_base | 15'(index);
-                        if (fn == ST) mem_wdata = !bundle && insn[34] && b == 0 ? old : a;
+                        if (fn == ST) issue_data = bundle ? a : scalar_store;
                     end
                     OUT: begin
                         word_offset = OUTS | 15'(bundle ? slot[51:46] : dest);
-                        mem_wdata = a;
+                        issue_data = a;
                     end
-                    IMM: mem_wdata = slot[31:0];
-                    LD, LD_NEXT: mem_wdata = old;
-                    IN_PORT: mem_wdata = a;
+                    IMM: issue_data = slot[31:0];
+                    LD, LD_NEXT: issue_data = old;
+                    IN_PORT: issue_data = a;
                     default: begin end
                 endcase
             end
             CHECKSUM: begin
-                mem_write = 1;
+                issue_write = 1;
                 word_offset = OUTS;
-                mem_wdata = {16'd0, reduction[31:16] ^ reduction[15:0]};
+                issue_data = {16'd0, reduction[31:16] ^ reduction[15:0]};
             end
             IDLE: begin
-                mem_valid = dma_req;
-                mem_write = dma_write;
-                mem_wdata = dma_wdata;
+                issue = dma_req;
+                issue_write = dma_write;
+                issue_data = dma_wdata;
             end
-            default: mem_valid = 0;
+            default: issue = 0;
         endcase
     end
 
     // 読み出し完了後に次のPEへ進む。同じパケットの全入力が揃うまで書き込まない。
-    wire need_old = vector_op || (!bundle && op == ST && insn[34]);
+    wire need_old = scalar_old;
     wire finish_read = (phase == READ_A && no_operands) ||
-        (mem_done && ((phase == READ_A && (read_a_only || (!need_b && !need_c && !need_old))) ||
+        (resp_done && ((phase == READ_A && (read_a_only || (!need_b && !need_c && !need_old))) ||
                      (phase == READ_B && !need_c && !need_old) || (phase == READ_C && !need_old) ||
                      (phase == READ_OLD && !(vector_op && use_seed)) || phase == READ_SEED));
 
     always @(posedge clock) begin
-        if (!reset_n || (ready && wr && addr == 12)) begin
+        if (!reset_n || clear_pending) begin
             phase         <= CLEAR_OUT;
             initialized   <= reset_n;
             code_addr     <= 0;
@@ -686,11 +882,7 @@ module ple_sdram #(
                     160: if (STREAMING) begin
                         {stream_count_m1, stream_start} <= wdata[23:0];
                     end else error <= 5;
-                    164: if (STREAMING && wdata < CODE_DEPTH && ({1'b0, stream_start} +
-                             {1'b0, stream_count_m1} <= {1'b0, stream_last}) &&
-                             stream_first_port <= 56 &&
-                             (stream_carry_port < stream_first_port ||
-                              stream_carry_port - stream_first_port >= 8)) begin
+                    164: if (STREAMING && wdata < CODE_DEPTH && stream_legal) begin
                         stream <= 1;
                         stream_pc <= wdata[PC_BITS-1:0];
                         stream_tile <= stream_start;
@@ -707,11 +899,12 @@ module ple_sdram #(
                 cycles <= cycles + 1;
                 if ((mem_valid && !mem_done) || (bundle_memory && !bundle_memory_done))
                     stalls <= stalls + 1;
-                if (phase == FETCH_TAG || phase == FETCH_CODE || (STREAMING && phase == STREAM_REPLAY))
+                if (phase == FETCH_TAG || phase == FETCH_CODE ||
+                    (STREAMING && (phase == REPLAY_LOOKUP || phase == STREAM_REPLAY)))
                     fetch_cycles <= fetch_cycles + 1;
             end
             case (phase)
-                CLEAR_OUT: if (mem_done) begin
+                CLEAR_OUT: if (resp_done) begin
                     initialized <= 1;
                     phase <= IDLE;
                 end
@@ -719,7 +912,7 @@ module ple_sdram #(
                     if (dma_launch) begin
                         pc <= dma_pc;
                         busy <= 1;
-                        phase <= STREAMING && dma_replay ? STREAM_REPLAY : FETCH_TAG;
+                        phase <= STREAMING && dma_replay ? REPLAY_LOOKUP : FETCH_TAG;
                     end else if (queued) begin
                         pc <= queued_pc;
                         queued <= 0;
@@ -729,42 +922,55 @@ module ple_sdram #(
                         phase <= addr == 44 ? PUT_LO : HOST;
                     end
                 end
-                HOST: if (mem_done) begin
-                    host_data <= mem_rdata;
+                HOST: if (resp_done) begin
+                    host_data <= resp_rdata;
                     phase <= wr && addr == 52 ? HOST_SEED : HOST_DONE;
                 end
-                HOST_SEED: if (mem_done) phase <= HOST_DONE;
+                HOST_SEED: if (resp_done) phase <= HOST_DONE;
                 HOST_DONE: if (ready) phase <= IDLE;
-                PUT_LO: if (mem_done) phase <= PUT_HI;
-                PUT_HI: if (mem_done) phase <= PUT_TAG;
-                PUT_TAG: if (mem_done) phase <= HOST_DONE;
-                STREAM_PREV: if (STREAMING && mem_done) begin
-                    stream_prev <= mem_rline[prev_bit];
+                PUT_LO: if (resp_done) phase <= PUT_HI;
+                PUT_HI: if (resp_done) phase <= PUT_TAG;
+                PUT_TAG: if (resp_done) phase <= HOST_DONE;
+                STREAM_PREV: if (STREAMING && resp_done) begin
+                    prev_word <= resp_rline[32*prev_bit[7:5] +: 32];
+                    phase <= STREAM_INDEX;
+                end
+                STREAM_INDEX: begin
+                    stream_prev <= prev_word[prev_bit[4:0]];
                     phase <= STREAM_INPUT;
                 end
-                STREAM_INPUT: if (STREAMING && mem_done) begin
-                    stream_input_line <= mem_rline;
-                    stream_tail <= mem_rline[{3'd7, stream_carry_bit}];
+                STREAM_INPUT: if (STREAMING && resp_done) begin
+                    stream_input_line <= resp_rline;
+                    stream_tail <= resp_rline[{3'd7, stream_carry_bit}];
                     stream_written <= 0;
                     pc <= stream_pc;
-                    if (stream_options[1] && !stream_prev && mem_rline == 0) begin
+                    input_nonzero <= |resp_rline;
+                    phase <= STREAM_DATA;
+                end
+                STREAM_DATA: begin
+                    if (stream_options[1] && !stream_prev && !input_nonzero) begin
                         stream_output_line <= 0;
                         stream_skipped <= stream_skipped + 1;
                         phase <= stream_options[5] ? STREAM_ZERO_CHECK : STREAM_WRITE;
-                    end else phase <= stream_options[3] ? STREAM_REPLAY : STREAM_CARRY;
+                    end else phase <= stream_options[3] ? REPLAY_LOOKUP : STREAM_CARRY;
                 end
-                STREAM_CARRY: if (STREAMING && mem_done) phase <= STREAM_REPLAY;
+                STREAM_CARRY: if (STREAMING && resp_done) phase <= REPLAY_LOOKUP;
+                REPLAY_LOOKUP: phase <= STREAM_REPLAY;
                 STREAM_REPLAY: if (STREAMING) begin
                     stream_replayed <= stream_fetch_hit;
                     if (stream_fetch_hit) begin
                         lane <= 0;
                         second <= 0;
                         wide <= 1;
-                        phase <= DECODE;
+                        phase <= PACKET_LOAD;
                     end else phase <= FETCH_TAG;
                 end
-                STREAM_ZERO_CHECK, STREAM_WRITE: if (STREAMING && mem_done) begin
-                    if (phase == STREAM_ZERO_CHECK && mem_rline != 0) phase <= STREAM_WRITE;
+                STREAM_ZERO_CHECK: if (STREAMING && resp_done) begin
+                    input_nonzero <= |resp_rline;
+                    phase <= CHECK_ZERO;
+                end
+                CHECK_ZERO, STREAM_WRITE: if (STREAMING && (phase == CHECK_ZERO || resp_done)) begin
+                    if (phase == CHECK_ZERO && input_nonzero) phase <= STREAM_WRITE;
                     else if (stream_left == 1) begin
                         stream <= 0;
                         busy <= 0;
@@ -776,14 +982,14 @@ module ple_sdram #(
                         phase <= STREAM_INPUT;
                     end
                 end
-                FETCH_TAG: if (mem_done) begin
+                FETCH_TAG: if (resp_done) begin
                     stream_replayed <= 0;
-                    wide <= mem_rdata[0];
+                    wide <= resp_rdata[0];
                     lane <= 0;
                     second <= 0;
                     phase <= FETCH_CODE;
                 end
-                FETCH_CODE: if (mem_done) begin
+                FETCH_CODE: if (resp_done) begin
                     if (PE_COUNT > 4 && lane != 0) fetched_packet[64*PE_COUNT-FETCH_BITS +: FETCH_BITS] <= code_line;
                     else fetched_packet[0 +: FETCH_BITS] <= code_line;
                     // Scalar and END instructions need only the first line.
@@ -791,9 +997,13 @@ module ple_sdram #(
                         lane <= 4;
                     end else begin
                         lane <= 0;
-                        phase <= DECODE;
+                        phase <= PACKET_LOAD;
                     end
                 end
+                PACKET_LOAD: phase <= CLASSIFY;
+                CLASSIFY: phase <= CHECK_SLOTS;
+                CHECK_SLOTS: phase <= VALIDATE;
+                VALIDATE: phase <= DECODE;
                 DECODE: begin
                     issued <= issued + 1;
                     if (decode_error) begin
@@ -803,7 +1013,7 @@ module ple_sdram #(
                         error <= 6;
                         flushes <= flushes + 1;
                         phase <= IDLE;
-                    end else if (op == END_OP) begin
+                    end else if (end_packet) begin
                         if (|imm[1:0]) bank <= !bank;
                         if (imm[0]) ticks <= ticks + 1;
                         exec_cycles <= exec_cycles + 1;
@@ -822,85 +1032,71 @@ module ple_sdram #(
                 end
                 BUNDLE_A, BUNDLE_B, BUNDLE_C, BUNDLE_STATE, BUNDLE_STORE: begin
                     for (integer g = 0; g < PE_COUNT; g++) begin
-                        if ((lane_valid[g] && lane_done[g]) || stream_local[g]) begin
-                            case (phase)
-                                BUNDLE_A: arg_a[32*g +: 32] <= stream_local[g] ?
-                                                      stream_local_data[32*g +: 32] : lane_rdata[32*g +: 32];
-                                BUNDLE_B: arg_b[32*g +: 32] <= stream_local[g] ?
-                                                      stream_local_data[32*g +: 32] : lane_rdata[32*g +: 32];
-                                BUNDLE_C: arg_c[32*g +: 32] <= stream_local[g] ?
-                                                      stream_local_data[32*g +: 32] : lane_rdata[32*g +: 32];
-                                BUNDLE_STATE: old_word[32*g +: 32] <= lane_rdata[32*g +: 32];
-                                default: ;
-                            endcase
-                        end
-                        if (STREAMING && stream && phase == BUNDLE_STORE && opcode[g] == OUT) begin
-                            stream_output_line[32*packet[64*g+46 +: 3] +: 32] <= arg_a[32*g +: 32];
-                            stream_written[packet[64*g+46 +: 3]] <= 1;
-                        end
+                        if (take_a[g]) arg_a[32*g +: 32] <= incoming[32*g +: 32];
+                        if (take_b[g]) arg_b[32*g +: 32] <= incoming[32*g +: 32];
+                        if (take_c[g]) arg_c[32*g +: 32] <= incoming[32*g +: 32];
+                        if (take_state[g]) old_word[32*g +: 32] <= incoming[32*g +: 32];
                     end
+                    if (STREAMING && stream && phase == BUNDLE_STORE)
+                        for (integer d = 0; d < 8; d++)
+                            if (|stream_dest[d]) begin
+                                stream_output_line[32*d +: 32] <= stream_data[d];
+                                stream_written[d] <= 1;
+                            end
                     completed_lanes <= bundle_memory_done ? '0 : completed_lanes | (lane_valid & lane_done);
                     if (bundle_memory_done) begin
                         if (stream_prefetch) begin
                             retired <= retired + 1;
                             pc <= pc + 1;
-                            if (!stream_next_end) issued <= issued + 1;
-                            phase <= stream_next_end ? DECODE : BUNDLE_A;
-                        end else if (((STREAMING && stream && stream_options[2]) || dma_kernel) &&
-                                     phase != BUNDLE_STORE) begin
-                            if (phase == BUNDLE_A && (|bundle_uses_b)) phase <= BUNDLE_B;
-                            else if (phase != BUNDLE_C && (|bundle_uses_c)) phase <= BUNDLE_C;
-                            else phase <= (|shift_op) ? SHIFT_ALIGN : EXEC;
-                        end else case (phase)
-                            BUNDLE_A: phase <= BUNDLE_B;
-                            BUNDLE_B: phase <= BUNDLE_C;
-                            BUNDLE_C: phase <= BUNDLE_STATE;
-                            BUNDLE_STATE: phase <= (|shift_op) ? SHIFT_ALIGN : EXEC;
-                            default: phase <= RETIRE;
-                        endcase
+                            // Validate the captured row before issuing it.
+                            phase <= PACKET_LOAD;
+                        end else phase <= bundle_next;
                     end
                 end
-                VECTOR_INIT: if (mem_done) begin
-                    previous <= mem_rdata << 16;
+                VECTOR_INIT: if (resp_done) begin
+                    previous <= resp_rdata << 16;
                     phase <= VECTOR_MODE;
                 end
-                VECTOR_MODE: if (mem_done) begin
-                    use_seed <= mem_rdata[0];
+                VECTOR_MODE: if (resp_done) begin
+                    use_seed <= resp_rdata[0];
                     phase <= vector_read_phase;
                 end
                 READ_A: begin
                     if (load_state) phase <= READ_OLD;
-                    else if (mem_done && !no_operands) begin
-                        arg_a[lane*32 +: 32] <= mem_rdata;
+                    else if (resp_done && !no_operands) begin
+                        arg_a[lane*32 +: 32] <= resp_rdata;
                         phase <= need_b ? READ_B : READ_C;
                     end
                 end
-                READ_B: if (mem_done) begin
-                    arg_b[lane*32 +: 32] <= mem_rdata;
+                READ_B: if (resp_done) begin
+                    arg_b[lane*32 +: 32] <= resp_rdata;
                     phase <= need_c ? READ_C : READ_OLD;
                 end
-                READ_C: if (mem_done) begin
-                    arg_c[lane*32 +: 32] <= mem_rdata;
+                READ_C: if (resp_done) begin
+                    arg_c[lane*32 +: 32] <= resp_rdata;
                     if (need_old) phase <= READ_OLD;
                 end
-                READ_OLD: if (mem_done) begin
+                READ_OLD: if (resp_done) begin
                     if (vector_line_read) old_word <= vector_words;
-                    else old_word[lane*32 +: 32] <= mem_rdata;
+                    else old_word[lane*32 +: 32] <= resp_rdata;
                     if (vector_op && use_seed) phase <= READ_SEED;
                 end
                 // VECTOR skips READ_A, so its seed can reuse the A register.
-                READ_SEED: if (mem_done) begin
+                READ_SEED: if (resp_done) begin
                     if (vector_line_read) arg_a <= vector_words;
-                    else arg_a[lane*32 +: 32] <= mem_rdata;
+                    else arg_a[lane*32 +: 32] <= resp_rdata;
                 end
-                SHIFT_ALIGN: phase <= EXEC;
+                ALU_INPUT:   phase <= SHIFT_ALIGN;
+                SHIFT_ALIGN: phase <= ALU_RUN;
+                ALU_RUN:     phase <= ALU_SELECT;
+                ALU_SELECT:  phase <= EXEC;
                 EXEC: begin
                     for (integer j = 0; j < PE_COUNT; j++)
                         result[j*32 +: 32] <= calculated[j];
                     exec_cycles <= exec_cycles + 1;
                     if (bundle) begin
-                        active <= active + $countones(arithmetic);
-                        accesses <= accesses + $countones(state_op);
+                        active <= active + 32'(arith_count);
+                        accesses <= accesses + 32'(state_count);
                     end else if (vector_op) begin
                         vector_cycles <= vector_cycles + 1;
                         active <= active + 32'(lanes);
@@ -911,7 +1107,7 @@ module ple_sdram #(
                         active <= active + 32'(lanes);
                     phase <= parallel_bundle ? BUNDLE_STORE : STORE;
                 end
-                STORE: if (fn == NOP || mem_done) begin
+                STORE: if (fn == NOP || resp_done) begin
                     if (vector_op) reduction <= reduction ^ value;
                     if (!last_lane) lane <= lane + 1;
                     else begin
@@ -919,26 +1115,26 @@ module ple_sdram #(
                         if (pair_op && PE_COUNT == 1 && !second) begin
                             second <= 1;
                             phase <= READ_A;
-                        end else if (vector_op && remaining > 10'(active_pe)) begin
+                        end else if (vector_op && more_vector) begin
                             cursor <= cursor + 9'(active_pe);
                             previous <= old;
                             phase <= vector_read_phase;
                         end else phase <= vector_op ? CHECKSUM : RETIRE;
                     end
                 end
-                CHECKSUM: if (mem_done) phase <= RETIRE;
+                CHECKSUM: if (resp_done) phase <= RETIRE;
                 RETIRE: begin
                     retired <= retired + 1;
                     pc <= pc + 1;
                     phase <= STREAMING && (stream || (dma_kernel && dma_replay)) ?
-                             STREAM_REPLAY : FETCH_TAG;
+                             REPLAY_LOOKUP : FETCH_TAG;
                 end
                 default: phase <= IDLE;
             endcase
             if (finish_read) begin
                 if (last_lane || vector_line_read) begin
                     lane <= 0;
-                    phase <= (|shift_op) ? SHIFT_ALIGN : EXEC;
+                    phase <= ALU_INPUT;
                 end else begin
                     lane <= lane + 1;
                     phase <= vector_op ? vector_read_phase : READ_A;

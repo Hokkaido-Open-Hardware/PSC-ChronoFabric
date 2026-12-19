@@ -28,7 +28,7 @@ module ddr3_axi_controller #(
     input  wire [(DATA_WIDTH/8)-1:0] s0_axi_wstrb,
     input  wire                      s0_axi_wlast,
     input  wire                      s0_axi_wvalid,
-    output reg                       s0_axi_wready,
+    output wire                      s0_axi_wready,
 
     output reg  [ID_WIDTH-1:0]       s0_axi_bid,
     output reg  [1:0]                s0_axi_bresp,
@@ -63,7 +63,7 @@ module ddr3_axi_controller #(
     input  wire [(DATA_WIDTH/8)-1:0] s1_axi_wstrb,
     input  wire                      s1_axi_wlast,
     input  wire                      s1_axi_wvalid,
-    output reg                       s1_axi_wready,
+    output wire                      s1_axi_wready,
 
     output reg  [ID_WIDTH-1:0]       s1_axi_bid,
     output reg  [1:0]                s1_axi_bresp,
@@ -98,7 +98,7 @@ module ddr3_axi_controller #(
     input  wire [(DATA_WIDTH/8)-1:0] s2_axi_wstrb,
     input  wire                      s2_axi_wlast,
     input  wire                      s2_axi_wvalid,
-    output reg                       s2_axi_wready,
+    output wire                      s2_axi_wready,
 
     output reg  [ID_WIDTH-1:0]       s2_axi_bid,
     output reg  [1:0]                s2_axi_bresp,
@@ -498,29 +498,65 @@ module ddr3_axi_controller #(
         (cur_port==3'd2) ? s2_axi_arburst :
         (cur_port==3'd3) ? s3_axi_arburst : s4_axi_arburst;
 
-    wire wide_ar_error = bad_wide_request(sel_araddr, sel_arlen, sel_arsize, sel_arburst);
+    reg s3_bad_ar, s4_bad_ar, s3_bad_aw, s4_bad_aw;
+    always @(posedge aclk) begin
+        s3_bad_ar <= bad_wide_request(s3_axi_araddr, s3_axi_arlen, s3_axi_arsize, s3_axi_arburst);
+        s4_bad_ar <= bad_wide_request(s4_axi_araddr, s4_axi_arlen, s4_axi_arsize, s4_axi_arburst);
+        s3_bad_aw <= bad_wide_request(s3_axi_awaddr, s3_axi_awlen, s3_axi_awsize, s3_axi_awburst);
+        s4_bad_aw <= bad_wide_request(s4_axi_awaddr, s4_axi_awlen, s4_axi_awsize, s4_axi_awburst);
+    end
+    wire wide_ar_error = cur_port == 3 ? s3_bad_ar : s4_bad_ar;
 
-    wire sel_wvalid =
-        (cur_port==3'd0) ? s0_axi_wvalid :
-        (cur_port==3'd1) ? s1_axi_wvalid :
-        (cur_port==3'd2) ? s2_axi_wvalid :
-        (cur_port==3'd3) ? s3_axi_wvalid : s4_axi_wvalid;
-
-    wire [DATA_WIDTH-1:0] sel_wdata =
-        (cur_port==3'd0) ? s0_axi_wdata :
-        (cur_port==3'd1) ? s1_axi_wdata :
-        s2_axi_wdata;
-
-    wire [(DATA_WIDTH/8)-1:0] sel_wstrb =
-        (cur_port==3'd0) ? s0_axi_wstrb :
-        (cur_port==3'd1) ? s1_axi_wstrb :
-        s2_axi_wstrb;
-
-    wire sel_wlast =
-        (cur_port==3'd0) ? s0_axi_wlast :
-        (cur_port==3'd1) ? s1_axi_wlast :
-        (cur_port==3'd2) ? s2_axi_wlast :
-        (cur_port==3'd3) ? s3_axi_wlast : s4_axi_wlast;
+    // Register each 32-bit W channel locally. Only one port is collecting
+    // a burst, and the buffer consumes one registered beat every cycle.
+    // Stop WREADY at the advertised length even on an incorrect WLAST.
+    wire [2:0] narrow_valid = {s2_axi_wvalid,s1_axi_wvalid,s0_axi_wvalid};
+    wire [2:0] narrow_last = {s2_axi_wlast,s1_axi_wlast,s0_axi_wlast};
+    wire [3*DATA_WIDTH-1:0] narrow_data = {s2_axi_wdata,s1_axi_wdata,s0_axi_wdata};
+    wire [3*DATA_WIDTH/8-1:0] narrow_strb = {s2_axi_wstrb,s1_axi_wstrb,s0_axi_wstrb};
+    reg [2:0] narrow_ready, posted, last_q;
+    reg [DATA_WIDTH-1:0] data_q [0:2];
+    reg [DATA_WIDTH/8-1:0] strb_q [0:2];
+    assign {s2_axi_wready,s1_axi_wready,s0_axi_wready} = narrow_ready;
+    genvar wp;
+    generate for (wp=0; wp<3; wp=wp+1) begin : write_port
+        reg [3:0] remaining;
+        reg started;
+        wire accept = narrow_valid[wp] && narrow_ready[wp];
+        always @(posedge aclk or negedge aresetn) begin
+            if (!aresetn) begin
+                started <= 0;
+                narrow_ready[wp] <= 0;
+                posted[wp] <= 0;
+                remaining <= 0;
+            end else begin
+                posted[wp] <= accept;
+                if (st != W_COLLECT) begin
+                    started <= 0;
+                    narrow_ready[wp] <= 0;
+                end else if (!started) begin
+                    started <= 1;
+                    remaining <= w_beats_total;
+                    narrow_ready[wp] <= cur_port == wp;
+                end else if (accept) begin
+                    remaining <= remaining - 1'b1;
+                    if (remaining == 1) narrow_ready[wp] <= 0;
+                end
+            end
+        end
+        always @(posedge aclk) begin
+            data_q[wp] <= narrow_data[wp*DATA_WIDTH +: DATA_WIDTH];
+            strb_q[wp] <= narrow_strb[wp*(DATA_WIDTH/8) +: DATA_WIDTH/8];
+            last_q[wp] <= narrow_last[wp];
+        end
+    end endgenerate
+    wire w_fire = |posted;
+    wire [DATA_WIDTH-1:0] sel_wdata = cur_port == 0 ? data_q[0] :
+                                      cur_port == 1 ? data_q[1] : data_q[2];
+    wire [DATA_WIDTH/8-1:0] sel_wstrb = cur_port == 0 ? strb_q[0] :
+                                        cur_port == 1 ? strb_q[1] : strb_q[2];
+    wire sel_wlast = wide_port ? (cur_port == 3 ? s3_axi_wlast : s4_axi_wlast) :
+                                 (cur_port == 0 ? last_q[0] : cur_port == 1 ? last_q[1] : last_q[2]);
 
     wire sel_bready =
         (cur_port==3'd0) ? s0_axi_bready :
@@ -540,14 +576,6 @@ module ddr3_axi_controller #(
         (cur_port==3'd2) ? s2_axi_rvalid :
         (cur_port==3'd3) ? s3_axi_rvalid : s4_axi_rvalid;
 
-    wire sel_wready_now =
-        (cur_port==3'd0) ? s0_axi_wready :
-        (cur_port==3'd1) ? s1_axi_wready :
-        (cur_port==3'd2) ? s2_axi_wready :
-        (cur_port==3'd3) ? s3_axi_wready : s4_axi_wready;
-
-    wire w_fire = sel_wvalid & sel_wready_now;
-
     // ============================================================
     // tasks
     // ============================================================
@@ -558,10 +586,6 @@ module ddr3_axi_controller #(
             s2_axi_awready <= 1'b0;
             s3_axi_awready <= 1'b0;
             s4_axi_awready <= 1'b0;
-
-            s0_axi_wready  <= 1'b0;
-            s1_axi_wready  <= 1'b0;
-            s2_axi_wready  <= 1'b0;
 
             s0_axi_arready <= 1'b0;
             s1_axi_arready <= 1'b0;
@@ -594,19 +618,6 @@ module ddr3_axi_controller #(
                 3'd2: s2_axi_arready <= 1'b1;
                 3'd3: s3_axi_arready <= 1'b1;
                 3'd4: s4_axi_arready <= 1'b1;
-                default: ;
-            endcase
-        end
-    endtask
-
-    task set_wready_port;
-        input [2:0] p;
-        input       v;
-        begin
-            case (p)
-                3'd0: s0_axi_wready <= v;
-                3'd1: s1_axi_wready <= v;
-                3'd2: s2_axi_wready <= v;
                 default: ;
             endcase
         end
@@ -682,10 +693,6 @@ module ddr3_axi_controller #(
             s2_axi_awready <= 1'b0;
             s3_axi_awready <= 1'b0;
             s4_axi_awready <= 1'b0;
-
-            s0_axi_wready  <= 1'b0;
-            s1_axi_wready  <= 1'b0;
-            s2_axi_wready  <= 1'b0;
 
             s0_axi_bvalid <= 1'b0;
             s1_axi_bvalid <= 1'b0;
@@ -811,7 +818,7 @@ module ddr3_axi_controller #(
                         if (wide_port) begin
                             wide_line <= sel_awaddr[5 +: LINE_BITS];
                             wide_len <= sel_awlen;
-                            w_err <= bad_wide_request(sel_awaddr, sel_awlen, sel_awsize, sel_awburst);
+                            w_err <= cur_port == 3 ? s3_bad_aw : s4_bad_aw;
                             st <= WIDE_WRITE;
                         end else begin
                             w_base_word   <= {2'b00, sel_awaddr[ADDR_WIDTH-1:2]};   // word addressへ変換
@@ -836,7 +843,6 @@ module ddr3_axi_controller #(
                 end
 
                 W_COLLECT: begin
-                    set_wready_port(cur_port, 1'b1);
 
                     if (w_fire) begin
                         byte_disable <= masked_store ? ~sel_wstrb : 4'b0;
@@ -862,7 +868,6 @@ module ddr3_axi_controller #(
                                  (sel_wlast != (w_cnt == (w_beats_total - 1'b1)));
 
                         if (w_cnt == (w_beats_total - 1'b1)) begin
-                            set_wready_port(cur_port, 1'b0);
                             w_cnt      <= 4'd0;
                             w_cur_word <= w_base_word;
                             st         <= W_WAIT_START;
