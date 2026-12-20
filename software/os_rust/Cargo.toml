@@ -20,6 +20,7 @@ overflow-checks = false
 firmware = []
 user = []
 pulp = []
+ae350 = []
 # Disabled by default, like PSC_OS_DEBUG_WITHOUT_MICROPYTHON in the C shell.
 micropython = []
 # Host validation links the same TJpgDec ABI through the test runner.

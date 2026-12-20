@@ -548,6 +548,7 @@ pub(crate) fn select(o: &Op, b: Backend) -> Backend {
             return b;
         }
         if b == Backend::Auto
+            && !cfg!(feature = "ae350")
             && o.kind == 9
             && matches!(o.input[0], 16 | 32)
             && o.input[0] == o.input[3]

@@ -3,7 +3,10 @@
 /// Transfer aligned whole words with DMA and copy any remaining bytes with the CPU.
 pub unsafe fn memcpy_dma(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
     let mut bytes = 0;
-    #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
+    #[cfg(all(
+        not(feature = "ae350"),
+        any(target_arch = "riscv32", target_arch = "riscv64")
+    ))]
     if (dst as usize | src as usize) & 3 == 0 && n >= 4 {
         bytes = n & !3;
         // DMA bypasses the write-back cache, so publish source and dirty destination lines.

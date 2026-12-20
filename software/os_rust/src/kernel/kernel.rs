@@ -3,6 +3,7 @@ use super::types::*;
 use crate::common::*;
 use core::arch::asm;
 // Match kernel.c: initialize the LCD without drawing the boot logo by default.
+#[cfg(not(feature = "ae350"))]
 const PSC_LOGOMODE: bool = false;
 extern "C" {
     pub static __free_ram: u8;
@@ -52,6 +53,10 @@ pub unsafe fn map_page(root: *mut u32, va: u32, pa: u32, flags: u32) {
 
 /// Write back the data cache before invalidating stale instruction-cache contents.
 pub unsafe fn sync_user_code() {
+    // The AE350 loader leaves L1 disabled. PSC-ONE cache CSRs do not exist there.
+    #[cfg(feature = "ae350")]
+    asm!("fence rw, rw", "fence.i");
+    #[cfg(not(feature = "ae350"))]
     // The serial load cannot finish until the cache-maintenance sweep completes.
     // A fence alone would not publish dirty D-cache data to instruction fetch.
     asm!(
@@ -88,6 +93,10 @@ pub unsafe fn uart_getchar() -> i32 {
     }
 }
 
+#[cfg(feature = "ae350")]
+pub use crate::board::start::boot;
+
+#[cfg(not(feature = "ae350"))]
 #[unsafe(naked)]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.boot")]
@@ -95,6 +104,7 @@ pub unsafe extern "C" fn boot() -> ! {
     core::arch::naked_asm!("la sp, __kernel_stack_top", "li a0, 0", "j kernel_main");
 }
 
+#[cfg(not(feature = "ae350"))]
 #[unsafe(naked)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kernel_warm_boot() -> ! {
@@ -124,8 +134,12 @@ pub unsafe extern "C" fn kernel_main(warm: u32) -> ! {
         core::ptr::write_volatile(bss as *mut u8, 0);
         bss += 1;
     }
+    #[cfg(not(feature = "ae350"))]
     crate::s_print!("PSC-ONE / PSC-OS Rust\n");
     asm!("csrw stvec, {}",in(reg) super::kernel_trap::kernel_entry as *const () as u32);
+    #[cfg(feature = "ae350")]
+    crate::s_print!("PSC-OS Rust / Tang Mega 138K / AE350 S-mode\nGPIO UART A13/B15 115200 8N1\n");
+    #[cfg(not(feature = "ae350"))]
     if PSC_LOGOMODE {
         crate::s_print!("Draw PSC Logo\n");
         crate::drivers::lcd_api::lcd_draw_boot_logo();
@@ -133,6 +147,7 @@ pub unsafe extern "C" fn kernel_main(warm: u32) -> ! {
         crate::s_print!("tft init\n");
         crate::drivers::lcd_api::tft_init_seq(crate::drivers::lcd_api::AFTER_WAIT);
     }
+    #[cfg(not(feature = "ae350"))]
     crate::s_print!(
         concat!(
             "PSC_OS Boot Start.........\n",

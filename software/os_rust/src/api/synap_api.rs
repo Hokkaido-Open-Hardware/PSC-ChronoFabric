@@ -1,6 +1,8 @@
 //! api/synap_api.c/.h. Rectangular INT8 SynapEngine driver.
+#[cfg(not(feature = "ae350"))]
 use core::arch::asm;
 pub const SA_MAT_MAX: usize = 64;
+#[cfg(not(feature = "ae350"))]
 static mut ACTIVE: bool = false;
 /// Validate M/K/N and retain exclusive ownership until results are copied or a timeout resets the engine.
 pub unsafe fn sa_run_rect_checked(
@@ -26,6 +28,26 @@ pub unsafe fn sa_run_rect_checked(
     {
         return Err(-1);
     }
+    // EXTS + 0x5000 is DMA on AE350. No SynapEngine CSR bank is present.
+    #[cfg(feature = "ae350")]
+    {
+        let _ = signed;
+        Err(-4)
+    }
+    #[cfg(not(feature = "ae350"))]
+    execute(a, b, m, k, n, c, signed)
+}
+
+#[cfg(not(feature = "ae350"))]
+unsafe fn execute(
+    a: &[u8],
+    b: &[u8],
+    m: usize,
+    k: usize,
+    n: usize,
+    c: &mut [u32],
+    signed: bool,
+) -> Result<(), i32> {
     if ACTIVE {
         return Err(-3);
     }

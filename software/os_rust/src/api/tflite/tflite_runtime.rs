@@ -320,7 +320,12 @@ impl<'a> Runtime<'a> {
         let f = &self.fc[i];
         match self.backend {
             Backend::Synap => (Backend::Synap, self.tile),
-            Backend::Auto if matches!(f.m, 16 | 32) && f.k == f.m && f.n == f.m => {
+            Backend::Auto
+                if !cfg!(feature = "ae350")
+                    && matches!(f.m, 16 | 32)
+                    && f.k == f.m
+                    && f.n == f.m =>
+            {
                 (Backend::Synap, f.m)
             }
             Backend::Pulp | Backend::Auto

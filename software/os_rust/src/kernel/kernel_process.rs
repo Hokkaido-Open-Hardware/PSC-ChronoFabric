@@ -200,6 +200,12 @@ pub unsafe fn yield_now() {
     let prev = CURRENT;
     CURRENT = next;
     asm!("sfence.vma","csrw satp, {satp}","sfence.vma","csrw sscratch, {scratch}",satp=in(reg) SATP_SV32|((*next).page_table as u32/4096),scratch=in(reg) addr_of_mut!((*next).stack.0).cast::<u8>().add(8192));
+    #[cfg(feature = "ae350")]
+    {
+        let satp: u32;
+        asm!("csrr {}, satp", out(reg) satp);
+        assert!(satp & SATP_SV32 != 0, "AE350 Sv32 unavailable");
+    }
     switch_context(addr_of_mut!((*prev).sp), addr_of!((*next).sp));
 }
 
@@ -305,6 +311,12 @@ pub unsafe extern "C" fn machine_restart() -> ! {
     naked_asm!("csrw mie, zero","csrw mstatus, zero","csrw sie, zero","csrw sstatus, zero","csrw satp, zero","sfence.vma","la sp, __kernel_stack_top","j {finish}",finish=sym machine_restart_finish);
 }
 
+#[cfg(feature = "ae350")]
+unsafe extern "C" fn machine_restart_finish() -> ! {
+    crate::board::start::enter_supervisor(1)
+}
+
+#[cfg(not(feature = "ae350"))]
 /// Drain DMA, quiesce peripherals, and reenter MBIOS after cache maintenance.
 unsafe extern "C" fn machine_restart_finish() -> ! {
     use crate::common::{mmio_r32, mmio_w32};

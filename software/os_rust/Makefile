@@ -2,26 +2,35 @@
 .DEFAULT_GOAL := all
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 OS := $(abspath $(ROOT)/../os)
-BUILD = $(ROOT)/build$(if $(filter psc_one_rv64,$(BOARD)),/psc_one_rv64)
+BUILD = $(ROOT)/build$(if $(filter-out psc_one,$(BOARD)),/$(BOARD))
 CPU_VERSION ?= v1
 BOARD ?= $(if $(filter rv64,$(CPU_VERSION)),psc_one_rv64,psc_one)
-ifeq ($(filter $(BOARD),psc_one psc_one_rv64),)
-$(error Unsupported BOARD '$(BOARD)' (use psc_one | psc_one_rv64))
+ifeq ($(filter $(BOARD),psc_one psc_one_rv64 tang20k tang138k),)
+$(error Unsupported BOARD '$(BOARD)' (use tang20k | tang138k | psc_one | psc_one_rv64))
 endif
-BOARD_DIR := $(ROOT)/src/board/$(BOARD)
+BOARD_DIR := $(ROOT)/src/board/$(patsubst tang20k,psc_one,$(BOARD))
+MICROPYTHON ?= 0
+LINK_DIR := $(BOARD_DIR)
 include $(BOARD_DIR)/board.mk
-BOARD_FILES := $(wildcard $(BOARD_DIR)/*)
+ifneq ($(filter tang20k tang138k,$(BOARD)),)
+export CARGO_TARGET_DIR := $(ROOT)/target/$(BOARD)
+endif
+CARGO_OUT := $(or $(CARGO_TARGET_DIR),$(ROOT)/target)
+BOARD_FILES := $(wildcard $(BOARD_DIR)/*) $(LINK_DIR)/board.mk
 # Direct RTL preload is no longer supported, including stale command lines.
 ifneq ($(filter-out sd,$(USER_SOURCE)),)
 $(error USER_SOURCE=rtl is removed; the kernel reads USER.MEM from SD)
 endif
 comma := ,
-MICROPYTHON ?= 0
 ifeq ($(filter $(MICROPYTHON),0 1),)
 $(error MICROPYTHON must be 0 or 1)
 endif
-USER_FEATURES = firmware,user$(if $(and $(filter psc_one,$(BOARD)),$(filter v1,$(CPU_VERSION))),$(comma)pulp)$(if $(filter 1,$(MICROPYTHON)),$(comma)micropython)
+USER_FEATURES = firmware,user$(if $(and $(filter psc_one tang20k,$(BOARD)),$(filter v1,$(CPU_VERSION))),$(comma)pulp)$(if $(filter 1,$(MICROPYTHON)),$(comma)micropython)
 KERNEL_FEATURES = firmware$(if $(filter 1,$(MICROPYTHON)),$(comma)micropython)
+ifeq ($(BOARD),tang138k)
+USER_FEATURES := $(USER_FEATURES),ae350
+KERNEL_FEATURES := $(KERNEL_FEATURES),ae350
+endif
 CARGO ?= cargo
 OBJCOPY ?= llvm-objcopy
 CC := clang
@@ -41,10 +50,10 @@ CFLAGS := $(ARCH) -Os -ffreestanding -fno-stack-protector -ffunction-sections -f
 # Apply board ISA flags to core/compiler_builtins as well as this crate. RV64IM
 # has no prebuilt rustup core, so its board profile selects nightly build-std.
 lib:
-	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) build --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --lib
+	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) build --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release $(if $(filter tang138k,$(BOARD)),--features ae350) --lib
 
 check-target:
-	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) check --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --lib
+	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) check --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release $(if $(filter tang138k,$(BOARD)),--features ae350) --lib
 
 print-config:
 	@echo "BOARD=$(BOARD)"
@@ -68,18 +77,30 @@ $(BUILD)/kernel.config: FORCE
 $(BUILD)/user.config: FORCE
 	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $@ "$(BOARD):$(USER_FEATURES)"
 
-all: $(BUILD)/kernel.mem $(BUILD)/user.mem $(BUILD)/image_layout.h bios
+.PHONY: tang20k tang138k
+tang20k tang138k:
+	$(MAKE) BOARD=$@ verify
 
-ifeq ($(BOARD),psc_one_rv64)
+# SD cards get uppercase names. Existing simulation targets retain their paths.
+ifneq ($(filter tang20k tang138k,$(BOARD)),)
+all: $(BUILD)/KERNEL.MEM $(BUILD)/USER.MEM $(BUILD)/image_layout.h bios
+else
+all: $(BUILD)/kernel.mem $(BUILD)/user.mem $(BUILD)/image_layout.h bios
+endif
+
+ifeq ($(BOARD),tang138k)
+bios:
+	$(MAKE) -C $(ROOT)/../../firmware
+else ifeq ($(BOARD),psc_one_rv64)
 bios: $(BUILD)/bootrom.mem $(BUILD)/bootloader_fat32.mem
 
 $(BUILD)/bootrom.elf: $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(ROOT)/Makefile | $(BUILD)
 	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features firmware --bin bootrom -- -C link-arg=-T$(BOARD_DIR)/bootrom.ld -C link-arg=--no-relax
-	cp $(ROOT)/target/$(TARGET)/release/bootrom $@
+	cp $(CARGO_OUT)/$(TARGET)/release/bootrom $@
 
 $(BUILD)/bootloader_fat32.elf: $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(ROOT)/Makefile | $(BUILD)
 	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features firmware --bin bootloader_fat32 -- -C link-arg=-T$(BOARD_DIR)/bootloader.ld -C link-arg=--no-relax
-	cp $(ROOT)/target/$(TARGET)/release/bootloader_fat32 $@
+	cp $(CARGO_OUT)/$(TARGET)/release/bootloader_fat32 $@
 
 $(BUILD)/bootrom.bin: $(BUILD)/bootrom.elf
 	$(OBJCOPY) -O binary $< $@
@@ -93,7 +114,7 @@ else
 # Use the same unmodified SBI ROM and FAT32 kernel loader as the C OS.
 # A separate directory prevents older Rust-specific loader artifacts being reused.
 bios: | $(BUILD)
-	$(MAKE) -C $(OS) PSC_PATCH_READY_FOR=$(OS)/Makefile Build=$(BUILD)/bios-sd fpga_fat32_boot
+	$(MAKE) -C $(OS) BOARD=psc_one PSC_PATCH_READY_FOR=$(OS)/Makefile Build=$(BUILD)/bios-sd fpga_fat32_boot
 	cp $(foreach name,bootrom bootloader_fat32,$(foreach ext,elf bin mem,$(BUILD)/bios-sd/$(name).$(ext))) $(BUILD)/
 
 endif
@@ -120,24 +141,24 @@ $(BUILD)/tjpgd.o: $(OS)/third_party/tjpgd/src/tjpgd.c $(OS)/third_party/tjpgd/sr
 	cp $(OS)/third_party/tjpgd/src/tjpgd.c $(OS)/third_party/tjpgd/src/tjpgd.h $(ROOT)/tools/tjpgdcnf.h $(BUILD)/tjpgd/
 	$(CC) $(CFLAGS) -I$(BUILD)/tjpgd -c $(BUILD)/tjpgd/tjpgd.c -o $@
 
-$(BUILD)/user.elf: $(BUILD)/user.config $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(BOARD_DIR)/user.ld $(BUILD)/tjpgd.o $(MP_DEPS) $(ROOT)/Makefile
-	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features $(USER_FEATURES) --bin user -- -C link-arg=-L$(BOARD_DIR) -C link-arg=-T$(BOARD_DIR)/user.ld -C link-arg=--no-relax -C link-arg=$(BUILD)/tjpgd.o $(MP_LINK_FLAGS) -C link-arg=$(LIBDIR)/libm.a -C link-arg=$(LIBDIR)/libc.a -C link-arg=$(LIBGCC) -C link-arg=-Map=$(BUILD)/user.map
-	cp $(ROOT)/target/$(TARGET)/release/user $@
+$(BUILD)/user.elf: $(BUILD)/user.config $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(LINK_DIR)/user.ld $(BUILD)/tjpgd.o $(MP_DEPS) $(ROOT)/Makefile
+	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features $(USER_FEATURES) --bin user -- -C link-arg=-L$(BOARD_DIR) -C link-arg=-T$(LINK_DIR)/user.ld -C link-arg=--no-relax -C link-arg=$(BUILD)/tjpgd.o $(MP_LINK_FLAGS) -C link-arg=$(LIBDIR)/libm.a -C link-arg=$(LIBDIR)/libc.a -C link-arg=$(LIBGCC) -C link-arg=-Map=$(BUILD)/user.map
+	cp $(CARGO_OUT)/$(TARGET)/release/user $@
 
 $(BUILD)/shell.bin: $(BUILD)/user.elf
 	$(OBJCOPY) --set-section-flags .bss=alloc,contents -O binary $< $@
 
-$(BUILD)/kernel.elf: $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(BOARD_DIR)/kernel.ld $(BUILD)/shell.bin $(BUILD)/kernel.config $(ROOT)/Makefile
-	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features $(KERNEL_FEATURES) --bin kernel -- -C link-arg=-L$(BOARD_DIR) -C link-arg=-T$(BOARD_DIR)/kernel.ld -C link-arg=--no-relax -C link-arg=--defsym=__shell_image_size=$$(stat -c %s $(BUILD)/shell.bin) -C link-arg=-Map=$(BUILD)/kernel.map
-	cp $(ROOT)/target/$(TARGET)/release/kernel $@
+$(BUILD)/kernel.elf: $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(LINK_DIR)/kernel.ld $(BUILD)/shell.bin $(BUILD)/kernel.config $(ROOT)/Makefile
+	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features $(KERNEL_FEATURES) --bin kernel -- -C link-arg=-L$(BOARD_DIR) -C link-arg=-T$(LINK_DIR)/kernel.ld -C link-arg=--no-relax -C link-arg=--defsym=__shell_image_size=$$(stat -c %s $(BUILD)/shell.bin) -C link-arg=-Map=$(BUILD)/kernel.map
+	cp $(CARGO_OUT)/$(TARGET)/release/kernel $@
 
 $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 	$(OBJCOPY) -O binary $< $@
 
-$(BUILD)/user.mem: $(BUILD)/shell.bin $(ROOT)/tools/bin_to_mem.py
+$(BUILD)/USER.MEM $(BUILD)/user.mem: $(BUILD)/shell.bin $(ROOT)/tools/bin_to_mem.py
 	python3 $(ROOT)/tools/bin_to_mem.py $< $@
 
-$(BUILD)/kernel.mem: $(BUILD)/kernel.bin $(ROOT)/tools/bin_to_mem.py
+$(BUILD)/KERNEL.MEM $(BUILD)/kernel.mem: $(BUILD)/kernel.bin $(ROOT)/tools/bin_to_mem.py
 	python3 $(ROOT)/tools/bin_to_mem.py $< $@
 
 $(BUILD)/image_layout.h: $(BUILD)/kernel.elf $(BUILD)/kernel.bin $(BUILD)/shell.bin $(ROOT)/tools/boot_config.py
@@ -150,3 +171,8 @@ check:
 	python3 $(ROOT)/tools/generate_tflite_schema.py --check
 	$(CARGO) fmt --manifest-path $(ROOT)/Cargo.toml -- --check
 	$(CARGO) test --offline --manifest-path $(ROOT)/Cargo.toml --tests
+
+.PHONY: smoke-tang138k
+smoke-tang138k: tang138k
+	$(MAKE) -C $(OS)/elf_apps BIN_DIR=$(ROOT)/build/tang138k hello
+	python3 -B $(ROOT)/tools/ae350_boot.py

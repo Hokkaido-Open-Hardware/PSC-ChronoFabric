@@ -51,6 +51,7 @@ $(BUILD)/spi_read.vvp: sim/spi_read_tb.sv ../hardware/rtl/model/SPI_FLASH_MODEL/
 RTL := ../hardware/rtl
 SD := $(RTL)/soc/mmio/PSC_SDCARD/src
 SD_SRC := sim/sd_tb.sv $(RTL)/soc/soc_tang138k_top/PSC_AE350_MMIO.v \
+          $(RTL)/soc/mmio/UART/PSC_RV32IS_UART.v \
           $(SD)/sim_PSC_SDCard.v $(SD)/PSC_SDCard.sv $(SD)/PSC_SDCard_SPI.sv \
           $(RTL)/model/SDCARD_model/sdcard_spi_model.v
 

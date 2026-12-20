@@ -15,7 +15,6 @@ unsafe extern "C" fn _start() -> ! {
 }
 
 unsafe extern "C" fn main() -> ! {
-    // UART2 was initialized by the loader.
     uart::print(format_args!(
         "PSC-ChronoFabric: SD payload running in DDR3\n"
     ));

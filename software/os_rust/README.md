@@ -29,13 +29,61 @@ This is a mixed Rust/C firmware build. It reuses the TJpgDec C decoder,
 runtime libraries, and optionally MicroPython from the existing [C implementation](../os/).
 TFLite parsing, verification, quantization, CPU kernels and accelerator dispatch
 are implemented independently in Rust; no C/C++ TFLite runtime is linked.
-The RV32 build reuses the existing C SBI boot ROM and FAT32 bootloader.
+Tang Nano 20K reuses the C SBI boot ROM and FAT32 bootloader.
+Tang Mega 138K Pro uses the [AE350 XIP loader](../../firmware/README.md).
 RV64 builds a separate Rust MBIOS and Rust FAT32 bootloader with LP64 register
 saves. The TJpgDec and Picolibc sources/libraries must be available in the checkout.
 
 The kernel entry address is `0x00200000`; the user image is linked at virtual
 address `0x00400000` on RV32 or `0x01000000` on RV64. The linker scripts define the memory layout, stack
 regions, and checks against image overlap.
+
+## Tang board SD images
+
+Run these commands from the repository root after installing the [build tools](#build).
+Each target builds and verifies its own kernel and shell. Copy **both files from one row**
+to the root of a FAT32 SD card. Replace the previous pair together.
+
+| Board | Build command | Files under `software/os_rust/` |
+| --- | --- | --- |
+| Tang Nano 20K, CPU_V1 | `make -C software/os_rust tang20k` | `build/tang20k/KERNEL.MEM` and `build/tang20k/USER.MEM` |
+| Tang Mega 138K Pro, AE350 | `make -C software/os_rust tang138k` | `build/tang138k/KERNEL.MEM` and `build/tang138k/USER.MEM` |
+
+The board names also work with `BOARD=tang20k verify` and `BOARD=tang138k verify`.
+The original `BOARD=psc_one` build keeps its lowercase outputs for existing simulation tools.
+
+### Tang Mega 138K Pro
+
+Use the [GPIO UART and Flash setup](../../firmware/README.md). The same Flash loader
+that boots the DDR3 LED example starts PSC-OS. The SD example under
+`firmware/payload/` is a separate, single-file test. Open the 115200 8N1 terminal
+on A13 TX / B15 RX before reset. Expect `AE350 S-mode`, a progress log for
+`USER.MEM`, then `shell start.` and `PSC_OS>`. Try `hello`, `fat32_ls` and
+`primes 10`. The `exit` command restarts the kernel and reloads the shell.
+
+The XIP loader leaves L1 caches disabled and jumps to physical `0x00200000` in
+M mode. The kernel configures PMP for the 16 MiB DDR3 window and the 64 KiB
+EXTS window at `0xE8000000`, delegates U-mode ECALLs to S mode and maps the
+shell at `0x00400000` using Sv32. DDR3 `0x00120000–0x0017FFFF` remains
+reserved for the PLE. The kernel uses aligned word accesses for PSC peripherals.
+The console polls GPIO UART. Measurements use the cycle counter and assume
+the board's 800 MHz core PLL setting. No performance measurement is implied.
+
+This profile skips the LCD startup sequence and uses CPU copies. It excludes
+CPU_V1 PULP and SynapEngine instructions. Select CPU inference on this board.
+The MicroPython IRQ console and preemptive timer scheduling are not ported.
+Physical board boot, peripheral timing and PLE operation still need hardware validation.
+
+### AE350 boot test
+
+With Unicorn 2.1.4 installed in the active Python environment, run
+`make -C software/os_rust smoke-tang138k`. The test builds the example
+`HELLO.ELF` and a temporary FAT32 disk, executes the XIP code, kernel and user
+shell, and checks console commands, ELF execution and warm restart. The RV32
+emulator runs the guest's Sv32 tables and trap handlers. The harness supplies
+EXTS device responses and ECALL trap entry, and skips the Andes cache-control CSR.
+This test models UART bytes and SD sectors. Use `make -C firmware smoke` for
+the separate RTL test of GPIO UART and SD transfers with the LED payload.
 
 ## Source layout
 
@@ -51,6 +99,7 @@ regions, and checks against image overlap.
 | `src/api/` | User APIs, signal processing, and inference support |
 | `src/elego_robot/` | Robot PWM and IMU support |
 | `src/board/psc_one/` | RV32 MMIO, memory layout, linker scripts and build flags |
+| [`src/board/tang138k/`](src/board/tang138k/) | AE350 M-mode entry, DDR3 reservations, EXTS addresses and cycle counter |
 | `src/board/psc_one_rv64/` | RV64 build/link settings, Sv39, LP64 traps/context, ELF64 and MBIOS |
 | `link/` | Compatibility wrappers for the board linker scripts |
 | `assets/` | Boot logo and font data |
@@ -74,7 +123,7 @@ the wrapper that applies patches through Git.
 
 ```sh
 rustup target add riscv32im-unknown-none-elf
-make -C PSC-ONE/software/os_rust
+make -C software/os_rust
 ```
 
 Cargo builds run in offline mode. Rust artifacts are placed in `target/`,
@@ -89,7 +138,7 @@ inside this directory.
 | `build/kernel.mem`, `build/user.mem` | Hexadecimal memory images |
 | `build/kernel.map`, `build/user.map` | Linker maps |
 
-`BOARD=psc_one` is the supported RV32 profile. MMIO bases and the user ABI
+`BOARD=psc_one` is the default RV32 simulation profile. MMIO bases and the user ABI
 are defined in `src/board/psc_one/config.rs`; `memory.ld`, `kernel.ld`, and
 `user.ld` own the linked layout, and `board.mk` owns the toolchain flags.
 `CPU_VERSION=rv64` selects `BOARD=psc_one_rv64` automatically; an explicit
@@ -167,7 +216,7 @@ do not require a MicroPython compilation.
 
 The boot flow is the same as the C PSC-OS SD configuration:
 
-1. The RV32 C loader or RV64 Rust loader loads `KERNEL.MEM` from FAT32.
+1. The board loader reads `KERNEL.MEM` from FAT32.
 2. The kernel calls `create_process_from_sd()`, reads `USER.MEM` from SD into
    newly allocated contiguous process pages, and maps them at the board's user VA.
 3. A warm restart restores kernel data, clears BSS, resets the allocator and
@@ -177,8 +226,7 @@ There is no fixed physical USER.MEM staging address or preloaded-image contract.
 `USER.MEM deferred to kernel` is the expected bootloader message. The kernel then
 prints `KERNEL: reading USER.MEM from SD into process pages` and confirms the load.
 
-The normal `make` / `make verify` generates all four MEM files under the selected
-board output directory shown above.
+The PSC-ONE profiles also produce the two boot ROM images. The AE350 uses SPI Flash for this stage.
 On CPU_V1, use `fabric_run hogehoge` in the Rust shell to run
 `HOGEHOGE.ELF` from the FAT32 root directory. The command uses the foreground ELF
 loader and returns to the shell on exit. The RV32 loader accepts ELF files up to

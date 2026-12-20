@@ -142,6 +142,9 @@ pub unsafe fn handle_syscall(f: &mut TrapFrame) {
         return;
     }
     match f.a3 {
+        #[cfg(feature = "ae350")]
+        SYS_MP_CONSOLE => f.a0 = u32::MAX,
+        #[cfg(not(feature = "ae350"))]
         SYS_MP_CONSOLE => f.a0 = super::console::control(f.a0, f.a1 as i32) as u32,
         SYS_PUTCHAR => crate::common::putchar(f.a0 as u8),
         SYS_GETCHAR => f.a0 = super::kernel::uart_getchar() as u32,

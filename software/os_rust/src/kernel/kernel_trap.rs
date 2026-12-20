@@ -112,8 +112,9 @@ pub unsafe extern "C" fn machine_trap_entry() -> ! {
 
 /// Distinguish shared timer IRQs from supervisor ECALL services before scheduling.
 unsafe extern "C" fn handle_machine_trap(c: &mut MachineContext) {
-    use crate::drivers::{timer_api::*, timer_measure::*};
+    #[cfg(not(feature = "ae350"))]
     if c.mcause == 0x80000007 {
+        use crate::drivers::{timer_api::*, timer_measure::*};
         super::console::irq();
         let mask = TIMER_ST_IRQ_PENDING | TIMER_ST_IRQ_ENABLE;
         if timer_get_status() & mask != mask {

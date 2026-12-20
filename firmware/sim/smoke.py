@@ -1,4 +1,4 @@
-"""Run the built SPI image on Unicorn RV32 with the PSC EXTS and SD RTL."""
+"""Run the SPI image on Unicorn RV32 with the PSC EXTS, GPIO UART and SD RTL."""
 from contextlib import contextmanager
 from pathlib import Path
 import subprocess
@@ -18,7 +18,7 @@ ENTRY = 0x00200000
 BANNER = b"PSC-ChronoFabric: SD payload running in DDR3"
 
 
-def run(sd, flash, code, bad_crc=0):
+def run(sd, flash, code, capture, bad_crc=0):
     cpu = Uc(UC_ARCH_RISCV, UC_MODE_RISCV32)
     pages = []
 
@@ -45,7 +45,6 @@ def run(sd, flash, code, bad_crc=0):
 
     uart = bytearray()
     leds = []
-    init = []
     reads = []
     words = lba = edges = card_reads = 0
 
@@ -66,7 +65,11 @@ def run(sd, flash, code, bad_crc=0):
             if BANNER in uart:
                 uc.emu_stop()
             return
-        if offset == 0x6004:
+        if offset == 0:
+            uart.append(value)
+            if b"bootloader panic" in uart and value == 10:
+                uc.emu_stop()
+        elif offset == 0x6004:
             lba = value
         elif offset == 0x6008 and value == 2:
             reads.append(lba)
@@ -84,24 +87,19 @@ def run(sd, flash, code, bad_crc=0):
             data ^= 1 << 16
         return data
 
-    def tx(uc, offset, size, value, _):
-        assert size == 4
-        if len(init) < 5:
-            init.append((offset, value))
-        else:
-            assert offset == 0x20
-            uart.append(value)
-            if b"bootloader panic" in uart and value == 10:
-                uc.emu_stop()
-
-    def status(uc, offset, size, _):
-        assert offset == 0x34 and size == 4
-        return 0x20
-
     cpu.mmio_map(0xe8000000, 65536, read, None, write, None)
-    cpu.mmio_map(0xf0300000, 4096, status, None, tx, None)
     cpu.emu_start(XIP, 0, count=30_000_000)
-    assert init == [(0x2c, 128), (0x20, 27), (0x24, 0), (0x2c, 3), (0x28, 7)], init
+    # Drain the last frame, then compare MMIO writes with the actual 8N1 stream.
+    for _ in range(2048):
+        status = transfer(8)
+        if not status & 0x11:
+            break
+    else:
+        raise AssertionError("GPIO UART TX timeout")
+    assert uart.startswith(b"PSC-ChronoFabric / Tang Mega 138K / AE350\r\n"), uart
+    assert capture.read_bytes() == uart, (capture.read_bytes(), uart)
+    # With RX unread, the loopback must retain the first byte until read.
+    assert status & 2 and transfer(4) == uart[0] and not transfer(8) & 2
     assert edges > 0 and card_reads == len(reads), (edges, card_reads, reads, uart)
     assert leds and leds[0] == 1, uart
     assert uart.count(b"CRC NG") == bad_crc, uart
@@ -113,7 +111,8 @@ def run(sd, flash, code, bad_crc=0):
         assert b"JUMP TO 00200000" in uart and BANNER in uart and leds == [1, 1], uart
         payload = (ROOT / "payload/build/payload.bin").read_bytes()
         assert cpu.mem_read(ENTRY, len(payload)) == payload
-    print(f"PASS: SPI pages={pages}, {bad_crc} CRC errors, SD reads={reads}, SD SCK edges={edges}, LEDs={leds}")
+    print(f"PASS: SPI pages={pages}, {bad_crc} CRC errors, SD reads={reads}, SD SCK edges={edges}, "
+          f"GPIO UART={len(uart)} bytes, LEDs={leds}")
 
 
 @contextmanager
@@ -146,7 +145,7 @@ def main():
         with simulator(["vvp", ROOT / "build/spi_read.vvp"], tmp) as flash:
             for failures in (0, 2, 3):
                 with simulator([ROOT / "build/sd/Vsd_tb"], tmp) as sd:
-                    run(sd, flash, code, failures)
+                    run(sd, flash, code, Path(tmp) / "gpio_uart.bin", failures)
 
 
 if __name__ == "__main__":

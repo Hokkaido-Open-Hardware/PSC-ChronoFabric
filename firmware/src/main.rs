@@ -34,7 +34,6 @@ pub mod common {
 #[cfg(not(test))]
 unsafe extern "C" fn main() -> ! {
     common::mmio_w32(board::LED_BASE, 1);
-    uart::init();
     s_print!("PSC-ChronoFabric / Tang Mega 138K / AE350\n");
     bootloader_fat32::bootloader_main()
 }

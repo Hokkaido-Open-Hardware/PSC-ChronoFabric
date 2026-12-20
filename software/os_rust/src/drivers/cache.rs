@@ -1,5 +1,12 @@
 //! Cache maintenance for SDRAM shared with DMA or the PLE.
 
+#[cfg(feature = "ae350")]
+unsafe fn maintain(_: *const u8, _: usize) {
+    // Both L1 caches remain off. The PLE uses its own reserved DDR3 region.
+    core::arch::asm!("fence iorw, iorw");
+}
+
+#[cfg(not(feature = "ae350"))]
 unsafe fn maintain(sync_addr: *const u8, command: usize) {
     core::arch::asm!(
         "fence rw, rw",

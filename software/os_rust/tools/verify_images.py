@@ -8,10 +8,11 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--build", type=Path, default=root / "build")
-parser.add_argument("--board", choices=["psc_one", "psc_one_rv64"], default="psc_one")
+parser.add_argument("--board", choices=["psc_one", "psc_one_rv64", "tang20k", "tang138k"], default="psc_one")
 parser.add_argument("--micropython", choices=["0", "1"], default="0")
 args = parser.parse_args()
 build = args.build
+ae350 = args.board == "tang138k"
 rv64 = args.board == "psc_one_rv64"
 xlen = 64 if rv64 else 32
 user_base = 0x1000000 if rv64 else 0x400000
@@ -23,6 +24,8 @@ for name, binary, address in (
     ("kernel", "kernel.bin", 0x200000),
     ("user", "shell.bin", user_base),
 ):
+    if ae350 and name in ("bootrom", "bootloader_fat32"):
+        continue  # XIP firmware has a separate build and tests.
     elf = build / f"{name}.elf"
     header = subprocess.check_output(["riscv64-unknown-elf-readelf", "-h", str(elf)], text=True)
     entry = int(re.search(r"Entry point address:\s*(0x[0-9a-fA-F]+)", header)[1], 16)
@@ -32,17 +35,25 @@ for name, binary, address in (
     assert not undefined.strip(), undefined
     data = (build / binary).read_bytes()
     expected = data + bytes((-len(data)) % 4)
-    lines = (build / f"{name}.mem").read_text().splitlines()
+    mem = f"{name}.mem"
+    if args.board in ("tang20k", "tang138k") and name in ("kernel", "user"):
+        mem = mem.upper()
+    lines = (build / mem).read_text().splitlines()
+    if ae350:
+        code = subprocess.check_output(["riscv64-unknown-elf-objdump", "-d", str(elf)], text=True)
+        assert not re.search(r"\bcsr\w+\s+[^\n]*0x7[c-f][0-9a-f]\b", code), name
+        assert not re.search(r"^\s*[0-9a-f]+:\s+[0-9a-f]{6}(?:7b|fb)\s", code, re.M), name
     assert all(re.fullmatch(r"[0-9a-f]{8}", line) for line in lines)
     decoded = b"".join(int(line, 16).to_bytes(4, "little") for line in lines)
     assert decoded == expected, f"{name}.mem does not match the binary"
     print(f"PASS {name}: entry={entry:#010x}, {len(lines)} words, no undefined symbols")
 
-loader = (build / "bootloader_fat32.bin").read_bytes()
-assert len(loader) <= 4500 * 4
-assert (build / "bootrom.bin").stat().st_size <= 128 * 4
-assert b"USER.MEM deferred to kernel" in loader, "use the standard C OS FAT32 kernel loader"
-assert b"USER.MEM loaded addr=" not in loader, "fixed USER.MEM loader is obsolete"
+if not ae350:
+    loader = (build / "bootloader_fat32.bin").read_bytes()
+    assert len(loader) <= 4500 * 4
+    assert (build / "bootrom.bin").stat().st_size <= 128 * 4
+    assert b"USER.MEM deferred to kernel" in loader, "use the standard C OS FAT32 kernel loader"
+    assert b"USER.MEM loaded addr=" not in loader, "fixed USER.MEM loader is obsolete"
 
 symbols = subprocess.check_output(["riscv64-unknown-elf-nm", str(build / "user.elf")], text=True)
 mp_symbols = ("psc_micropython_run", "fat32_read", "call_sd_read_buf_api",
@@ -77,9 +88,12 @@ def address(name):
     return int(match[1], 16)
 assert address("__arena_start") == 0x40000
 assert address("__arena_end") == 0x100000
-assert address("__model_low") == 0x140000
+if ae350:
+    assert address("__ple_ram_start") == 0x120000
+    assert address("__ple_ram_end") == 0x180000
+assert address("__model_low") == (0x180000 if ae350 else 0x140000)
 assert address("__model_low_end") == 0x200000
-assert address("__model_high") == 0x4c0000
+assert address("__model_high") == (0x480000 if ae350 else 0x4c0000)
 assert address("__model_high_end") == 0x800000
 size = (build / "shell.bin").stat().st_size
 start = address("__free_ram")
@@ -90,7 +104,7 @@ assert end - start >= ((size + 4095) & ~4095) + 128 * 1024 + page_table_reserve
 assert "_binary_shell_bin_start" not in kernel_symbols
 assert "__user_image_start" not in kernel_symbols
 assert "BootSd" in kernel_symbols, "kernel must read USER.MEM from SD"
-assert "kernel_warm_boot" in kernel_symbols
+assert ("enter_supervisor" if ae350 else "kernel_warm_boot") in kernel_symbols
 from boot_config import generate
 generate(build)
 print("PASS SD loader/warm restart symbols and contiguous page-pool budget (static checks)")
