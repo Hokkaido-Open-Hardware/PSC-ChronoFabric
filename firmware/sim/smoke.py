@@ -1,0 +1,153 @@
+"""Run the built SPI image on Unicorn RV32 with the PSC EXTS and SD RTL."""
+from contextlib import contextmanager
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from unicorn import Uc, UC_ARCH_RISCV, UC_MODE_RISCV32, UC_HOOK_CODE, UC_PROT_READ, UC_PROT_EXEC
+from unicorn import UC_HOOK_MEM_FETCH_UNMAPPED, UC_HOOK_MEM_READ_UNMAPPED
+from unicorn.riscv_const import UC_RISCV_REG_PC
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parent / "hardware/sim/python_tool"))
+import make_sdcard
+
+XIP = 0x80000000
+ENTRY = 0x00200000
+BANNER = b"PSC-ChronoFabric: SD payload running in DDR3"
+
+
+def run(sd, flash, code, bad_crc=0):
+    cpu = Uc(UC_ARCH_RISCV, UC_MODE_RISCV32)
+    pages = []
+
+    def fetch(uc, access, address, size, value, _):
+        page = address & ~4095
+        offset = page - XIP
+        if not 0 <= offset < len(code):
+            return False
+        print(f"{page:08x}", file=flash.stdin, flush=True)
+        data = bytes.fromhex(flash.stdout.readline())
+        assert data == code[offset:offset + 4096].ljust(4096, b"\xff"), hex(page)
+        uc.mem_map(page, 4096, UC_PROT_READ | UC_PROT_EXEC)
+        uc.mem_write(page, data)
+        pages.append(hex(page))
+        return True
+
+    cpu.hook_add(UC_HOOK_MEM_FETCH_UNMAPPED | UC_HOOK_MEM_READ_UNMAPPED, fetch)
+    cpu.mem_map(0x10000, 0x10000)
+    cpu.mem_map(ENTRY, 0x200000)
+    # Unicorn has no Andes mcache_ctl. Model this one CSR as caches off.
+    cache_off = XIP + code.index(bytes.fromhex("73 f0 a1 7c"))
+    cpu.hook_add(UC_HOOK_CODE, lambda uc, pc, size, _: uc.reg_write(UC_RISCV_REG_PC, pc + 4),
+                 begin=cache_off, end=cache_off)
+
+    uart = bytearray()
+    leds = []
+    init = []
+    reads = []
+    words = lba = edges = card_reads = 0
+
+    def transfer(offset, write=False, value=0):
+        nonlocal edges, card_reads
+        address = 0xe8000000 + offset
+        print(f"{int(write)} {address:08x} {value:08x}", file=sd.stdin, flush=True)
+        line = sd.stdout.readline()
+        data, clocks, count = line.split()
+        edges, card_reads = int(clocks), int(count)
+        return int(data, 16)
+
+    def write(uc, offset, size, value, _):
+        nonlocal lba, words
+        assert size == 4
+        if offset == 0x4000:
+            leds.append(value)
+            if BANNER in uart:
+                uc.emu_stop()
+            return
+        if offset == 0x6004:
+            lba = value
+        elif offset == 0x6008 and value == 2:
+            reads.append(lba)
+            words = 0
+        transfer(offset, True, value)
+
+    def read(uc, offset, size, _):
+        nonlocal words
+        assert size == 4
+        data = transfer(offset)
+        if offset == 0x6000:
+            words += 1
+        elif offset == 0x6008 and words == 128 and len(reads) <= bad_crc:
+            # Corrupt only the CRC field returned to software after draining the FIFO.
+            data ^= 1 << 16
+        return data
+
+    def tx(uc, offset, size, value, _):
+        assert size == 4
+        if len(init) < 5:
+            init.append((offset, value))
+        else:
+            assert offset == 0x20
+            uart.append(value)
+            if b"bootloader panic" in uart and value == 10:
+                uc.emu_stop()
+
+    def status(uc, offset, size, _):
+        assert offset == 0x34 and size == 4
+        return 0x20
+
+    cpu.mmio_map(0xe8000000, 65536, read, None, write, None)
+    cpu.mmio_map(0xf0300000, 4096, status, None, tx, None)
+    cpu.emu_start(XIP, 0, count=30_000_000)
+    assert init == [(0x2c, 128), (0x20, 27), (0x24, 0), (0x2c, 3), (0x28, 7)], init
+    assert edges > 0 and card_reads == len(reads), (edges, card_reads, reads, uart)
+    assert leds and leds[0] == 1, uart
+    assert uart.count(b"CRC NG") == bad_crc, uart
+    if bad_crc == 3:
+        assert reads == [0, 0, 0] and b"CRC FAILED" in uart and leds[-1] == 63, uart
+        assert b"JUMP TO" not in uart
+    else:
+        assert reads[:bad_crc + 1] == [0] * (bad_crc + 1)
+        assert b"JUMP TO 00200000" in uart and BANNER in uart and leds == [1, 1], uart
+        payload = (ROOT / "payload/build/payload.bin").read_bytes()
+        assert cpu.mem_read(ENTRY, len(payload)) == payload
+    print(f"PASS: SPI pages={pages}, {bad_crc} CRC errors, SD reads={reads}, SD SCK edges={edges}, LEDs={leds}")
+
+
+@contextmanager
+def simulator(command, cwd):
+    with subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as process:
+        try:
+            yield process
+        finally:
+            process.stdin.close()
+            try:
+                status = process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                raise
+        if status:
+            raise subprocess.CalledProcessError(status, command)
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Smoke tests require Python assertions")
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as tmp:
+        path = Path(tmp) / "sdcard/sdcard.img"
+        data = (ROOT / "payload/build/KERNEL.MEM").read_bytes()
+        make_sdcard.build(path, [data], [b"KERNEL  MEM"])
+        make_sdcard.export_hex(path)
+        code = (ROOT / "build/ae350_fw.bin").read_bytes()
+        (Path(tmp) / "flash.hex").write_text("@600000\n" + code.hex("\n") + "\n")
+        with simulator(["vvp", ROOT / "build/spi_read.vvp"], tmp) as flash:
+            for failures in (0, 2, 3):
+                with simulator([ROOT / "build/sd/Vsd_tb"], tmp) as sd:
+                    run(sd, flash, code, failures)
+
+
+if __name__ == "__main__":
+    main()

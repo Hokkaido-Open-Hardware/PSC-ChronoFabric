@@ -64,7 +64,7 @@ SIM_BUILD        ?= sim_build
 simulate_I2C:
 	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (I2C test)"
 	@echo EXTRA_ARGS=$(EXTRA_ARGS)
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	@mkdir -p ./wave
 	COCOTB_TEST_MODULES=cocotb_tb.mmio.psc_rv32_i2c \
 	TOPLEVEL=$(I2C_TOP) TOPLEVEL_LANG=verilog \

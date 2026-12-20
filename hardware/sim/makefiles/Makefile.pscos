@@ -597,7 +597,7 @@ endif # RTL / GATE / TIMING
 # target above remains the PSC-OS baseline regression test.
 
 simulate_PSCOS_MULTITASK:
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	$(MAKE) -C ../../software/os MODE=sim ./build/bootrom.mem
 	$(MAKE) -C ../../software/os MODE=sim KCPPFLAGS="-DBSS_CLEAR_OFF=1 -DPSC_OS_DUMMY_TEST=1" kernel_mem
 	$(MAKE) -C ../../software/os MODE=sim ./build/user.mem
@@ -625,7 +625,7 @@ simulate_PSCOS_MULTITASK:
 
 # UART LOG MODE
 simulate_PSCOS_MULTITASK_LOG:
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	$(MAKE) -C ../../software/os MODE=sim ./build/bootrom.mem
 	$(MAKE) -C ../../software/os MODE=sim KCPPFLAGS="-DBSS_CLEAR_OFF=1 -DPSC_OS_DUMMY_TEST=1" kernel_mem
 	$(MAKE) -C ../../software/os MODE=sim ./build/user.mem

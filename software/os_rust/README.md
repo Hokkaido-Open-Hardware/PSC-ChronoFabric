@@ -43,7 +43,8 @@ regions, and checks against image overlap.
 | --- | --- |
 | `src/bin/` | Kernel and user firmware entry points |
 | `src/kernel/` | Kernel services, traps, memory management, and process support |
-| `src/boot/` | Boot and FAT32 loading support |
+| [`../../firmware/src/`](../../firmware/) | Shared FAT32 reader and SD loader, exposed as `psc_os::boot` |
+| `src/boot/` | MBIOS, legacy loader, OS entry and LCD boot logo decoder |
 | `src/shell/` | Command shell, ELF commands, and MicroPython integration |
 | `src/fs/` | FAT32 filesystem and streaming reads |
 | `src/drivers/` | PSC-ONE peripheral drivers |

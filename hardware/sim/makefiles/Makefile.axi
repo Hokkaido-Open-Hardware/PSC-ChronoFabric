@@ -62,7 +62,7 @@ SRC_BRIDGE = \
 # sdram_32bit_to_128bit_axi_bridge test
 simulate_32bit_to_128bit_axi_bridge:
 	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (sdram_32bit_to_128bit_axi_bridge test)"
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	COCOTB_TEST_MODULES=cocotb_tb.axi.bridge_test \
 	TOPLEVEL=sdram_32bit_to_128bit_axi_bridge TOPLEVEL_LANG=verilog \
 	SIM=$(SIM) \
@@ -74,7 +74,7 @@ simulate_32bit_to_128bit_axi_bridge:
 # PSC_RV32_CacheAXI test
 simulate_PSC_RV32_CacheAXI:
 	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_RV32_CacheAXI test)"
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	COCOTB_TEST_MODULES=cocotb_tb.axi.PSC_RV32_CacheAXI_test \
 	TOPLEVEL=PSC_RV32_CacheAXI TOPLEVEL_LANG=verilog \
 	SIM=$(SIM) \

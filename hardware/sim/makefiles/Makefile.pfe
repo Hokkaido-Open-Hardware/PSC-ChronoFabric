@@ -56,7 +56,7 @@ SRC_FPE = \
 simulate_PSC_PFE:
 	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_ONE_PFE test)"
 	@echo EXTRA_ARGS=$(EXTRA_ARGS)
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	@mkdir -p ./wave
 	COCOTB_TEST_MODULES=cocotb_tb.pfe.pfe_test \
 	TOPLEVEL=PSC_PFE TOPLEVEL_LANG=verilog \

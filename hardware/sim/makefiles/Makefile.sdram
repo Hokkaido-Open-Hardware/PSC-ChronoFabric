@@ -65,7 +65,7 @@ simulate_SDRAM:
 	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_SDRAM_CONTROLLER test)"
 	@echo EXTRA_ARGS=$(EXTRA_ARGS)
 	@echo "TOP_COMPILE_ARGS=$(TOP_COMPILE_ARGS)"
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	@mkdir -p ./wave
 	# clean already forces a rebuild/run. Avoid the recursive sim target,
 	# which re-exports COMPILE_ARGS and appends Icarus cmds.f a second time.

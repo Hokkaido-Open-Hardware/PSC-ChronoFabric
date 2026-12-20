@@ -695,7 +695,7 @@ simulate_PSC_ONE_RUST:
 		head -n 4096 "$$mem_file" > $$tmp; \
 		cp $$tmp ./mem/test_program.mem; \
 		rm -f $$tmp; \
-		$(MAKE) clean; \
+		$(MAKE) -f makefiles/Makefile clean; \
 		COCOTB_TEST_MODULES=cocotb_tb.cpu.$(RUST_COCOTB_MODULE) \
 		TEST_NAME=$$name \
 		PSC_LOGFILE=$$run_log \

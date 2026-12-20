@@ -1,5 +1,9 @@
-//! boot/bootloader_fat32.c: CRC-checked SD boot into the supervisor kernel.
+//! CRC-checked SD boot. The entry point inherits the caller's privilege mode.
 use crate::{common::*, drivers::sdcard_api::sd_crc16, fs::fat32::BlockDevice};
+// A full sector at the initial SPI clock can require more than 50,000
+// consecutive EXTS status reads. Match the PSC SD driver polling budget.
+const READ_POLL_LIMIT: u32 = 100_000;
+
 pub struct BootSd;
 impl BootSd {
     /// Flush the FIFO, trigger card initialization, and bound the busy wait.
@@ -8,7 +12,7 @@ impl BootSd {
         delay(100);
         mmio_w32(crate::board::SD_BASE + 0x8, 1);
         delay(100);
-        let mut timeout = 50000;
+        let mut timeout = 50_000;
         while mmio_r32(crate::board::SD_BASE + 0x8) & 2 != 0 {
             delay(100);
             timeout -= 1;
@@ -23,7 +27,7 @@ impl BootSd {
 
     /// Wait for a boot-controller status transition with a finite polling limit.
     unsafe fn wait(mask: u32, set: bool) -> Result<(), i32> {
-        let mut timeout = 50000;
+        let mut timeout = READ_POLL_LIMIT;
         while (mmio_r32(crate::board::SD_BASE + 0x8) & mask != 0) == set {
             timeout -= 1;
             if timeout == 0 {
@@ -82,7 +86,7 @@ impl BlockDevice for BootSd {
 }
 
 #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
-/// Load CRC-verified KERNEL.MEM words, then jump to the supervisor entry address.
+/// Load KERNEL.MEM in the current mode (AE350 machine or PSC supervisor).
 pub unsafe extern "C" fn bootloader_main() -> ! {
     crate::s_print!("bootloader FAT32 start\n");
     let mut dev = BootSd::init().expect("SD init failed");
@@ -92,8 +96,16 @@ pub unsafe extern "C" fn bootloader_main() -> ! {
         crate::board::KERNEL_BASE as *mut u32,
         ((crate::board::KERNEL_LIMIT - crate::board::KERNEL_BASE) / 4) as usize,
     );
-    fs
+    let words = fs
         .load_mem_file_bounded(&mut dev, "KERNEL.MEM", dst)
         .expect("KERNEL.MEM load failed");
-    core::arch::asm!("fence rw, rw","fence.i","jr {entry}",entry=in(reg) crate::board::KERNEL_BASE,options(noreturn));
+    assert!(words != 0, "empty KERNEL.MEM");
+    crate::s_print!("kernel words={:08x}\n", words);
+    crate::s_print!("USER.MEM deferred to kernel\n");
+    crate::s_print!("JUMP TO {:08x}\n", crate::board::KERNEL_BASE);
+    core::arch::asm!(
+        "fence iorw, iorw", "fence.i", "jr {entry}",
+        entry = in(reg) crate::board::KERNEL_BASE,
+        in("a0") 0, in("a1") 0, options(noreturn)
+    );
 }

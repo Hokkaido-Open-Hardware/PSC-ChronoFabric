@@ -1,8 +1,10 @@
+#[path = "../../../../firmware/src/boot_fat32.rs"]
 pub mod boot_fat32;
 pub mod boot_logo;
 pub mod bootloader;
 #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
 pub mod bootloader_entry;
+#[path = "../../../../firmware/src/bootloader_fat32.rs"]
 pub mod bootloader_fat32;
 pub mod mbios;
 #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]

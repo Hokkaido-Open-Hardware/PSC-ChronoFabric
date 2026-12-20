@@ -62,7 +62,7 @@ SIM_BUILD        ?= sim_build
 simulate_MMU:
 	@echo "[SIM] MODE=$(MODE), SIM=$(SIM) (PSC_RV32 MMU test)"
 	@echo EXTRA_ARGS=$(EXTRA_ARGS)
-	$(MAKE) clean
+	$(MAKE) -f makefiles/Makefile clean
 	@mkdir -p ./wave
 	COCOTB_TEST_MODULES=cocotb_tb.cpu.RV32_mmu_test \
 	TOPLEVEL=$(MMU_TOP) TOPLEVEL_LANG=verilog \

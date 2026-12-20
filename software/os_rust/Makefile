@@ -33,7 +33,8 @@ ifeq ($(MICROPYTHON),1)
 MP_DEPS := $(MP_LIB) $(MP_PRINTF)
 MP_LINK_FLAGS := $(foreach file,$(MP_DEPS),-C link-arg=$(file))
 endif
-RUST_SOURCES := $(shell rg --files $(ROOT)/src $(ROOT)/assets)
+BOOT_DIR := $(abspath $(ROOT)/../../firmware/src)
+RUST_SOURCES := $(shell rg --files $(ROOT)/src $(ROOT)/assets) $(wildcard $(BOOT_DIR)/boot*.rs)
 CFLAGS := $(ARCH) -Os -ffreestanding -fno-stack-protector -ffunction-sections -fdata-sections --sysroot=/usr/lib/picolibc/riscv64-unknown-elf
 .PHONY: all check verify micropython config FORCE bios lib check-target print-config
 
