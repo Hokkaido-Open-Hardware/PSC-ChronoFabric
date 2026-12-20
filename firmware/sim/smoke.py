@@ -5,9 +5,9 @@ import subprocess
 import sys
 import tempfile
 
-from unicorn import Uc, UC_ARCH_RISCV, UC_MODE_RISCV32, UC_HOOK_CODE, UC_PROT_READ, UC_PROT_EXEC
+from unicorn import Uc, UC_ARCH_RISCV, UC_MODE_RISCV32, UC_PROT_READ, UC_PROT_EXEC
 from unicorn import UC_HOOK_MEM_FETCH_UNMAPPED, UC_HOOK_MEM_READ_UNMAPPED
-from unicorn.riscv_const import UC_RISCV_REG_PC
+from ae350_cache import model_mcache_ctl
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent / "hardware/sim/python_tool"))
@@ -38,10 +38,9 @@ def run(sd, flash, code, capture, bad_crc=0):
     cpu.hook_add(UC_HOOK_MEM_FETCH_UNMAPPED | UC_HOOK_MEM_READ_UNMAPPED, fetch)
     cpu.mem_map(0x10000, 0x10000)
     cpu.mem_map(ENTRY, 0x200000)
-    # Unicorn has no Andes mcache_ctl. Model this one CSR as caches off.
-    cache_off = XIP + code.index(bytes.fromhex("73 f0 a1 7c"))
-    cpu.hook_add(UC_HOOK_CODE, lambda uc, pc, size, _: uc.reg_write(UC_RISCV_REG_PC, pc + 4),
-                 begin=cache_off, end=cache_off)
+    # Synthetic values exercise each enable bit and preservation of bit 11.
+    initial = {0: 0x801, 2: 0x802, 3: 0x803}[bad_crc]
+    model_mcache_ctl(cpu, XIP, code, initial)
 
     uart = bytearray()
     leds = []
@@ -97,6 +96,9 @@ def run(sd, flash, code, capture, bad_crc=0):
     else:
         raise AssertionError("GPIO UART TX timeout")
     assert uart.startswith(b"PSC-ChronoFabric / Tang Mega 138K / AE350\r\n"), uart
+    assert (f"mcache_ctl before clear=0x{initial:08x} IC_EN={initial & 1} "
+            f"DC_EN={(initial >> 1) & 1}\r\n").encode() in uart, uart
+    assert b"mcache_ctl after clear=0x00000800 IC_EN=0 DC_EN=0\r\n" in uart, uart
     assert capture.read_bytes() == uart, (capture.read_bytes(), uart)
     # With RX unread, the loopback must retain the first byte until read.
     assert status & 2 and transfer(4) == uart[0] and not transfer(8) & 2

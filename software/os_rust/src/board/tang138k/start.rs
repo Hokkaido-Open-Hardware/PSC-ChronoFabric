@@ -1,5 +1,5 @@
 //! The SPI loader jumps to DDR3 in M mode, with both L1 caches disabled.
-//! Keep the PSC-OS supervisor kernel and its user ECALL ABI unchanged.
+//! Enable only instruction caching once the executable image is in DDR3.
 use crate::kernel::{
     kernel::kernel_main, kernel_process::MACHINE_STACK, kernel_trap::machine_trap_entry,
 };
@@ -13,6 +13,17 @@ pub unsafe extern "C" fn boot() -> ! {
         "j {enter}",
         enter = sym enter_supervisor,
     );
+}
+
+// M-mode, before kernel_main initializes BSS. The console uses polled MMIO.
+// Return the original a0 so warm restarts still restore the saved data image.
+extern "C" fn report_cache(warm: u32, ctl: u32) -> u32 {
+    crate::s_print!(
+        "mcache_ctl before S-mode=0x{ctl:08x} IC_EN={} DC_EN={}\n",
+        ctl & 1,
+        (ctl >> 1) & 1
+    );
+    warm
 }
 
 #[unsafe(naked)]
@@ -35,7 +46,16 @@ pub unsafe extern "C" fn enter_supervisor(_warm: u32) -> ! {
         "csrw sscratch, zero",
         "li t0, 1", "csrw mcounteren, t0", "csrw scounteren, t0",
         "li t0, 0x800", "csrw mstatus, t0",
-        "la t0, {main}", "csrw mepc, t0", "mret",
+        "la t0, {main}", "csrw mepc, t0",
+        // The loader already fenced its DDR3 writes. Synchronize instruction
+        // fetch again with IC_EN set, on both cold boot and warm restart.
+        "csrci 0x7ca, 2", // DC_EN = 0
+        "csrsi 0x7ca, 1", // IC_EN = 1, preserve all other fields
+        "fence.i",
+        "csrr a1, 0x7ca",
+        "call {report}",
+        "mret",
+        report = sym report_cache,
         stack = sym MACHINE_STACK,
         trap = sym machine_trap_entry,
         main = sym kernel_main,

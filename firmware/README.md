@@ -93,6 +93,8 @@ AE350 内蔵 UART2（U15/V14）は起動ログに使用しません。旧版か�
 
 ```text
 PSC-ChronoFabric / Tang Mega 138K / AE350
+mcache_ctl before clear=0x00000000 IC_EN=0 DC_EN=0
+mcache_ctl after clear=0x00000000 IC_EN=0 DC_EN=0
 bootloader FAT32 start
 USER.MEM deferred to kernel
 JUMP TO 00200000
@@ -100,6 +102,25 @@ PSC-ChronoFabric: SD payload running in DDR3
 ```
 
 成功後、サンプルは LED の点灯位置を順に変えます。`SD INIT TIMEOUT` や `SD READ TIMEOUT` は SD の応答待ち、`CRC FAILED` は 3 回連続の CRC 不一致を示します。読み込みに失敗するとローダーは LED に `0x3F` を書き、panic メッセージを出して停止します。CRC16 は転送エラーの検出用です。信頼できるイメージを使用してください。
+
+### AE350 の L1 キャッシュ診断
+
+上の CSR 値は表示例です。SPI Flash の診断版ローダーはコールドブート時に M モードで `mcache_ctl`（CSR `0x7CA`）を読みます。`before clear` と `after clear` は、既存の `csrci 0x7ca, 3` の直前と直後の値です。スタックと RAM の準備後、SD 初期化前に両方を出力します。SD 上の OS の更新だけでは診断は追加されません。
+
+[Gowin MUG1029 表 6-1〜6-3](https://www.gowinsemi.com/upload/database_doc/2688/document/67dd35b63d214.pdf#page=51) では I/D は各 32 KiB で、bit 0 が IC_EN、bit 1 が DC_EN、初期値はいずれも 0 です。上位ビットが立っていても、下位 2 ビットが 0 なら両方とも無効です。
+
+**PSC-OS への移行**　ローダーは DDR3 に実行コードを展開する間、両キャッシュを無効に保ちます。展開後に `fence iorw, iorw` と `fence.i` を実行して M モードで `0x00200000` にジャンプします。Tang 138K 版 PSC-OS の [enter_supervisor](../software/os_rust/src/board/tang138k/start.rs) は D-Cache を無効に保ち、I-Cache だけを有効にします。`fence.i` の後に CSR を読み戻し、`mret` の直前に次のように表示します。
+
+```text
+mcache_ctl before S-mode=0x00000001 IC_EN=1 DC_EN=0
+PSC-OS Rust / Tang Mega 138K / AE350 S-mode
+```
+
+この表示は SD 上の `KERNEL.MEM` が出力します。シェルの `exit` による再起動でも表示されます。先頭のローダーの `after clear` が両方 0 でも正常です。LED サンプルは S モードに移行しません。
+
+**DDR3 属性**　[DDR ブリッジ](../hardware/rtl/soc/soc_tang138k_top/PSC_AE350_DDR.v) の有効範囲は `0x00000000–0x00FFFFFF` です。PMP はここに RWX、EXTS の `0xE8000000–0xE800FFFF` に RW を許可します。ローダーとカーネルに PMA の明示設定はなく、[Sv32 のマッピング](../software/os_rust/src/kernel/kernel_process.rs) にもキャッシュ属性の指定はありません。[PMP の権限と PMA のキャッシュ可否](https://docs.riscv.org/reference/isa/v20240411/priv/machine.html) は別の情報です。これらの設定と UART の値だけでは、AE350 内部の領域別のキャッシュ可否は確定できません。
+
+**PLE と DMA**　[予約 DDR3](../software/os_rust/src/board/tang138k/memory.ld) の `0x00120000–0x0017FFFF` は通常のプロセス領域から除外しています。[SYS_PLE](../software/os_rust/src/drivers/ple.rs) はカーネルが EXTS の `0xE800B000` 経由で命令と入出力を転送します。PLE はユーザーバッファを直接読み書きしません。CPU と PLE の専用キャッシュ間に自動の整合機構はありません。直接共有する場合は [PLE 側の書き戻しと無効化](../hardware/rtl/soc/soc_tang138k_top/README.md#ae350からのple制御)（`+0x104`）と CPU 側の同期が別々に必要です。[AE350 のキャッシュ保守関数](../software/os_rust/src/drivers/cache.rs) は現在 `fence iorw, iorw` のみで、D-Cache の書き戻しや無効化は行いません。
 
 ## シミュレーションの再実行と検証範囲
 
@@ -117,7 +138,7 @@ make -C firmware smoke
 | 区間 | 実際に検証する内容 |
 | --- | --- |
 | SPI Flash | [テスト用 SPI マスター](sim/spi_read_tb.sv) が [W25Q64 モデル](../hardware/rtl/model/SPI_FLASH_MODEL/W25Q64.sv) に READ（`0x03`）を発行し、MISO から受けた 4 KiB ごとのデータをバイナリと照合します。 |
-| 命令実行 | Unicorn RV32 が読み出したページを XIP アドレスに配置して実行します。Andes 固有のキャッシュ制御 CSR は無効化済みと仮定します。 |
+| 命令実行 | Unicorn RV32 が読み出したページを XIP アドレスに配置して実行します。[CSR のモデル](sim/ae350_cache.py) でクリア前後の値を与え、UART の各ビット表示と上位ビットの保持を検査します。 |
 | SD 読み出し | [sd_tb.sv](sim/sd_tb.sv) が EXTS アクセスを発行し、`PSC_AE350_MMIO`、`PSC_SDCard`、`PSC_SDCard_SPI` と SD カードモデルを動かします。SPI バイパスを禁止し、SCK の遷移とカードの読み出し回数を確認します。 |
 | GPIO UART | EXTS 経由で [PSC_RV32IS_UART](../hardware/rtl/soc/mmio/UART/PSC_RV32IS_UART.v) を駆動します。TX 波形を 115200 bps、8N1 で復号し、全バイトを送信レジスタへの書き込みと比較します。テストベンチ内で TX を RX に接続し、最初の受信バイトと受信フラグを検査します。 |
 | 制御移行 | エミュレータ上の DDR3 領域と元のペイロードを比較し、起動ログと LED への書き込みを確認します。 |

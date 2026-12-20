@@ -9,8 +9,10 @@ unsafe extern "C" fn _start() -> ! {
         "csrw mie, zero",
         "la t0, 4f",
         "csrw mtvec, t0",
-        // Keep both L1 caches disabled during the cold load into executable DDR.
+        // Pass both snapshots to main. The RAM setup below only uses t0-t3.
+        "csrr a0, 0x7ca",
         "csrci 0x7ca, 3", // Andes mcache_ctl.IC_EN, DC_EN
+        "csrr a1, 0x7ca",
         "la gp, __global_pointer$",
         "la sp, _stack_top",
         "la t0, __data_load",

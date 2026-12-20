@@ -61,8 +61,12 @@ on A13 TX / B15 RX before reset. Expect `AE350 S-mode`, a progress log for
 `USER.MEM`, then `shell start.` and `PSC_OS>`. Try `hello`, `fat32_ls` and
 `primes 10`. The `exit` command restarts the kernel and reloads the shell.
 
-The XIP loader leaves L1 caches disabled and jumps to physical `0x00200000` in
-M mode. The kernel configures PMP for the 16 MiB DDR3 window and the 64 KiB
+The XIP loader keeps both caches off while copying the kernel to DDR3,
+executes a data fence and `fence.i`, then jumps to physical `0x00200000` in
+M mode. On cold boot and warm restart the kernel enables only the I-cache,
+executes `fence.i` and reports the readback of `mcache_ctl` before `mret`.
+Check for `IC_EN=1 DC_EN=0` on the `before S-mode` line. Other bits may vary.
+The kernel configures PMP for the 16 MiB DDR3 window and the 64 KiB
 EXTS window at `0xE8000000`, delegates U-mode ECALLs to S mode and maps the
 shell at `0x00400000` using Sv32. DDR3 `0x00120000–0x0017FFFF` remains
 reserved for the PLE. The kernel uses aligned word accesses for PSC peripherals.
@@ -81,7 +85,9 @@ With Unicorn 2.1.4 installed in the active Python environment, run
 `HELLO.ELF` and a temporary FAT32 disk, executes the XIP code, kernel and user
 shell, and checks console commands, ELF execution and warm restart. The RV32
 emulator runs the guest's Sv32 tables and trap handlers. The harness supplies
-EXTS device responses and ECALL trap entry, and skips the Andes cache-control CSR.
+EXTS device responses and ECALL trap entry. It models the Andes cache-control
+CSR in the loader and kernel, checking the UART reports across both boots.
+Cache fills, DDR3 timing and the performance impact require hardware validation.
 This test models UART bytes and SD sectors. Use `make -C firmware smoke` for
 the separate RTL test of GPIO UART and SD transfers with the LED payload.
 

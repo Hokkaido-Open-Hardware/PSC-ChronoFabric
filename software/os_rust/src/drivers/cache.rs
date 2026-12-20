@@ -2,7 +2,7 @@
 
 #[cfg(feature = "ae350")]
 unsafe fn maintain(_: *const u8, _: usize) {
-    // Both L1 caches remain off. The PLE uses its own reserved DDR3 region.
+    // D-cache remains off. The PLE uses its own reserved DDR3 region.
     core::arch::asm!("fence iorw, iorw");
 }
 

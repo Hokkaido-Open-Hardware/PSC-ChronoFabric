@@ -53,7 +53,7 @@ pub unsafe fn map_page(root: *mut u32, va: u32, pa: u32, flags: u32) {
 
 /// Write back the data cache before invalidating stale instruction-cache contents.
 pub unsafe fn sync_user_code() {
-    // The AE350 loader leaves L1 disabled. PSC-ONE cache CSRs do not exist there.
+    // AE350 runs with I-cache only. There are no dirty D-cache lines to publish.
     #[cfg(feature = "ae350")]
     asm!("fence rw, rw", "fence.i");
     #[cfg(not(feature = "ae350"))]

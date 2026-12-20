@@ -32,9 +32,16 @@ pub mod common {
 }
 
 #[cfg(not(test))]
-unsafe extern "C" fn main() -> ! {
+unsafe extern "C" fn main(cache_before: u32, cache_after: u32) -> ! {
     common::mmio_w32(board::LED_BASE, 1);
     s_print!("PSC-ChronoFabric / Tang Mega 138K / AE350\n");
+    for (stage, value) in [("before", cache_before), ("after", cache_after)] {
+        s_print!(
+            "mcache_ctl {stage} clear=0x{value:08x} IC_EN={} DC_EN={}\n",
+            value & 1,
+            (value >> 1) & 1
+        );
+    }
     bootloader_fat32::bootloader_main()
 }
 
