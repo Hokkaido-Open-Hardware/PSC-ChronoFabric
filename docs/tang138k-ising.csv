@@ -1,0 +1,13 @@
+matrix,active_pe,sweeps,status,coupling,code_rows,install_us,half_sweeps,min_us,mean_us,max_us,sweeps_per_s,start_to_done_ms,initial,best,final
+4x4,8,512,PASS,default,376,2883.46,1024,538.72,539.767421875,541.42,926.324894,558.1212,-2,-20,-20
+4x4,8,512,PASS,programmed,376,2883.46,1024,538.72,539.7637109375,541.42,926.331263,558.11636,-2,-24,-24
+4x4,1,512,program/state capacity exceeded,,,,,,,,,,,,
+3x5,8,32,PASS,default,363,2784.4,64,517.8,518.811875,520.26,963.74047,34.76146,-4,-16,-16
+3x5,8,32,PASS,programmed,363,2784.4,64,517.72,518.8115625,520.1,963.74105,34.75978,0,-20,-20
+3x5,1,32,program/state capacity exceeded,,,,,,,,,,,,
+1x1,8,8,PASS,default,56,435.3,16,73.5,73.51875,73.66,6800.986143,1.3968,0,0,0
+1x1,8,8,PASS,programmed,56,435.3,16,73.5,73.54875,73.72,6798.21207,1.39738,-1,-1,-1
+1x1,1,8,PASS,default,245,1854.56,16,267.82,267.9925,268.26,1865.723854,5.0918,0,0,0
+1x1,1,8,PASS,programmed,245,1854.56,16,267.88,268.03125,268.32,1865.454121,5.0922,-1,-1,-1
+8x8,8,512,program/state capacity exceeded,,,,,,,,,,,,
+8x8,1,512,program/state capacity exceeded,,,,,,,,,,,,

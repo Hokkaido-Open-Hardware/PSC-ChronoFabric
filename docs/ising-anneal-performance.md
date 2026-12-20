@@ -1,5 +1,11 @@
 # 2次元 Ising 焼きなまし回路の性能評価
 
+## Tang Mega 138K の DDR3 版
+
+チップ RTL で 4×4 の全 2,122 tick を照合した。PLE 80 MHz、AHB モデル 50 MHz、有効 8 PE の混合結合は **539.767 µs/半スイープ**、開始と一時停止を含む 512 スイープは **558.121 ms**。強磁性は 558.116 ms。全展開の 8×8 は容量超過。[行列別の結果と再実行](tang138k-sv-performance.md#ising-焼きなまし) · [冷却試験 CSV](tang138k-ising.csv)
+
+## CPU_V1 と SDRAM 版の測定
+
 提示された `ising_anneal_matrix` を SV2Rust の評価対象に追加した。既定の 4×4・混合結合では、CPU_V1 RTL シミュレーションで **CPU 単体の平均 25,510.068 クロック/半スイープが、PLE 8 PE で 6,071.475 クロック/半スイープ**になり、処理速度が **4.20 倍**になった。CPU クロックを 1 GHz と仮定すると、開始と途中の一時停止を含む 512 スイープは **26.375 ms から 6.278 ms**になった。 [評価対象 RTL](../user_rtl/ising_anneal_matrix/ising_anneal_matrix.sv) · [ベンチマーク](../SV2Rust/ple/benchmark/ising.py)
 
 ## 測定条件

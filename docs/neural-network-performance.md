@@ -1,5 +1,11 @@
 # PSC-ChronoFabric のニューラルネット性能
 
+## Tang Mega 138K の DDR3 版
+
+80 MHz の PLE 8 PE、50 MHz の AHB バスモデルによるチップ RTL シミュレーション。連続入力の定常 960 tick で全出力が有効となり、小型は **24.209 µs/tick（41,306 推論/秒）**、大型の既定構成は **370.280 µs/tick（2,701 推論/秒）**。小型の 1 PE は 45.9565 µs/tick、大型は 1 PE の容量を超えた。[測定条件と SNN](tang138k-sv-performance.md) · [連続入力の CSV](tang138k-extra.csv)
+
+## CPU_V1 と SDRAM 版の測定
+
 膜電位と発火を更新する LIF リングの結果は、専用の評価ページに掲載した。 [10 万ニューロンの SNN のストリーミング実行](snn-streaming-performance.md) · [従来のタイル処理](spiking-neural-network-performance.md)
 
 現行ツリーで CPU_V1 単体と SDRAM 版 PLE 8 PE を再測定し、下表の小型版と大型版3構成の平均クロック数を再現した。小型版は各 4,096 tick、大型版は各 1,024 tick で参照出力と一致した。README のチップシミュレーションでは大型版の AUTO が 8 PE を選択し、CPU 強制版とともに GPIO 経由の全 64 tick が Icarus の参照出力と一致した。 [今回の測定結果](readme-sv-regression.md#全結合ニューラルネットワーク) · [測定 JSON](../report/ple8_simulation/readme-rerun/dedicated.json)

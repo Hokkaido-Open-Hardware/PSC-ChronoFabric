@@ -10,7 +10,7 @@
 
 現行の SDRAM 版 PLE は **1,024 命令行、各 512 ワードの状態バンク 2 面**を持ちます。1 命令行には搭載 PE 数と同じ数の 64 ビットスロットがあります。Tang Nano 20K 向けの既定容量は **I-Cache 8 KiB、D-Cache 4 KiB、PLE 専用キャッシュ 8 KiB** です。8 PE のチップシミュレーションでは、合計 64 KiB の PLE 専用キャッシュを PE ごとのバンクに分けます。PLE と CPU のキャッシュは共通の AXI ブリッジから SDRAM にアクセスします。 [ボードトップの RTL](hardware/rtl/tang20k/top/PSC_ONE_Chip.v) · [SDRAM の構成](docs/evaluation.md#ple-sdram)
 
-Tang Mega 138K 向けには、8 PE と 64 KiB の専用キャッシュを使う DDR3 版があります。**10 万ニューロンの SNN を平均 21.71 ms で更新**しました。PLE を 80 MHz としたチップの RTL シミュレーション結果です。[性能評価と測定条件](docs/tang138k-snn-bottleneck.md)
+Tang Mega 138K 向けの DDR3 版は 8 PE と 64 KiB の専用キャッシュを使います。チップの RTL シミュレーションでは、**大型の全結合ネットで毎秒約 2,701 推論、10 万ニューロンの SNN で 1 ステップ 21.712 ms、4×4 の Ising 焼きなましで 512 スイープ 558.121 ms** でした。[回路別の性能と計測区間](docs/tang138k-sv-performance.md)
 
 ## 2. 開発の背景と目的
 
@@ -50,9 +50,29 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 
 ## 6. 性能評価と実機動作実績
 
-### Tang Mega 138K の SNN と一般 SV
+### Tang Mega 138K の一般 SV・ニューラルネット・Ising
 
-10 万ニューロンのスパイキングニューラルネットワーク（SNN）を、同じ汎用 VLIW 命令列と入力で 3 ステップ実行しました。各 PE が別の 32 ニューロンのタイルを担当し、8 タイルを並列に更新します。
+2026 年 12 月 20 日に Tang 138K のチップ RTL を再評価しました。**PLE 80 MHz、AE350 側の AHB バスモデル 50 MHz、DDR3 機能モデル**を使い、初期化を除いて入出力と完了確認を計時しています。AE350 の命令実行と OS は含みません。以下はシミュレーション結果で、実機性能は未測定です。
+
+| 対象 | 有効 8 PE での結果 | 計測した処理 |
+|---|---:|---|
+| カウンター | 7.602 µs/tick | 毎回カウント |
+| 画像処理 | 95.170 µs/tick | 4 画素が有効なら約 42,030 画素/秒 |
+| モーター制御 | 116.212 µs/tick | 4 軸同時更新、1 PE 比 5.40 倍 |
+| 小型ネット 2 → 4 → 2 | 24.209 µs/tick | 連続入力で約 41,306 推論/秒 |
+| 大型ネット 2 → 16 → 64 → 16 → 2 | 370.280 µs/tick | 連続入力で約 2,701 推論/秒 |
+| SNN 10 万ニューロン | 21.712 ms/ステップ | 全状態を毎回回収すると 24.339 ms |
+| Ising 4×4・混合結合 | 539.767 µs/半スイープ | 開始・一時停止を含む 512 スイープは 558.121 ms |
+
+- 一般 SV は **48 条件中 45 条件**で元の SV と全 74,664 出力語が一致しました。1 PE と比較できた 22 条件中 19 条件で高速化し、速度比の中央値は **1.84 倍**でした。大型ネットの 1 PE は容量超過、除算回路の 1・8 PE は命令未対応です。除算回路は CPU_V1 を 1 GHz と仮定した別試験で 64 tick が一致しました。
+- **Ising** は 4×4 の全 2,122 tick が一致し、混合結合と強磁性でそれぞれ基底エネルギー −20、−24 に達しました。8×8 の全展開は容量超過です。別途、256×256 の最初の 1 スイープをタイルに分けて測ると、MMIO 転送と PLE 実行の合計は **1,114.125 ms** でした。ホスト側の近傍収集と集計を除く値です。
+- `user_rtl/` の 35 本のうち 30 本が回路、5 本がテストベンチです。SPI 単体は 8 PE で 27.608 µs/tick でした。RV32I は初期化構文が未対応で、SD カード制御回路全体は容量を超えました。この 2 本は単体試験で照合し、Tang 138K の処理時間は未測定です。
+
+[全回路の表・測定条件・再実行手順](docs/tang138k-sv-performance.md) · [管理対象の全 158 本の分類](docs/tang138k-sources.csv) · [追加 SV](docs/tang138k-extra.csv) · [SD カードと SPI](docs/tang138k-sd.csv) · [Ising 冷却試験](docs/tang138k-ising.csv) · [Ising タイル](docs/tang138k-ising-tiles.csv)
+
+#### SNN の改善前後の比較
+
+10 万ニューロンのスパイキングニューラルネットワーク（SNN）を、同じ汎用 VLIW 命令列と入力で 3 ステップ実行しました。改善後の DDR3 版では、各 PE が別の 32 ニューロンのタイルを担当し、8 タイルを並列に更新します。
 
 | RTL シミュレーション（8 PE） | 平均 PLE クロック／ステップ | 改善前 DDR3 版に対する処理速度（同一周波数） |
 |---|---:|---:|
@@ -61,9 +81,9 @@ PLE で独立した演算を並列に進めると、1 tick にかかる時間を
 | **DDR3 版・改善後** | **1,736,533** | **18.64 倍** |
 
 - PLE が実行中の期間で比較すると、改善後の DDR3 版は旧 SDRAM 版の **1.57 倍** の処理速度です。旧 SDRAM 版の CPU 側の計測区間は平均 2,732,657 クロックです。
-- DDR3 版の入力設定から完了応答までは、PLE 80 MHz、AHB バスモデル 50 MHz で **21.71 ms／ステップ（46.06 Hz）** です。全状態を毎回読み戻すと **24.34 ms／ステップ** でした。初期化は含みません。規模や発火分布を変えた 21 条件で延べ 2,622,560 個の状態が参照結果と一致しました。
-- **Tang Mega 138K の配置配線後の FMAX は 80.235 MHz** でした。PLE を含む `clk_x1` は 80 MHz 制約でセットアップ・ホールド違反ともに 0 件です。デバイス全体ではセットアップ 70 件、ホールド 100 件の違反が残ります。実機での SNN 動作は未確認です。[Gowin の配置配線結果](docs/tang138k-snn-profile/gowin.csv)
-- 一般 SV は 48 条件中 45 条件で全出力が一致しました。平均実行時間は 39 条件で短縮、6 条件で同じでした。除算命令の未対応と容量上限により 3 条件は実行できませんでした。
+- DDR3 版の入力設定から完了応答までは、PLE 80 MHz、AHB バスモデル 50 MHz で **21.712 ms／ステップ（46.06 Hz）** です。全状態を毎回読み戻すと **24.339 ms／ステップ** でした。初期化は含みません。規模や発火分布を変えた 21 条件で延べ 2,622,560 個の状態が参照結果と一致しました。
+- **過去の配置配線記録**では、Tang Mega 138K の `clk_x1` の FMAX は 80.235 MHz でした。今回の評価には合成・配置配線の結果を追加していません。PLE を含む `clk_x1` は 80 MHz 制約でセットアップ・ホールド違反ともに 0 件です。デバイス全体ではセットアップ 70 件、ホールド 100 件の違反が残ります。実機での SNN 動作は未確認です。[Gowin の配置配線結果](docs/tang138k-snn-profile/gowin.csv)
+- 同じ有効 PE 数で改善前の DDR3 版と比較すると、一般 SV の平均実行時間は 39 条件で短縮、6 条件で同じでした。
 
 [原因・実行波形・対策・再実行手順](docs/tang138k-snn-bottleneck.md) · [SNN 全条件](docs/tang138k-snn-profile/after-snn.csv) · [一般 SV 全条件](docs/tang138k-snn-profile/after-sv.csv)
 
@@ -111,6 +131,8 @@ Tang Nano 20K 向けの構成は、CPU_V1 と 1 PE の SDRAM 版 PLE、8 KiB の
 ### 測定結果
 
 #### 汎用タイル実行による Ising 回路の性能
+
+以下は CPU_V1 と SDRAM 版の測定です。Tang 138K の DDR3 版では汎用タイル DMA を無効にしています。[Tang 138K のタイル計測](docs/tang138k-sv-performance.md#ising-のタイル実行)
 
 自律 DMA の再測定では、256×256 の 1 スイープが CPU_V1 単体 **81,853,572**、CPU 管理型 PLE 8 PE **65,556,178**、自律 DMA 8 PE **15,918,762 クロック**でした。全方式で位相 A を完了してから位相 B を開始し、エネルギーとスピン数の集計を含めました。 [7 サイズの再測定表](docs/ple8-simulation-performance.md#イジングモデル)
 
@@ -231,6 +253,19 @@ fabric_run: exit 0
 
 ### 手元で試す
 
+#### Tang Mega 138K のチップシミュレーション
+
+リポジトリ直下から一般 SV を測り、同じ実行ファイルで Ising と SNN も評価できます。[連続推論、追加回路、CSV の照合を含む手順](docs/tang138k-sv-performance.md#再実行)
+
+```sh
+mkdir -p tmp
+work=$(mktemp -d "$PWD/tmp/tang138k.XXXXXXXX")
+python3 -B SV2Rust/ple/benchmark/tang138k.py --work "$work/sv" --csv "$work/sv.csv" --jobs 8
+exe=$(sed -n 's/^BENCH_EXE=//p' "$work/sv/build.log")
+python3 -B SV2Rust/ple/benchmark/tang138k_ising.py --work "$work/ising" --exe "$exe"
+python3 -B user_rtl/spiking_neural_network/evaluate_tang138k.py --work "$work/snn" --exe "$exe" --jobs 8
+```
+
 <a name="systemverilog回路をcpu_v1で実行する"></a>
 
 #### SystemVerilog のカウンターを CPU_V1 で照合する
@@ -291,5 +326,6 @@ make -f Makefile.psc_fpga elf_FPGA SV_FILE=alu APP_NAME=ALU CPU_CLOCK_HZ=6000000
 | CPU、メモリ、周辺回路の構成 | [CPU_V1](hardware/rtl/soc/cpu_v1/README.md) · [SDRAM 版 PLE](docs/evaluation.md#ple-sdram) |
 | OS のビルドとアプリの実行 | [Rust 版 PSC-OS](software/os_rust/README.md) · [C 版 PSC-OS](software/os/README.md) |
 | 変換できる回路と検証方法 | [回路例](user_rtl/) · [SV2Rust ガイド](SV2Rust/README.md) |
-| 回路ごとの性能 | [CPU・PE 自動選択](docs/sv2rust-auto-performance.md) · [全結合ニューラルネット](docs/neural-network-performance.md) · [Tang138K の SNN](docs/tang138k-snn-bottleneck.md) · [旧 SDRAM 版の SNN](docs/snn-streaming-performance.md) · [Ising 焼きなまし](docs/ising-anneal-performance.md) · [Ising のタイル実行](docs/ising-tile-performance.md) · [自律タイルDMAと4回路の比較](docs/tile-dma-performance.md) · [バンク化キャッシュ](docs/ple-banked-cache-performance.md) · [評価結果の一覧](docs/evaluation.md) · [ホスト上での比較](SV2Rust/practical/README.md) |
+| Tang Mega 138K の回路別性能 | [一般 SV・全結合ネット・SNN・Ising](docs/tang138k-sv-performance.md) · [SNN の改善前後](docs/tang138k-snn-bottleneck.md) |
+| CPU_V1 と SDRAM 版などの性能 | [CPU・PE 自動選択](docs/sv2rust-auto-performance.md) · [全結合ニューラルネット](docs/neural-network-performance.md) · [旧 SDRAM 版の SNN](docs/snn-streaming-performance.md) · [Ising 焼きなまし](docs/ising-anneal-performance.md) · [Ising のタイル実行](docs/ising-tile-performance.md) · [自律タイルDMAと4回路の比較](docs/tile-dma-performance.md) · [バンク化キャッシュ](docs/ple-banked-cache-performance.md) · [評価結果の一覧](docs/evaluation.md) · [ホスト上での比較](SV2Rust/practical/README.md) |
 | README 掲載の SV テストの再実行 | [PLE 8 PE の再実行結果・測定データ・コマンド](docs/readme-sv-regression.md) |

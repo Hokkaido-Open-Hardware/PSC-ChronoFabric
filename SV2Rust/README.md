@@ -1,5 +1,7 @@
 # SV2Rust
 
+[Tang Mega 138K の測定と再実行手順](../docs/tang138k-sv-performance.md)では、AE350 側のバスモデルから DDR3 版 PLE を駆動する。一般 SV は `ple/benchmark/tang138k.py`、連続推論などは同じスクリプトの `--extra`、Ising は `ple/benchmark/tang138k_ising.py` を使う。CPU_V1 と SDRAM 版の AUTO プロファイルはこの測定には使わない。
+
 ## 既存環境と実装方針
 
 既存の [V1コア](../hardware/rtl/soc/cpu_v1/src/PSC_RV32_core.sv) はRV32Iと整数乗除算に対応する。[CPU単体シミュレータ](../hardware/sim/makefiles/Makefile.cpu.core) はV1を選択でき、[CoreMarkのコア単体テスト](../hardware/sim/cocotb_tb/coremark/coremark_cpucore_test.py) は命令バーストとデータポートにメモリを接続する。[Rust OSのボード設定](../software/os_rust/src/board/psc_one/board.mk) と同じ `riscv32im-unknown-none-elf` を採用した。性能測定ではV1本体とコミット信号を直接使用し、ベアメタルの小さいファームウェアをRAMにロードする。

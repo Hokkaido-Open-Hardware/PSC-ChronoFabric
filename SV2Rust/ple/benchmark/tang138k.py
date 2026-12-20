@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+import json
 import os
 import re
 import statistics
@@ -24,6 +25,10 @@ CASES = ('counter', 'alu', 'benchmark', 'comb', 'edge_detector', 'fsm', 'half_ad
          'parallel_counter', 'random_logic', 'sequence_fsm', 'shift_register',
          'neural_network', 'stream_signature', 'sha256', 'benchmark_880',
          'image_processor_full', 'motor_control_soc', 'neural_network_large')
+PRACTICAL = ('uart', 'spi', 'fifo', 'cpu')
+SD_CASES = ('PSC_SDCard_SPI', 'PSC_SDCard')
+EXTRA = ('neural_network_full', 'neural_network_large_full', 'snn_dma_tile',
+         'tile_life', 'wide_arithmetic', *PRACTICAL)
 
 
 def sha_vectors():
@@ -43,18 +48,69 @@ def sha_vectors():
     return rows, digests
 
 
+def prepare_sd(directory, name):
+    """Use the practical benchmark frontend for the unmodified SD sources."""
+    from run import convert
+    files = [source_file(name)]
+    if name == 'PSC_SDCard':
+        files.append(source_file('PSC_SDCard_SPI'))
+    with (directory / 'design.v').open('w') as out:
+        subprocess.run(['sv2v', '-E', 'Assert', '-E', 'SeverityTask', '--top='+name, *files],
+                       stdout=out, check=True)
+    base = convert(directory, name)
+    netlist = json.loads((directory / 'net.json').read_text())['modules'][name]
+    rows = []
+    for i in range(1024):
+        if name == 'PSC_SDCard_SPI':
+            start = int(i % 200 == 1 and i < 1000)
+            row = dict(reset_n=int(i != 0), sck_fast_mode=1, sck_cs_high=0,
+                       spi_tx_data_valid=start, spi_tx_start=start,
+                       spi_tx_data=0xa5 ^ (i // 200), MISO=(i // 24) & 1)
+        else:
+            row = dict(reset_n=int(i != 0), SD_SELF_TESTMODE=0, cpu_rvalid=0,
+                       cpu_raddr=0, cpu_wvalid=int(i in (4, 8)), cpu_waddr=0x10006008,
+                       cpu_wdata=4 if i == 4 else 1, sd_miso=1)
+        rows.append(row)
+    source = directory / 'sd.sv'
+    source.write_text('\n'.join(p.read_text() for p in files))
+    outputs = reference(directory, source, name, base, rows)
+    expected = [int(v, 16) for row in outputs for v in row]
+    return directory, netlist, base, rows, expected, 64
+
+
 def prepare(work, name):
     directory = work / name
     directory.mkdir()
-    top = {'benchmark_880': 'benchmark', 'image_processor_full': 'image_processor'}.get(name, name)
-    source = source_file(top)
+    if name in SD_CASES:
+        return prepare_sd(directory, name)
+    if name in PRACTICAL:
+        from run import fixture, practical
+        fixture(directory, name, ticks=1024)
+        netlist = json.loads((directory / 'net.json').read_text())['modules'][name]
+        base = Model(netlist)
+        rows = [dict(reset_n=int(i != 0), stim=v)
+                for i, v in enumerate(practical['stimuli'](name)) if i < 1024]
+        expected = []
+        for line in (directory / 'expected-ports.hex').read_text().splitlines():
+            ports = dict(zip(sorted(base.outputs), line.split()))
+            expected.extend(int(ports[k], 16) for k in base.outputs)
+        return directory, netlist, base, rows, expected, 64
+    top = 'benchmark' if name == 'benchmark_880' else name.removesuffix('_full')
+    if name == 'snn_dma_tile':
+        source = directory / 'snn.sv'
+        source.write_text(source_file('spiking_neural_network_ple').read_text() + '\n' +
+                          source_file('dma_tile').read_text())
+    elif name in ('tile_life', 'wide_arithmetic'):
+        source = Path(__file__).resolve().with_name(name + '.sv')
+    else:
+        source = source_file(top)
     params = {'LANES': 880} if name == 'benchmark_880' else {}
     motor = name == 'motor_control_soc'
     if motor:
         top = 'motor_ports'
         source = directory / 'motor_ports.sv'
         source.write_text(motor_control.RTL.read_text() + motor_control.WRAPPER)
-    netlist = elaborate(source, top, params, directory, flatten=motor)
+    netlist = elaborate(source, top, params, directory, flatten=motor or name == 'snn_dma_tile')
     base = Model(netlist)
     warmup = 64
     if name == 'sequence_fsm':
@@ -70,9 +126,16 @@ def prepare(work, name):
         if name == 'image_processor_full':
             for row in rows:
                 row.update(en=1, in_valid=15)
+        elif name in ('neural_network_full', 'neural_network_large_full'):
+            for row in rows:
+                row['in_valid'] = 1
     outputs = reference(directory, source, top, base, rows, params=params)
     if len(outputs) != len(rows) or any(len(o) != len(base.outputs) for o in outputs):
         raise ValueError(f"Incomplete reference for {name}")
+    if name in ('neural_network_full', 'neural_network_large_full'):
+        valid = list(base.outputs).index('out_valid')
+        if not all(int(row[valid], 16) == 1 for row in outputs[warmup:]):
+            raise ValueError(f"Missing inference in {name}")
     if name == 'sha256':
         for pos, expected_digest in digests:
             valid = list(base.outputs).index('digest_valid')
@@ -133,7 +196,7 @@ def write_trace(path, model, rows, expected):
             emit(group + [read(16, 0)])
 
 
-def run(fixture, exe, pe):
+def run(fixture, exe, pe, *, collect_ns=None):
     directory, netlist, base, rows, expected, warmup = fixture
     name = directory.name
     directory = directory / f'pe{pe}'
@@ -159,6 +222,8 @@ def run(fixture, exe, pe):
     mean_ns = statistics.mean(ns)
     if min(busy) <= 0 or not all(t % 20 == 0 for t in ns):
         raise ValueError(f'Invalid clocks for {name}')
+    if collect_ns is not None:
+        collect_ns.extend(ns)
     result = dict(sv_file=name, active_pe=pe, backend='VECTOR' if model.seeds else 'VLIW' if model.lanes else 'scalar',
                   reason='', code_rows=len(model.code)//(model.lanes or 1),
                   verified_ticks=len(rows), verified_output_words=len(expected), warmup=warmup,
@@ -178,7 +243,10 @@ def main():
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--exe', type=Path, help='Existing build_AE350_SV executable')
-    parser.add_argument('--cases', choices=CASES, nargs='+', default=CASES)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--cases', choices=CASES + EXTRA + SD_CASES, nargs='+', default=CASES)
+    group.add_argument('--extra', action='store_const', const=EXTRA, dest='cases',
+                       help='Measure continuous inference, SNN tile and SV2Rust examples')
     args = parser.parse_args()
     csv_path = args.csv.resolve()
     if csv_path.exists():

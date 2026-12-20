@@ -1,5 +1,7 @@
 # Tang138K の AE350 接続
 
+[Tang 138K の回路別性能と再実行手順](../../../../docs/tang138k-sv-performance.md)に、EXTS のバスモデルと 8 PE を使った一般 SV、連続推論、SNN、Ising の測定結果を掲載した。AE350 の命令実行と OS は計時に含まない。
+
 合成トップは `PSC_ONE_138K_Chip`。実機では `RiscV_AE350_SOC_Top` を使用し、SPI Flashから命令を読み出す。AE350用PLLのロックとDDR3の初期化完了後にリセットを解除する。CPU_V1用のBoot ROMによるDDR3へのコピーは実機では行わない。
 
 [参照デモの構成](https://github.com/phoenix367/tang-mega-138K-Pro-demo/blob/95ba44ae596de0530310d3fcf7fd242c1584565b/doc/01-architecture.md)に合わせ、AE350 IPの命令メモリをSPI Flash、データメモリをCustomizedに設定する。Extended AHB Slave、Extended AHB Master、UART2、RTC、外部割り込みを有効にする。EXTMはアイドル固定。PSCのDMA、HDMI、RGBZは既存のDDR3 AXIポートを使用する。

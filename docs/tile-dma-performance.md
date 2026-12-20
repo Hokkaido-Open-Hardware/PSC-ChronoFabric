@@ -102,7 +102,7 @@ Gowin V1.9.12.03、GW2AR-LV18QN88C8/I7、1 PE、PLE専用キャッシュ8 KiBで
 
 DMAの追加で340 LUT、318 FF、3 BSRAMが増えた。リダクションの追加で662 LUT、146 FFが増えた。DMA有効時の単体ラッパーは配置配線が完了し、60 MHzの制約には達しなかった。
 
-現行周辺回路を含むTang Nano 20K SoCの作業コピーでは、従来構成が21,594 Logic、DMA・リダクション付きが23,102 Logicで、どちらもデバイスの上限20,736 Logicを超えた。SoCのFmaxと実機性能は未計測。Tang Mega 138Kの評価ジョブは指示に従い停止した。
+現行周辺回路を含むTang Nano 20K SoCの作業コピーでは、従来構成が21,594 Logic、DMA・リダクション付きが23,102 Logicで、どちらもデバイスの上限20,736 Logicを超えた。SoCのFmaxと実機性能は未計測。当時の Tang Mega 138K の評価は途中で停止した。後日の [Tang 138K の Ising 評価](tang138k-sv-performance.md#ising-のタイル実行)では自律 DMA を無効にし、MMIO と PLE の処理時間を測定した。
 
 ## 検証と回帰
 

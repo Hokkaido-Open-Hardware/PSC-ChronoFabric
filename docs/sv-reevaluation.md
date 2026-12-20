@@ -1,6 +1,8 @@
 # 既存SystemVerilog回路の性能再評価
 
-`user_rtl/` の既存34件を確認し、29件の回路ファイルを再評価した。残る5件は照合や計測に使うテストベンチ。CPU_V1とPLEの値はRTLシミュレーションのクロック数。専用RTLの2回路ではIcarusとVerilatorによるシミュレーションのホスト実行時間を測った。
+[Tang Mega 138K の再評価](tang138k-sv-performance.md)では、一般 SV、全結合ネット、SNN、Ising を DDR3 版で測定した。以下は別構成での過去の測定記録。
+
+当時の `user_rtl/` の34件を確認し、29件の回路ファイルを再評価した。残る5件は照合や計測に使うテストベンチ。CPU_V1とPLEの値はRTLシミュレーションのクロック数。専用RTLの2回路ではIcarusとVerilatorによるシミュレーションのホスト実行時間を測った。
 
 8 PEに絞った再測定結果は[PLE 8 PEのRTLシミュレーション性能](ple8-simulation-performance.md)を参照。
 

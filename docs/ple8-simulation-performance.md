@@ -1,5 +1,7 @@
 # PLE 8 PEのRTLシミュレーション性能
 
+[Tang Mega 138K の再評価](tang138k-sv-performance.md)では、一般 SV、全結合ネット、SNN、Ising を DDR3 版で測定した。以下は別構成での過去の測定記録。
+
 CPU_V1とSDRAM PLEの8 PE構成をVerilator 5.050で測定した。イジングの256×256は自律DMAで **15,918,762クロック／スイープ**。同じ測定のCPU管理型PLE比 **4.12倍**、CPU_V1単体比 **5.14倍**だった。10万ニューロンのSNNでは、既存ラインストリーミングが **2,732,657クロック／ステップ**、汎用自律DMAが **4,151,261クロック／ステップ**だった。
 
 README掲載のコマンドと回路別評価を再実行した結果には、全結合ニューラルネットの構成別の測定を含む。 [README掲載SystemVerilogの再実行](readme-sv-regression.md)

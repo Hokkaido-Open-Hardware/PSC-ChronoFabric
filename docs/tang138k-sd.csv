@@ -1,0 +1,5 @@
+sv_file,active_pe,backend,reason,code_rows,verified_ticks,verified_output_words,warmup,measured_ticks,install_us,first_us,mean_us,min_us,max_us,ticks_per_second,mean_ahb_cycles,mean_ple_busy_cycles,mean_fetch_cycles,ple_busy_pct,axi_line_reads,axi_line_writes
+PSC_SDCard_SPI,8,VLIW,,26,1024,5120,64,960,211.66,52.72,27.607937,27.6,27.76,36221.467105,1380.396875,1787.636458,698.636458,80.938519,5760,0
+PSC_SDCard_SPI,1,VLIW,,136,1024,5120,64,960,1037.18,186.16,102.798646,102.38,103.5,9727.754601,5139.932292,7802.663542,3577.514583,94.877995,24960,960
+PSC_SDCard,8,unsupported,program/state capacity exceeded,,,,,,,,,,,,,,,,,
+PSC_SDCard,1,unsupported,program/state capacity exceeded,,,,,,,,,,,,,,,,,
