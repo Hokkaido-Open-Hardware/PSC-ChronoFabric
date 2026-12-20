@@ -190,10 +190,11 @@ module PSC_AE350_PLE_temp #(
     // All lanes share one pipelined word port. Grant the lowest pending
     // lane first so the highest lane wins on coincident stores. One-hot
     // selection keeps a single 32-bit bus between the PEs and TEMP.
-    reg [PE_COUNT-1:0] queued, grant, issued, done;
+    reg [PE_COUNT-1:0] queued, grant, issued, returning, done;
     wire [PE_COUNT-1:0] pending = {PE_COUNT{resident}} & local_req & ~queued;
     wire [PE_COUNT-1:0] first = pending & (~pending + 1'b1);
     reg [6:0] selected, index;
+    reg [2:0] read_bank;
     reg [31:0] data, payload, operand;
     wire [255:0] bank_data;
     always @* begin
@@ -209,16 +210,20 @@ module PSC_AE350_PLE_temp #(
             queued <= 0;
             grant <= 0;
             issued <= 0;
+            returning <= 0;
             done <= 0;
         end else begin
             queued <= (queued | first) & ~done;
             grant <= first;
             issued <= grant;
-            done <= issued;
+            returning <= issued;
+            done <= returning;
         end
         index <= selected;
         payload <= data;
-        operand <= bank_data[index[2:0]*32 +: 32];
+        // Carry the bank and lane tags through the synchronous RAM read.
+        read_bank <= index[2:0];
+        operand <= bank_data[read_bank*32 +: 32];
     end
 
     assign lane_done = c_ack | done;
@@ -228,14 +233,20 @@ module PSC_AE350_PLE_temp #(
         assign lane_rdata[32*i +: 32] = done[i] ? operand : c_data[32*i +: 32];
     end
 
-    // Retain a complete line port for filling and draining all 16 rows.
+    // Keep TEMP in synchronous block RAM, off the asynchronous RAM16SDP4
+    // read path. Prime row zero on release and advance only on a cache ack.
+    // During backpressure the address and all eight words stay together.
+    wire [3:0] read_row = saving ? row + {3'd0,c_ready} :
+                          release_req ? 4'd0 : index[6:3];
     for (genvar b=0; b<8; b++) begin : banks
-        reg [31:0] words [0:15];
+        (* ram_style = "block", syn_ramstyle = "block_ram" *) reg [31:0] words [0:15];
+        reg [31:0] q;
         always @(posedge clock) begin
             if (loading && c_ready) words[row] <= rline[32*b +: 32];
             else if (lane_write && |issued && index[2:0] == b) words[index[6:3]] <= payload;
+            else q <= words[read_row];
         end
-        assign bank_data[32*b +: 32] = words[saving ? row : index[6:3]];
+        assign bank_data[32*b +: 32] = q;
     end
     assign bank_line = bank_data;
 endmodule

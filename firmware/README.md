@@ -109,10 +109,10 @@ PSC-ChronoFabric: SD payload running in DDR3
 
 [Gowin MUG1029 表 6-1〜6-3](https://www.gowinsemi.com/upload/database_doc/2688/document/67dd35b63d214.pdf#page=51) では I/D は各 32 KiB で、bit 0 が IC_EN、bit 1 が DC_EN、初期値はいずれも 0 です。上位ビットが立っていても、下位 2 ビットが 0 なら両方とも無効です。
 
-**PSC-OS への移行**　ローダーは DDR3 に実行コードを展開する間、両キャッシュを無効に保ちます。展開後に `fence iorw, iorw` と `fence.i` を実行して M モードで `0x00200000` にジャンプします。Tang 138K 版 PSC-OS の [enter_supervisor](../software/os_rust/src/board/tang138k/start.rs) は D-Cache を無効に保ち、I-Cache だけを有効にします。`fence.i` の後に CSR を読み戻し、`mret` の直前に次のように表示します。
+**PSC-OS への移行**　ローダーは DDR3 に実行コードを展開する間、両キャッシュを無効に保ちます。展開後に `fence iorw, iorw` と `fence.i` を実行して M モードで `0x00200000` にジャンプします。Tang 138K 版 PSC-OS の [enter_supervisor](../software/os_rust/src/board/tang138k/start.rs) は `csrsi 0x7ca, 3` で I-Cache と D-Cache を有効にします。`fence.i` の後に CSR を読み戻し、`mret` の直前に次のように表示します。
 
 ```text
-mcache_ctl before S-mode=0x00000001 IC_EN=1 DC_EN=0
+mcache_ctl before S-mode=0x00000003 IC_EN=1 DC_EN=1
 PSC-OS Rust / Tang Mega 138K / AE350 S-mode
 ```
 

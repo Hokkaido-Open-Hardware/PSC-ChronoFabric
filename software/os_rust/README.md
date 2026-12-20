@@ -63,9 +63,11 @@ on A13 TX / B15 RX before reset. Expect `AE350 S-mode`, a progress log for
 
 The XIP loader keeps both caches off while copying the kernel to DDR3,
 executes a data fence and `fence.i`, then jumps to physical `0x00200000` in
-M mode. On cold boot and warm restart the kernel enables only the I-cache,
+M mode. On cold boot and warm restart the kernel enables both L1 caches,
 executes `fence.i` and reports the readback of `mcache_ctl` before `mret`.
-Check for `IC_EN=1 DC_EN=0` on the `before S-mode` line. Other bits may vary.
+Check for `IC_EN=1 DC_EN=1` on the `before S-mode` line. Other bits may vary.
+The kernel uses the same hart for loading and executing programs. The cache
+CSR model does not simulate cache lines or verify EXTS memory attributes.
 The kernel configures PMP for the 16 MiB DDR3 window and the 64 KiB
 EXTS window at `0xE8000000`, delegates U-mode ECALLs to S mode and maps the
 shell at `0x00400000` using Sv32. DDR3 `0x00120000–0x0017FFFF` remains

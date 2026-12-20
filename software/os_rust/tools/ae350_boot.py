@@ -58,22 +58,20 @@ def model_kernel_cache(cpu, ctl):
     # Unicorn lacks mcache_ctl. Match the exact M-mode instructions in the
     # loaded kernel, leave fence.i to the CPU, and retain state across exit.
     kernel = (BUILD / "kernel.bin").read_bytes()
-    sequence = bytes.fromhex("73 70 a1 7c  73 e0 a0 7c  0f 10 00 00  f3 25 a0 7c")
+    sequence = bytes.fromhex("0f 00 f0 0f  73 e0 a1 7c  0f 10 00 00  f3 25 a0 7c")
     start = 0x200000 + kernel.index(sequence)
 
     def access(uc, pc, size, _):
         nonlocal ctl
         assert uc.reg_read(reg.UC_RISCV_REG_PRIV) == 3
-        if pc == start:
-            assert uc.mem_read(pc, len(sequence)) == sequence
-            ctl &= ~2
-        elif pc == start + 4:
-            ctl |= 1
+        if pc == start + 4:
+            assert uc.mem_read(start, len(sequence)) == sequence
+            ctl |= 3
         else:
             uc.reg_write(reg.UC_RISCV_REG_A1, ctl)
         uc.reg_write(reg.UC_RISCV_REG_PC, pc + 4)
 
-    for offset in (0, 4, 12):
+    for offset in (4, 12):
         cpu.hook_add(UC_HOOK_CODE, access, begin=start + offset, end=start + offset)
 
 
@@ -144,8 +142,8 @@ def run(disk, missing_user=False):
         line = (f"mcache_ctl {stage} clear=0x{ctl:08x} IC_EN={ctl & 1} "
                 f"DC_EN={(ctl >> 1) & 1}\r\n")
         assert output.count(line.encode()) == 1
-    expected = (initial & ~3) | 1
-    report = f"mcache_ctl before S-mode=0x{expected:08x} IC_EN=1 DC_EN=0\n".encode()
+    expected = (initial & ~3) | 3
+    report = f"mcache_ctl before S-mode=0x{expected:08x} IC_EN=1 DC_EN=1\n".encode()
     assert output.count(report + b"PSC-OS Rust / Tang Mega 138K / AE350 S-mode") == (1 if missing_user else 2)
     if missing_user:
         assert b"FAT32: find failed" in output and b"USER.MEM load failed" in output

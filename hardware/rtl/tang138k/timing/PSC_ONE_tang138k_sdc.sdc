@@ -31,3 +31,18 @@ set_false_path -to [get_pins {u_dvi_tx_top/gen_vram.scanout/request_sync_0_s0/D 
 # DDR PHY qualifies PLL lock through lock_syn[0:1] before its lock counter.
 # Exclude only the reference-clock input to the first synchronizer D pin.
 set_false_path -from [get_clocks {sys_clk}] -to [get_pins {u_ddr3/gw3_top/u_ddr_phy_top/ddr_sync/lock_syn_0_s0/D}]
+
+# EXTS (50 MHz) <-> clk_x1 (80 MHz), PSC_AE350_MMIO.
+# Hold address, control and data through the round trip. Each destination
+# captures only after two toggle synchronizer stages. Bound the payload to
+# one destination period and remove only the unrelated hold edge.
+set_max_delay -from [get_regs {u_soc/u_ae350_mmio/offset_* u_soc/u_ae350_mmio/write_s* u_soc/u_ae350_mmio/payload_*}] -to [get_regs {u_soc/u_ae350_mmio/addr_* u_soc/u_ae350_mmio/rw_s* u_soc/u_ae350_mmio/wdata_*}] 12.500
+set_false_path -hold -from [get_regs {u_soc/u_ae350_mmio/offset_* u_soc/u_ae350_mmio/write_s* u_soc/u_ae350_mmio/payload_*}] -to [get_regs {u_soc/u_ae350_mmio/addr_* u_soc/u_ae350_mmio/rw_s* u_soc/u_ae350_mmio/wdata_*}]
+set_max_delay -from [get_regs {u_soc/u_ae350_mmio/result_* u_soc/u_ae350_mmio/fault_s*}] -to [get_regs {u_soc/u_ae350_mmio/hrdata_* u_soc/u_ae350_mmio/state_*}] 20.000
+set_false_path -hold -from [get_regs {u_soc/u_ae350_mmio/result_* u_soc/u_ae350_mmio/fault_s*}] -to [get_regs {u_soc/u_ae350_mmio/hrdata_* u_soc/u_ae350_mmio/state_*}]
+# Only the first-stage D pins are asynchronous. Time the interstage paths.
+set_false_path -to [get_pins {u_soc/u_ae350_mmio/request_sync_0_s0/D u_soc/u_ae350_mmio/reply_sync_0_s0/D u_soc/ple_irq_sync_0_s0/D u_soc/timer_irq_sync_0_s0/D u_soc/uart_irq_sync_0_s0/D}]
+
+set_clock_uncertainty 0.200 -setup -from [get_clocks {clk_x1}] -to [get_clocks {clk_x1}]
+report_timing -setup -max_paths 600 -max_common_paths 1
+report_timing -hold -max_paths 120 -max_common_paths 1

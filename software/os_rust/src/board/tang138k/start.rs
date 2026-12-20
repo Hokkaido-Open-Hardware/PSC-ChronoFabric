@@ -1,5 +1,5 @@
 //! The SPI loader jumps to DDR3 in M mode, with both L1 caches disabled.
-//! Enable only instruction caching once the executable image is in DDR3.
+//! Enable both L1 caches once the executable image is in DDR3.
 use crate::kernel::{
     kernel::kernel_main, kernel_process::MACHINE_STACK, kernel_trap::machine_trap_entry,
 };
@@ -47,10 +47,9 @@ pub unsafe extern "C" fn enter_supervisor(_warm: u32) -> ! {
         "li t0, 1", "csrw mcounteren, t0", "csrw scounteren, t0",
         "li t0, 0x800", "csrw mstatus, t0",
         "la t0, {main}", "csrw mepc, t0",
-        // The loader already fenced its DDR3 writes. Synchronize instruction
-        // fetch again with IC_EN set, on both cold boot and warm restart.
-        "csrci 0x7ca, 2", // DC_EN = 0
-        "csrsi 0x7ca, 1", // IC_EN = 1, preserve all other fields
+        // Preserve upper bits and keep both caches running across warm restart.
+        "fence iorw, iorw",
+        "csrsi 0x7ca, 3", // IC_EN | DC_EN
         "fence.i",
         "csrr a1, 0x7ca",
         "call {report}",

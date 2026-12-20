@@ -51,9 +51,9 @@ pub unsafe fn map_page(root: *mut u32, va: u32, pa: u32, flags: u32) {
     *leaf.add((va >> 12) as usize & 1023) = ((pa / 4096) << 10) | flags | PAGE_V | PAGE_A | PAGE_D;
 }
 
-/// Write back the data cache before invalidating stale instruction-cache contents.
+/// Synchronize local instruction fetch with the newly loaded program.
 pub unsafe fn sync_user_code() {
-    // AE350 runs with I-cache only. There are no dirty D-cache lines to publish.
+    // AE350 loads and executes on the same hart (Gowin MUG1029 §27.16).
     #[cfg(feature = "ae350")]
     asm!("fence rw, rw", "fence.i");
     #[cfg(not(feature = "ae350"))]

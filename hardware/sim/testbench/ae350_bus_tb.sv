@@ -4,6 +4,7 @@
 // generates transfers, not instructions. No vendor CPU model is required.
 module ae350_bus_tb;
     bit refclk, reset_n;
+    bit uart_rx = 1;
     GSR GSR (.GSRI(reset_n));
     always #10 refclk = !refclk;
     initial begin
@@ -16,7 +17,7 @@ module ae350_bus_tb;
 `endif
     end
     PSC_ONE_138K_Chip dut (.sys_clk(refclk), .sys_reset(reset_n),
-        .UART_RXD(1'b1), .gpio_uart_rx(1'b1), .SD_D0(1'b1));
+        .UART_RXD(1'b1), .gpio_uart_rx(uart_rx), .SD_D0(1'b1));
 
     always @(posedge dut.clk_x1) if (reset_n) begin
         if (dut.err) $fatal(1, "DDR controller fault");
@@ -95,7 +96,8 @@ module RiscV_AE350_SOC_Top (
     endtask
 
     task automatic io(input bit wr, input logic [31:0] a, input logic [31:0] value,
-                      input bit fault = 0, input logic [31:0] mask = '1);
+                      input bit fault = 0, input logic [31:0] mask = '1,
+                      input int tick = -1, input int cmd = -1);
         bit first_error;
         @(negedge AHB_CLK);
         EXTS_HSEL = 1;
@@ -113,12 +115,36 @@ module RiscV_AE350_SOC_Top (
             if (EXTS_HRESP) first_error = 1;
             @(negedge AHB_CLK);
         end
-        if (EXTS_HRESP !== fault || first_error != fault) $fatal(1,"EXTS response %h",a);
+        if (EXTS_HRESP !== fault || first_error != fault)
+            $fatal(1,"EXTS response %h tick=%0d cmd=%0d",a,tick,cmd);
         if (!wr && !fault && (EXTS_HRDATA & mask) !== value)
-            $fatal(1,"MMIO %h: %h != %h (mask %h)",a,EXTS_HRDATA,value,mask);
+            $fatal(1,"MMIO %h tick=%0d cmd=%0d got=%h expected=%h mask=%h",
+                   a,tick,cmd,EXTS_HRDATA,value,mask);
     endtask
 
     localparam logic [31:0] PLE = 32'he800_b000;
+    task automatic interrupt_test;
+        logic [9:0] frame;
+        // One-shot timer. Check that its level survives the UART transfer.
+        io(1, 'he8002000, 'h50001);
+        wait (EXT_INT[0]);
+        io(1, 'he800000c, 9);
+        frame = {1'b1, 8'ha5, 1'b0};
+        for (int i=0; i<10; i++) begin
+            ae350_bus_tb.uart_rx = frame[i];
+            repeat (80000000/115200) @(negedge DDR_CLK);
+        end
+        wait (EXT_INT[1]);
+        if (EXT_INT[2:0] !== 3'b011) $fatal(1,"Missing timer or UART IRQ");
+        io(0, 'he8000004, 'ha5);
+        wait (!EXT_INT[1]);
+        if (!EXT_INT[0]) $fatal(1,"UART read cleared timer IRQ");
+        io(1, 'he8002000, 'h140000);
+        wait (!EXT_INT[0]);
+        io(1, 'he800000c, 1);
+        $display("PASS AE350 timer and UART pending IRQs");
+    endtask
+
     task automatic ple_test;
         io(0, PLE, 'h504c4531);
         io(0, PLE + 8, 8);
@@ -279,7 +305,16 @@ module RiscV_AE350_SOC_Top (
         wait (DDR_HRSTN);
         repeat (5) @(posedge DDR_CLK);
 `ifdef AE350_SV_BENCH
-        run_sv_bench();
+        begin
+            int runs;
+            if (!$value$plusargs("runs=%d", runs)) runs = 1;
+            if (runs < 1) $fatal(1,"Expected a positive run count");
+            for (int i=0; i<runs; i++) begin
+                if ($test$plusargs("audit")) $display("RUN %0d",i+1);
+                if (i) io(1, PLE + 12, 1); // ple.rs release(), no FPGA reset
+                run_sv_bench();
+            end
+        end
 `else
         mem(1, 'h18, 3, 64'h01234567_89abcdef);
         mem(0, 'h18, 3, 64'h01234567_89abcdef);
@@ -307,6 +342,7 @@ module RiscV_AE350_SOC_Top (
         io(0, 'he800a000, 'h5247425a);
         io(0, 'he8014000, 0, 1);
         io(0, 'he800f000, 0, 1);
+        interrupt_test();
         // Copy two 32-bit words on the PSC DMA port.
         io(1, 'he8005004, 2);
         io(1, 'he8005008, 'h18);
@@ -331,6 +367,7 @@ module Gowin_PLL_AE350(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2
     always #6.25 ref80 = !ref80;
     assign clkout0 = ref80;
     assign clkout2 = clkin;
+    assign clkout3 = clkin;
     assign lock = !reset;
 endmodule
 module Gowin_PLL(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2,

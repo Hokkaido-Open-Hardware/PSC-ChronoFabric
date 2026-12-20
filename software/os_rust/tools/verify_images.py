@@ -42,15 +42,15 @@ for name, binary, address in (
     if ae350:
         code = subprocess.check_output(["riscv64-unknown-elf-objdump", "-d", str(elf)], text=True)
         # Only the kernel's M-mode entry may touch Andes cache control.
-        # csrci 0x7ca,2 / csrsi 0x7ca,1 / fence.i / csrr a1,0x7ca
-        cache_ops = ["7ca17073", "7ca0e073", "0000100f", "7ca025f3"]
+        # fence iorw,iorw / csrsi 0x7ca,3 / fence.i / csrr a1,0x7ca
+        cache_ops = ["0ff0000f", "7ca1e073", "0000100f", "7ca025f3"]
         custom = re.findall(r"^\s*[0-9a-f]+:\s+(7[c-f][0-9a-f]{4}[7f]3)\s", code, re.M)
         if name == "kernel":
-            assert custom == [cache_ops[0], cache_ops[1], cache_ops[3]], custom
+            assert custom == [cache_ops[1], cache_ops[3]], custom
             start = code.split("<enter_supervisor>:", 1)[1].split("mret", 1)[0]
             ops = re.findall(r"^\s*[0-9a-f]+:\s+([0-9a-f]{8})\s", start, re.M)
-            index = ops.index(cache_ops[0])
-            assert ops[index:index + 4] == cache_ops, "AE350 I-cache setup or fence.i missing"
+            index = ops.index(cache_ops[1]) - 1
+            assert ops[index:index + 4] == cache_ops, "AE350 I/D cache setup or fence.i missing"
         else:
             assert not custom, (name, custom)
         assert not re.search(r"^\s*[0-9a-f]+:\s+[0-9a-f]{6}(?:7b|fb)\s", code, re.M), name

@@ -2,7 +2,8 @@
 
 #[cfg(feature = "ae350")]
 unsafe fn maintain(_: *const u8, _: usize) {
-    // D-cache remains off. The PLE uses its own reserved DDR3 region.
+    // EXTS ordering only. AE350 uses CPU copies and disjoint PLE DDR3.
+    // This does not clean or invalidate D-cache lines for a DMA buffer.
     core::arch::asm!("fence iorw, iorw");
 }
 

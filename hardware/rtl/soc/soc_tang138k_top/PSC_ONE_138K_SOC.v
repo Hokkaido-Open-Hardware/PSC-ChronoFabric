@@ -489,10 +489,20 @@ module PSC_ONE_138K_SOC #(
     wire DDR_HCLK, DDR_HRSTN, DDR_HREADY, DDR_HRESP, DDR_HWRITE;
     wire EXTS_HCLK, EXTS_HRSTN, EXTS_HSEL, EXTS_HREADY, EXTS_HRESP, EXTS_HWRITE;
 
-    (* ASYNC_REG = "TRUE" *) reg [1:0] ple_irq_sync;
-    always @(posedge EXTS_HCLK or negedge EXTS_HRSTN)
-        if (!EXTS_HRSTN) ple_irq_sync <= 0;
-        else ple_irq_sync <= {ple_irq_sync[0], ple_irq};
+    // GP_INT is sampled on APB_CLK. All three sources are pending levels
+    // held until software acknowledgement.
+    (* ASYNC_REG = "TRUE" *) reg [1:0] ple_irq_sync, timer_irq_sync, uart_irq_sync;
+    always @(posedge APB_CLK or negedge EXTS_HRSTN) begin
+        if (!EXTS_HRSTN) begin
+            ple_irq_sync <= 0;
+            timer_irq_sync <= 0;
+            uart_irq_sync <= 0;
+        end else begin
+            ple_irq_sync <= {ple_irq_sync[0], ple_irq};
+            timer_irq_sync <= {timer_irq_sync[0], irq_tx};
+            uart_irq_sync <= {uart_irq_sync[0], irq_uart_cpu};
+        end
+    end
 
     RiscV_AE350_SOC_Top u_RiscV_AE350_SOC_Top (
         // ---- SPI Flash ----
@@ -556,7 +566,7 @@ module PSC_ONE_138K_SOC #(
         .EXTM_HRESP         (),                     // output
 
         // ---- External Interrupt ----
-        .EXT_INT            ({13'd0, ple_irq_sync[1], irq_uart_cpu, irq_tx}),    // input [15:0]
+        .EXT_INT            ({13'd0, ple_irq_sync[1], uart_irq_sync[1], timer_irq_sync[1]}),    // input [15:0]
 
         // ---- UART2 ----
         .UART2_TXD          (UART2_TXD),            // output
