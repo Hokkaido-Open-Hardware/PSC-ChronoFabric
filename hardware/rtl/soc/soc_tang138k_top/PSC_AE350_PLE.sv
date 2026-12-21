@@ -5,6 +5,7 @@ module PSC_AE350_PLE #(
     parameter integer PE_COUNT = 8,
     parameter integer CACHE_KIB = 64,
     parameter [31:0] BASE = 32'h0012_0000,
+    parameter integer L1_ROWS = 0,
     parameter TILE_DMA = 0
 ) (
     input wire clock, reset_n,
@@ -30,8 +31,39 @@ module PSC_AE350_PLE #(
     wire flush = host_valid && host_wr && host_addr == 9'h104;
     reg armed, pending, irq_enable;
     assign irq = pending && irq_enable;
-    wire accepted = reg_ready || control || flush_done || (host_valid && !host_wr && host_addr == 9'h104);
-    wire [31:0] response = control ? {29'd0, armed, irq_enable, pending} :
+    localparam PROFILE = L1_ROWS != 0 || CACHE_KIB > 64;
+    wire [2:0] cache_events;
+    wire stats = PROFILE && host_valid && !host_wr && host_addr >= 264 && host_addr <= 292;
+    wire accepted = stats || reg_ready || control || flush_done || (host_valid && !host_wr && host_addr == 9'h104);
+    reg [31:0] l2_hits, l2_misses, line_defers, reads, writes, mmio_cycles, mmio_count;
+    reg [31:0] stats_data;
+    always @* case (host_addr[4:2])
+        2: stats_data = l2_hits;
+        3: stats_data = l2_misses;
+        4: stats_data = reads;
+        5: stats_data = writes;
+        6: stats_data = line_defers;
+        7: stats_data = mmio_cycles;
+        0: stats_data = mmio_count;
+        default: stats_data = {L1_ROWS[15:0],CACHE_KIB[15:0]};
+    endcase
+    reg clear_stats;
+    always @(posedge clock) begin
+        clear_stats <= reg_ready && host_wr && host_addr == 12;
+        if (!reset_n || clear_stats) begin
+            l2_hits <= 0; l2_misses <= 0; line_defers <= 0;
+            reads <= 0; writes <= 0; mmio_cycles <= 0; mmio_count <= 0;
+        end else if (PROFILE) begin
+            if (cache_events[0]) l2_hits <= l2_hits + 1;
+            if (cache_events[1]) l2_misses <= l2_misses + 1;
+            if (cache_events[2]) line_defers <= line_defers + 1;
+            if (axi_valid && !axi_write) reads <= reads + 1;
+            if (axi_valid && axi_write) writes <= writes + 1;
+            if (host_valid && !stats) mmio_cycles <= mmio_cycles + 1;
+            if (accepted && !stats) mmio_count <= mmio_count + 1;
+        end
+    end
+    wire [31:0] response = stats ? stats_data : control ? {29'd0, armed, irq_enable, pending} :
                    host_addr[8] ? 32'd0 : reg_data;
 
     // Buffer one EXTS transaction. The master holds valid through ack.
@@ -83,9 +115,9 @@ module PSC_AE350_PLE #(
 
     ple_sdram #(
         .PE_COUNT(PE_COUNT), .BASE(BASE), .PARALLEL_MEM(1'b1),
-        .STREAMING(PE_COUNT == 8), .STREAM_GROUP(1'b1), .TILE_DMA(TILE_DMA)
+        .L1_ROWS(L1_ROWS), .HOST_STREAM(PROFILE), .STREAMING(PE_COUNT == 8), .STREAM_GROUP(1'b1), .TILE_DMA(TILE_DMA)
     ) u_engine (
-        .clock(clock), .reset_n(reset_n),
+        .clock(clock), .reset_n(reset_n), .invalidate_l1(flush_done),
         .valid(host_valid && !host_addr[8]), .wr(host_wr), .addr(host_addr[7:0]), .wdata(host_wdata),
         .ready(reg_ready), .rdata(reg_data), .quiescent(quiescent),
         .mem_valid(mem_valid), .mem_write(mem_write), .mem_addr(mem_addr),
@@ -120,7 +152,7 @@ module PSC_AE350_PLE #(
         .lane_wdata(lane_wdata), .lane_ready(c_ack), .lane_rdata(c_data),
         .flush(c_flush), .flush_done(flush_done),
         .axi_valid(axi_valid), .axi_write(axi_write), .axi_addr(axi_addr),
-        .axi_wdata(axi_wdata), .axi_ready(axi_ready), .axi_rdata(axi_rdata)
+        .axi_wdata(axi_wdata), .axi_ready(axi_ready), .axi_rdata(axi_rdata), .events(cache_events)
     );
 endmodule
 
@@ -251,4 +283,75 @@ module PSC_AE350_PLE_temp #(
         assign bank_data[32*b +: 32] = q;
     end
     assign bank_line = bank_data;
+endmodule
+
+// One outstanding transfer. A source holds the payload from request to reply.
+// Only the two toggles are synchronized. The SDC bounds both payload paths.
+// The EXTS register port needs a level until ack, the AXI adapter a single
+// launch pulse. Both retain the request data through the response.
+module PSC_AE350_PLE_cdc #(
+    parameter integer REQUEST_BITS = 42,
+    parameter integer REPLY_BITS = 32,
+    parameter HOLD_VALID = 1
+) (
+    input wire src_clk, src_reset_n, src_valid,
+    input wire [REQUEST_BITS-1:0] src_request,
+    output reg src_ready,
+    output reg [REPLY_BITS-1:0] src_result,
+    input wire dst_clk, dst_reset_n,
+    output reg dst_valid,
+    output reg [REQUEST_BITS-1:0] dst_request,
+    input wire dst_ready,
+    input wire [REPLY_BITS-1:0] dst_result
+);
+    reg request, reply, pending, active;
+    reg [REQUEST_BITS-1:0] payload;
+    reg [REPLY_BITS-1:0] response;
+    (* ASYNC_REG = "TRUE" *) reg [1:0] req_sync, ack_sync;
+
+    always @(posedge src_clk) begin
+        if (!src_reset_n) begin
+            request <= 0;
+            pending <= 0;
+            src_ready <= 0;
+            ack_sync <= 0;
+        end else begin
+            ack_sync <= {ack_sync[0], reply};
+            src_ready <= 0;
+            if (pending) begin
+                if (ack_sync[1] == request) begin
+                    src_result <= response;
+                    src_ready <= 1;
+                    pending <= 0;
+                end
+            end else if (src_valid && !src_ready) begin
+                payload <= src_request;
+                request <= !request;
+                pending <= 1;
+            end
+        end
+    end
+
+    always @(posedge dst_clk) begin
+        if (!dst_reset_n) begin
+            req_sync <= 0;
+            reply <= 0;
+            active <= 0;
+            dst_valid <= 0;
+        end else begin
+            req_sync <= {req_sync[0], request};
+            if (!active && req_sync[1] != reply) begin
+                dst_request <= payload;
+                dst_valid <= 1;
+                active <= 1;
+            end else if (active) begin
+                dst_valid <= HOLD_VALID && !dst_ready;
+                if (dst_ready) begin
+                    response <= dst_result;
+                    active <= 0;
+                    reply <= req_sync[1];
+                end
+            end
+        end
+    end
 endmodule

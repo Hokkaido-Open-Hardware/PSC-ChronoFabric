@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "designs": {
+    "b925fabaadcbd3388b96801e1f45fd565d9b10a8ede73eab74b183ec9a8e1e6d": [
+      {
+        "name": "neural_network",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 4096,
+        "warmup_ticks": 64,
+        "cycles": {
+          "0": 211.943452,
+          "1": 2197.761905,
+          "2": 1340.714286,
+          "4": 1148.714286,
+          "8": 1142.761905
+        }
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 
 // Exercise the hardware branch of the Tang138K chip. The AE350 bus model
 // generates transfers, not instructions. No vendor CPU model is required.
-module ae350_bus_tb;
+module ae350_bus_tb #(parameter integer PES = 8, L1 = 0, KIB = 64);
     bit refclk, reset_n;
     bit uart_rx = 1;
     GSR GSR (.GSRI(reset_n));
@@ -10,23 +10,50 @@ module ae350_bus_tb;
     initial begin
         #200 reset_n = 1;
 `ifdef AE350_SV_BENCH
-        repeat (100000000) @(posedge refclk);
+        repeat (400000000) @(posedge refclk);
         $fatal(1, "SV benchmark timeout");
 `else
-        #1000000 $fatal(1, "AE350 bus timeout");
+        #5000000 $fatal(1, "AE350 bus timeout");
 `endif
     end
-    PSC_ONE_138K_Chip dut (.sys_clk(refclk), .sys_reset(reset_n),
+    PSC_ONE_138K_Chip #(.PLE_PE_COUNT(PES), .PLE_L1_ROWS(L1), .PLE_CACHE_KIB(KIB)) dut (.sys_clk(refclk), .sys_reset(reset_n),
         .UART_RXD(1'b1), .gpio_uart_rx(uart_rx), .SD_D0(1'b1));
 
-    always @(posedge dut.clk_x1) if (reset_n) begin
-        if (dut.u_soc.ae350_rstn) begin
+`ifdef PSC_PLE_60_DDR_400
+    int bus_edges, ple_edges, mem_edges, cpu_edges;
+    always @(posedge dut.clk_x1) bus_edges++;
+    always @(posedge dut.u_soc.engine_clk) ple_edges++;
+    always @(posedge dut.memory_clk) mem_edges++;
+    always @(posedge dut.ae350_core) cpu_edges++;
+    initial begin
+        #1000;
+        if (bus_edges != 100 || ple_edges != 60 || mem_edges != 400 || cpu_edges != 800)
+            $fatal(1,"Unexpected DDR user/PLE/memory/core edges %d %d %d %d",
+                   bus_edges, ple_edges, mem_edges, cpu_edges);
+        $display("PASS clock model DDR user/PLE/memory/core 100/60/400/800 MHz");
+    end
+`endif
+
+    always @(posedge dut.u_soc.engine_clk) if (reset_n) begin
+        if (dut.u_soc.engine_reset_n) begin
             if (dut.u_soc.u_ple.u_engine.group_run !==
                 (dut.u_soc.u_ple.u_engine.phase == dut.u_soc.u_ple.u_engine.STREAM_BATCH))
                 $fatal(1, "Grouped execution out of phase");
             if (dut.u_soc.u_ple.accepted && !dut.u_soc.u_ple.host_valid)
                 $fatal(1, "PLE accepted an unbuffered transaction");
         end
+    end
+    always @(posedge dut.clk_x1) if (reset_n) begin
+`ifndef PSC_ENABLE_HDMI_USER_LOGIC
+        if ({dut.u_axi_awvalid, dut.u_axi_wvalid, dut.u_axi_arvalid,
+             dut.requested_page, dut.rgbz_start, dut.rgbz_status} !== '0)
+            $fatal(1, "Disabled RGBZ port is not idle");
+`endif
+`ifdef PSC_DISABLE_HDMI
+        if ({dut.pix_axi_awvalid, dut.pix_axi_wvalid, dut.pix_axi_arvalid,
+             dut.pix_axi_bready, dut.pix_axi_rready, dut.displayed_page, dut.scanout_busy} !== '0)
+            $fatal(1, "Disabled scanout port is not idle");
+`endif
         if (dut.err) $fatal(1, "DDR controller fault");
         if (dut.bt_axi_awvalid && (dut.bt_axi_awaddr[4:0] != 0 ||
                 dut.bt_axi_awlen != 7 || dut.bt_axi_awsize != 2 || dut.bt_axi_awburst != 1 ||
@@ -139,7 +166,7 @@ module RiscV_AE350_SOC_Top (
         frame = {1'b1, 8'ha5, 1'b0};
         for (int i=0; i<10; i++) begin
             ae350_bus_tb.uart_rx = frame[i];
-            repeat (80000000/115200) @(negedge DDR_CLK);
+            repeat (ae350_bus_tb.dut.CLK_FREQ*1000000/115200) @(negedge DDR_CLK);
         end
         wait (EXT_INT[1]);
         if (EXT_INT[2:0] !== 3'b011) $fatal(1,"Missing timer or UART IRQ");
@@ -157,7 +184,11 @@ module RiscV_AE350_SOC_Top (
         io(0, PLE + 8, 8);
         io(0, PLE + 144, 'h53545231);
         io(0, PLE + 176, 'h120000);
-        io(0, PLE + 'h108, 0, 1);
+        if (ae350_bus_tb.L1 || ae350_bus_tb.KIB > 64) begin
+            io(0, PLE + 'h124, (ae350_bus_tb.L1 << 16) | ae350_bus_tb.KIB);
+            io(1, PLE + 'h108, 0, 1);
+            io(0, PLE + 'h128, 0, 1);
+        end else io(0, PLE + 'h108, 0, 1);
         io(1, PLE + 'h100, 2);
         // Wide IMM and OUT bundles. Alternate temporary registers between
         // two cache lines, then read them back in reverse order.
@@ -210,6 +241,7 @@ module RiscV_AE350_SOC_Top (
         end
         io(1, PLE + 44, 0);
         io(1, PLE + 44, 38 << 26);
+        if (ae350_bus_tb.KIB != 64) io(1, PLE + 'h104, 1);
         mem(0, 'h120000, 3, 64'h88000000_facecafe);
 
         // Stream one 256-bit input line to the opposite bank in reverse.
@@ -346,7 +378,13 @@ module RiscV_AE350_SOC_Top (
         if (DDR_HRESP || DDR_HRDATA !== 64'h12345678_01234567) $fatal(1,"INCR second beat");
         io(1, 'he8004000, 'h25);
         io(0, 'he8004000, 'h25);
+`ifdef PSC_ENABLE_HDMI_USER_LOGIC
         io(0, 'he800a000, 'h5247425a);
+`else
+        io(0, 'he800a000, 0);
+        io(1, 'he800a000, 1);
+        io(0, 'he800a004, 0);
+`endif
         io(0, 'he8014000, 0, 1);
         io(0, 'he800f000, 0, 1);
         interrupt_test();
@@ -359,6 +397,23 @@ module RiscV_AE350_SOC_Top (
         io(0, 'he8005010, 1);
         mem(0, 'h38, 3, 64'hdeadbeef_1357cdef);
         ple_test();
+        if (ae350_bus_tb.L1) begin
+            // Unaligned cursor, wrap to the other state window, then a
+            // partial overwrite. No stale word may survive maintenance.
+            io(1,PLE+184,65531);
+            for (int i=0;i<10;i++) io(1,PLE+188,'h52000000+i);
+            io(1,PLE+184,65531);
+            for (int i=0;i<10;i++) io(0,PLE+188,'h52000000+i);
+            io(1,PLE+184,1);
+            io(1,PLE+188,'hdead1234);
+            io(1,PLE+184,0);
+            io(0,PLE+188,'h52000005);
+            io(1,PLE+'h104,1);
+            mem(0,'h140000,3,64'hdead1234_52000005);
+            mem(1,'h140000,3,64'habcd4321_52000005);
+            io(0,PLE+188,'habcd4321);
+            $display("PASS cursor wrap, partial store, dirty writeback and window invalidation");
+        end
 `ifdef AE350_COUNTER
         counter_test();
 `endif
@@ -371,6 +426,13 @@ endmodule
 module Gowin_PLL_AE350(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2, enclk3, enclk4,
                        output wire clkout0, clkout1, clkout2, clkout3, clkout4, lock);
     bit ref80;
+`ifdef AE350_CORE80
+    assign clkout1 = ref80;
+`else
+    bit core800;
+    always #0.625 core800 = !core800;
+    assign clkout1 = core800;
+`endif
     always #6.25 ref80 = !ref80;
     assign clkout0 = ref80;
     assign clkout2 = clkin;
@@ -379,7 +441,23 @@ module Gowin_PLL_AE350(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2
 endmodule
 module Gowin_PLL(input wire clkin, init_clk, reset, enclk0, enclk1, enclk2,
                  output wire clkout0, clkout1, clkout2, lock);
+`ifdef PSC_PLE_60_DDR_400
+    bit bus100, ple60, mem400;
+    always #5 bus100 = !bus100;
+    always #1.25 mem400 = !mem400;
+    // Exact average of 60 MHz at 1 ps resolution.
+    always begin
+        #8.333 ple60 = !ple60;
+        #8.333 ple60 = !ple60;
+        #8.334 ple60 = !ple60;
+    end
+    assign clkout0 = bus100;
+    assign clkout1 = ple60;
+    assign clkout2 = mem400;
+`else
     assign clkout0 = clkin;
+    assign clkout1 = clkin;
+`endif
     assign lock = !reset;
 endmodule
 module Gowin_HDMI_PLL(input wire clkin, init_clk, reset, enclk0, enclk1,

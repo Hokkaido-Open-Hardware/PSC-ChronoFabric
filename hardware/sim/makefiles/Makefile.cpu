@@ -544,7 +544,16 @@ simulate_PSC_ONE_TESTS:
 			failed=$$((failed + 1)); failed_tests="$$failed_tests $$name"; \
 			continue; \
 		fi; \
-		if SIM_BUILD=$$build_dir/sim_build \
+		sources="$(INPUT_FILE_PSCONE)"; sim_build=$$build_dir/sim_build; \
+		if [ "$$name" = lpu_test1 ] && [ "$(NPU_VERSION)" = legacy ]; then \
+			: "lpu_test1 requires the exclusive LPU configuration (see npu/tests/run_lpu_chip.py)"; \
+			sed -e "s/parameter bit ENABLE_NPU = 1'b1/parameter bit ENABLE_NPU = 1'b0/" \
+			    -e "s/parameter bit ENABLE_LPU = 1'b0/parameter bit ENABLE_LPU = 1'b1/" \
+			    $(NPU_LEGACY_DIR)/PSC_NPU_Controller.v > "$$build_dir/PSC_NPU_Controller.v"; \
+			sources="$(filter-out $(NPU_LEGACY_DIR)/PSC_NPU_Controller.v,$(INPUT_FILE_PSCONE)) $$build_dir/PSC_NPU_Controller.v"; \
+			sim_build=$$build_dir/sim_build_lpu; \
+		fi; \
+		if SIM_BUILD=$$sim_build \
 		COCOTB_RESULTS_FILE=$$build_dir/$$name-results.xml \
 		COCOTB_TEST_MODULES=cocotb_tb.cpu.$$cocotb_file \
 		TEST_NAME=$$name \
@@ -554,7 +563,7 @@ simulate_PSC_ONE_TESTS:
 		TOPLEVEL=$(PSCONE_TOP) \
 		TOPLEVEL_LANG=verilog \
 		SIM=$(SIM) \
-		VERILOG_SOURCES="$(INPUT_FILE_PSCONE)" \
+		VERILOG_SOURCES="$$sources" \
 		COMPILE_ARGS="$(TOP_COMPILE_ARGS) $(VCD_COMPILE_ARGS)" \
 		EXTRA_ARGS="$(EXTRA_ARGS) $(VDEF)" \
 		make --silent -f $(COCOTB_MAKEFILE); then \

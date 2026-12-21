@@ -1,5 +1,7 @@
 `timescale 1ns/1ps
 
+//`define PSC_ENABLE_HDMI_USER_LOGIC
+
 module USER_LOGIC #(
     // Parameter
     parameter integer ADDR_WIDTH   = 32,
@@ -59,6 +61,7 @@ module USER_LOGIC #(
     output wire                      u_axi_rready
 );
 
+`ifdef PSC_ENABLE_HDMI_USER_LOGIC
     wire command, write_command, completed, failed;
     wire [31:0] command_addr;
 
@@ -104,4 +107,28 @@ module USER_LOGIC #(
         .u_axi_rvalid(u_axi_rvalid),
         .u_axi_rready(u_axi_rready)
     );
+`else
+    // Leave the independent HDMI scanout on page 0. This AXI port owns
+    // no outstanding transactions when the RGBZ engine is compiled out.
+    assign requested_page = 1'b0;
+    assign status         = 4'b0;
+    assign u_axi_awid     = {ID_WIDTH{1'b0}};
+    assign u_axi_awaddr   = {ADDR_WIDTH{1'b0}};
+    assign u_axi_awlen    = 8'b0;
+    assign u_axi_awsize   = 3'b0;
+    assign u_axi_awburst  = 2'b0;
+    assign u_axi_awvalid  = 1'b0;
+    assign u_axi_wdata    = {DATA_WIDTH{1'b0}};
+    assign u_axi_wstrb    = {(DATA_WIDTH/8){1'b0}};
+    assign u_axi_wlast    = 1'b0;
+    assign u_axi_wvalid   = 1'b0;
+    assign u_axi_bready   = 1'b0;
+    assign u_axi_arid     = {ID_WIDTH{1'b0}};
+    assign u_axi_araddr   = {ADDR_WIDTH{1'b0}};
+    assign u_axi_arlen    = 8'b0;
+    assign u_axi_arsize   = 3'b0;
+    assign u_axi_arburst  = 2'b0;
+    assign u_axi_arvalid  = 1'b0;
+    assign u_axi_rready   = 1'b0;
+`endif
 endmodule

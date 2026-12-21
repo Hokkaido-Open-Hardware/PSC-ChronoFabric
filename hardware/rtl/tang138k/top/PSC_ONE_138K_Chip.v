@@ -29,13 +29,15 @@
 // Phase Flow Engine OFF mode
 //`define PFE_OFF
 
-`define HDMI
-
 // Yosys mode
 //`define YOSYS
 
 module PSC_ONE_138K_Chip #(
+`ifdef PSC_PLE_60_DDR_400
+    parameter integer CLK_FREQ           = 100,
+`else
     parameter integer CLK_FREQ           = 80,
+`endif
     parameter integer ID_WIDTH           = 1,
     parameter integer DATA_WIDTH         = 32,   // AXI Data bus. fixed 32bit Bus
     parameter integer PSC_CACHE_2WAY     = 1,
@@ -51,6 +53,7 @@ module PSC_ONE_138K_Chip #(
 `else
     parameter integer PLE_CACHE_KIB      = 64,
 `endif
+    parameter integer PLE_L1_ROWS        = 0, // 0 = legacy, 128/256/512 = private instruction slices
     parameter integer PLE_PE_COUNT       = 8
 )(
     // ==== RV32IS CPU IF ====
@@ -96,11 +99,14 @@ module PSC_ONE_138K_Chip #(
     output wire         SD_CMD,
     input  wire         SD_D0,  // sd_miso
 
+    // Use timing/rebuild.sh with PSC_DISABLE_HDMI=1 to omit the TMDS pins.
+`ifndef PSC_DISABLE_HDMI
     // ---- HDMI ----
     output wire [2:0]   tmds_d_p_0,
     output wire [2:0]   tmds_d_n_0,
     output wire         tmds_clk_p_0,
     output wire         tmds_clk_n_0,
+`endif
 
 `ifdef COCOTB_SIM
     // ---------------- PSC-ONE SW ----------------
@@ -232,11 +238,20 @@ module PSC_ONE_138K_Chip #(
     wire clock_100MHz;
     wire clk_x1;
     wire clk = clk_x1;
+    wire ple_clock;
+`ifdef PSC_PLE_60_DDR_400
+    localparam PLE_SPLIT = 1;
+`else
+    localparam PLE_SPLIT = 0;
+`endif
+`ifndef PSC_DISABLE_HDMI
     wire clk_p, clk_p5, pll_hdmi_lock;
+`endif
 `ifdef COCOTB_SIM
     assign clock_100MHz = sys_clk;
     assign clk_x1       = sys_clk;
-`ifdef HDMI
+    assign ple_clock    = sys_clk;
+`ifndef PSC_DISABLE_HDMI
     // Functional PLL model: use the testbench clock as the 5x serializer clock.
     reg [2:0] hdmi_div = 0;
     always @(posedge sys_clk) begin
@@ -263,7 +278,7 @@ module PSC_ONE_138K_Chip #(
     Gowin_PLL Gowin_PLL_inst (
         .lock       (pll_lock), 
         .clkout0    (clock_100MHz), 
-        .clkout1    (), 
+        .clkout1    (ple_clock),
         .clkout2    (memory_clk),
         .clkin      (ddr_ref_80MHz),
         .init_clk   (sys_clk),
@@ -273,7 +288,7 @@ module PSC_ONE_138K_Chip #(
         .enclk2     (pll_stop)
     );
     // HDMI PLL
-`ifdef HDMI
+`ifndef PSC_DISABLE_HDMI
     Gowin_HDMI_PLL Gowin_HDMI_PLL_inst (
         .lock       (pll_hdmi_lock), 
         .clkout0    (clk_p), 
@@ -819,17 +834,24 @@ module PSC_ONE_138K_Chip #(
     // PSC-ONE SOC TOP
     //==========================================================
     wire rgbz_start, requested_page, displayed_page, scanout_busy;
+`ifdef PSC_ENABLE_HDMI_USER_LOGIC
+    localparam RGBZ_ACTIVE = ENABLE_RGBZ;
+`else
+    localparam RGBZ_ACTIVE = 1'b0;
+`endif
     wire [3:0] rgbz_status;
     // The RGB/Z input slots occupy B00000..BFFFFF. The two output
     // reservations must fit below them or above them in the 24-bit window.
-    generate if (ENABLE_RGBZ && (COLOR_BAR_MODE != 0 || VRAM_ADDRESS <= 32'h0080_0000 ||
+    generate if (RGBZ_ACTIVE && (COLOR_BAR_MODE != 0 || VRAM_ADDRESS <= 32'h0080_0000 ||
             VRAM_ADDRESS[4:0] != 0 || VRAM_ADDRESS > 32'h00e0_0000 ||
             (VRAM_ADDRESS > 32'h0090_0000 && VRAM_ADDRESS < 32'h00c0_0000))) begin : invalid_rgbz_layout
         INVALID_TANG138K_RGBZ_MEMORY_CONFIGURATION invalid_configuration();
     end endgenerate
     PSC_ONE_138K_SOC #(
-        .ENABLE_RGBZ        (ENABLE_RGBZ),
+        .ENABLE_RGBZ        (RGBZ_ACTIVE),
         .PLE_TILE_DMA       (PLE_TILE_DMA),
+        .PLE_SEPARATE_CLOCK (PLE_SPLIT),
+        .PLE_L1_ROWS        (PLE_L1_ROWS),
         .PLE_CACHE_KIB      (PLE_CACHE_KIB),
         .PLE_PE_COUNT       (PLE_PE_COUNT),
         .DECODE_RGBZ_MMIO   (1'b1),
@@ -843,6 +865,7 @@ module PSC_ONE_138K_Chip #(
     ) u_soc (
         // Clock / Reset
         .clock              (clk_x1),
+        .ple_core_clock     (ple_clock),
 `ifdef COCOTB_SIM
         .clock_RISCV        (clock_RISCV),
         .UART2_RXD          (1'b1),                 // input
@@ -1164,7 +1187,7 @@ module PSC_ONE_138K_Chip #(
     //==========================================================
     // HDMI
     //==========================================================
-`ifdef HDMI
+`ifndef PSC_DISABLE_HDMI
 `ifdef COCOTB_SIM
     // The GW5A OSER10 model looks up GSR.GSRO by instance name.
     GSR GSR (.GSRI(reset_n));
@@ -1172,7 +1195,7 @@ module PSC_ONE_138K_Chip #(
     // HDMI Tx Top
 	dvi_tx_top #(
         .DATA_WIDTH         (WIDE_DW),
-        .DOUBLE_BUFFER      (ENABLE_RGBZ),
+        .DOUBLE_BUFFER      (RGBZ_ACTIVE),
         .COLOR_BAR_MODE     (COLOR_BAR_MODE),
         .VRAM_ADDRESS       (VRAM_ADDRESS)
     ) u_dvi_tx_top(
@@ -1230,6 +1253,31 @@ module PSC_ONE_138K_Chip #(
 		.tmds_d1			({tmds_d_p_0[1], tmds_d_n_0[1]}),
 		.tmds_d2			({tmds_d_p_0[2], tmds_d_n_0[2]})
 	);
+`else
+`ifdef PSC_ENABLE_HDMI_USER_LOGIC
+    INVALID_HDMI_AND_RGBZ_CONFIGURATION conflict();
+`endif
+    // All the scanout master outputs must be idle when HDMI is absent.
+    assign displayed_page = 1'b0;
+    assign scanout_busy = 1'b0;
+    assign pix_axi_awid = 0;
+    assign pix_axi_awaddr = 0;
+    assign pix_axi_awlen = 0;
+    assign pix_axi_awsize = 0;
+    assign pix_axi_awburst = 0;
+    assign pix_axi_awvalid = 0;
+    assign pix_axi_wdata = 0;
+    assign pix_axi_wstrb = 0;
+    assign pix_axi_wlast = 0;
+    assign pix_axi_wvalid = 0;
+    assign pix_axi_bready = 0;
+    assign pix_axi_arid = 0;
+    assign pix_axi_araddr = 0;
+    assign pix_axi_arlen = 0;
+    assign pix_axi_arsize = 0;
+    assign pix_axi_arburst = 0;
+    assign pix_axi_arvalid = 0;
+    assign pix_axi_rready = 0;
 `endif
 
 endmodule

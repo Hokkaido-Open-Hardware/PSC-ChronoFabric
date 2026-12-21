@@ -12,6 +12,12 @@ PYTHON ?= python3
 FREQ ?= 80
 RTL_DIR ?= ../rtl
 
+# Optional overrides for both Yosys tops. Without overrides the RTL defaults
+# are preserved. Use the same units and option names as timing/rebuild.sh.
+PLE_PARAMS := $(strip $(if $(PLE_PES),-set PLE_PE_COUNT $(PLE_PES)) \
+                     $(if $(PLE_L1_ROWS),-set PLE_L1_ROWS $(PLE_L1_ROWS)) \
+                     $(if $(PLE_L2_KIB),-set PLE_CACHE_KIB $(PLE_L2_KIB)))
+
 TIMING_DIR ?= ../rtl/tang138k/timing
 # nextpnr's installed database is for 138C. The board is 138B.
 DEVICE ?= GW5AST-LV138PG484AC1/I0
@@ -32,6 +38,9 @@ build-yosys:
 	cmake --build $(YOSYS_BUILD) --parallel $(JOBS)
 
 check-tools:
+	@case "$(PLE_PES)" in ''|1|2|4|8) ;; *) echo "Invalid PLE_PES"; exit 2;; esac
+	@case "$(PLE_L1_ROWS)" in ''|0|128|256|512) ;; *) echo "Invalid PLE_L1_ROWS"; exit 2;; esac
+	@case "$(PLE_L2_KIB)" in ''|64|128|256) ;; *) echo "Invalid PLE_L2_KIB"; exit 2;; esac
 	@command -v $(SV2V) && command -v $(YOSYS) && command -v $(PYTHON)
 	@$(YOSYS) -V
 	@$(YOSYS) -Q -T -p 'read_verilog -lib +/gowin/cells_xtra_gw5a.v' >/dev/null || \
@@ -45,6 +54,7 @@ define synthesize
 	$(YOSYS) -ql $(BUILD_DIR)/yosys_$(1).log -p " \
 		$(4) \
 		read_verilog -sv $(BUILD_DIR)/$(1)_converted.v; \
+		$(if $(PLE_PARAMS),chparam $(PLE_PARAMS) $(2);) \
 		synth_gowin -top $(2) -family gw5a $(5) $(YOSYS_FLAGS) -json $(BUILD_DIR)/$(1).json; \
 		check -assert; stat"
 	@if grep -E '^ABC: (\*\* cmd error|.*unknown option|Networks are NOT EQUIVALENT)' $(BUILD_DIR)/yosys_$(1).log; then \

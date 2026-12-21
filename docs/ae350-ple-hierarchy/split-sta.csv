@@ -1,0 +1,5 @@
+build,logic,lut,ff,bsram,test,ple60_MHz,clk_x1_MHz,mem400_MHz,Setup_ns,Setup_violations,clk_x1_Setup_ns,ple60_Setup_ns,Hold_ns,Hold_violations,clk_x1_Hold_ns,ple60_Hold_ns,Recovery_ns,Removal_ns,pulse_ns
+hdmi-area,69069,66130,33033,193,PR0004,,,,,,,,,,,,,,
+hdmi-timing,77791,74853,33361,193,FAIL,55.502,88.009,2240.143,-1.362,314,-1.362,-1.351,0.166,0,0.167,0.166,-1.475,0.153,-0.846
+headless-area,67569,65059,32703,185,FAIL,54.634,86.147,2240.143,-1.638,250,-1.608,-1.638,0.173,0,0.184,0.173,0.686,0.345,2.099
+headless-timing,76367,73862,33026,185,PASS,60.730,100.335,2240.143,0.033,0,0.033,0.200,0.169,0,0.184,0.169,4.099,0.341,2.099

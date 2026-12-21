@@ -14,7 +14,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import Event, FallingEdge, RisingEdge, Timer, with_timeout
 from cocotb.utils import get_sim_time
-from cocotb_tb.cpu.RV32ISP_core_test import (
+from cocotb_tb.cpu.RV32_core_test import (
     initialize_dut_inputs, load_word_memory, read_word, write_word,
 )
 

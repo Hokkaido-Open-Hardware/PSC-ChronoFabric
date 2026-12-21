@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "designs": {
+    "58b439d5ff6781a9523f24b967d21ef6e82c6a10fbc5f5fda36d8dc4209d334a": [
+      {
+        "name": "neural_network_large",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 1024,
+        "warmup_ticks": 64,
+        "cycles": {
+          "0": 23155.857292,
+          "2": 50080.8,
+          "4": 23976.8,
+          "8": 13455.8
+        }
+      }
+    ],
+    "e1b239b278c7e3ac7f15958f2a591ed13d6856e868ec75b9d33cae9aa04372a8": [
+      {
+        "name": "stream_signature",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 1024,
+        "warmup_ticks": 64,
+        "cycles": {
+          "0": 33004.695833,
+          "1": 3518.491667,
+          "2": 2366.491667,
+          "4": 1790.491667,
+          "8": 1505.583333
+        }
+      }
+    ]
+  }
+}

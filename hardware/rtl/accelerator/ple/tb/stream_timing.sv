@@ -29,6 +29,7 @@ module stream_timing #(
     ple_sdram #(.PE_COUNT(PE_COUNT), .PARALLEL_MEM(PE_COUNT > 1), .STREAMING(STREAMING),
                 .STREAM_FEATURES(FEATURES), .TILE_DMA(TILE_DMA),
                 .TILE_REDUCE(TILE_REDUCE)) engine (
+        .invalidate_l1(1'b0),
         .clock, .reset_n, .valid(serial[63]), .wr(serial[62]), .addr(serial[47:40]),
         .wdata(serial[31:0]), .ready, .rdata(data),
         .mem_valid(req), .mem_write(write), .mem_addr(addr), .mem_wdata(wdata),

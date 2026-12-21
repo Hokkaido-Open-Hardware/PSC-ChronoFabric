@@ -8,7 +8,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import Timer, RisingEdge, FallingEdge
 from cocotb.utils import get_sim_time
-from cocotb_tb.cpu.RV32ISP_chip_test import reset_dut, wait_level
+from cocotb_tb.cpu.RV32_chip_test import reset_dut, wait_level
 from cocotb_tb.psc_os.PSCONE_os_test import uart_serial_decoder
 
 

@@ -1,8 +1,15 @@
 //! AE350 EXTS timer interrupts do not arrive as PSC-ONE machine timer IRQs.
-//! Use the core cycle counter with the board's 800 MHz PLL setting.
+//! Use the core cycle counter with the selected AE350 PLL setting.
 use core::arch::asm;
 
-const CYCLES_PER_US: u64 = 800;
+const CYCLES_PER_US: u64 = match option_env!("AE350_CORE_MHZ") {
+    Some(mhz) => match mhz.as_bytes() {
+        b"80" => 80,
+        b"800" => 800,
+        _ => panic!("Unsupported AE350 frequency"),
+    },
+    None => 800,
+};
 static mut START: Option<u64> = None;
 
 unsafe fn cycles() -> u64 {

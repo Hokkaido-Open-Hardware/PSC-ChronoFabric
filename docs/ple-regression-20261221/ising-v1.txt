@@ -1,0 +1,35 @@
+PASS 1x1: 49 ticks against Hamiltonian oracle
+1x1 default: initial/best/final energy 0/0/0
+1x1 programmed: initial/best/final energy -1/-1/-1
+PASS 3x5: 187 ticks against Hamiltonian oracle
+3x5 default: initial/best/final energy -4/-16/-16
+3x5 programmed: initial/best/final energy 0/-20/-20
+PASS 4x4: 2122 ticks against Hamiltonian oracle
+4x4 default: initial/best/final energy -2/-20/-20
+4x4 programmed: initial/best/final energy -2/-24/-24
+4x4: exact default/ferromagnetic ground energies -20/-24
+PASS 8x8: 2266 ticks against Hamiltonian oracle
+8x8 default: initial/best/final energy -4/-84/-84
+8x8 programmed: initial/best/final energy 30/-112/-112
+8x8: exact default/ferromagnetic ground energies -88/-112
+PLE -> RV32IM: program/state capacity exceeded
+SKIP 4x4 1/1 PE: program/state capacity exceeded
+PASS 1x1 0/8 PE, 49 ticks, 1149.12 clocks/tick
+1x1 0/8 PE default: min/mean/max 1042/1111.500/1133 clocks per half-sweep, 17784 active / 21492 including start and pauses, 449842.6 sweeps/s at 1 GHz
+1x1 0/8 PE programmed: min/mean/max 1054/1087.938/1127 clocks per half-sweep, 17407 active / 20974 including start and pauses, 459585.2 sweeps/s at 1 GHz
+PASS 3x5 0/8 PE, 187 ticks, 23031.06 clocks/tick
+3x5 0/8 PE default: min/mean/max 23290/23582.906/23942 clocks per half-sweep, 1509306 active / 1579747 including start and pauses, 21201.8 sweeps/s at 1 GHz
+3x5 0/8 PE programmed: min/mean/max 23109/23534.031/23827 clocks per half-sweep, 1506178 active / 1575652 including start and pauses, 21245.8 sweeps/s at 1 GHz
+PLE -> RV32IM: program/state capacity exceeded
+SKIP 8x8 1/1 PE: program/state capacity exceeded
+PLE -> RV32IM: program/state capacity exceeded
+SKIP 8x8 8/8 PE: program/state capacity exceeded
+PASS 4x4 8/8 PE, 2122 ticks, 19790.63 clocks/tick
+4x4 8/8 PE default: min/mean/max 19776/19790.475/19855 clocks per half-sweep, 20265446 active / 20463364 including start and pauses, 25264.7 sweeps/s at 1 GHz
+4x4 8/8 PE programmed: min/mean/max 19776/19790.500/19855 clocks per half-sweep, 20265472 active / 20463346 including start and pauses, 25264.6 sweeps/s at 1 GHz
+PASS 4x4 0/8 PE, 2122 ticks, 25349.61 clocks/tick
+4x4 0/8 PE default: min/mean/max 25025/25510.068/26130 clocks per half-sweep, 26122310 active / 26375010 including start and pauses, 19600.1 sweeps/s at 1 GHz
+4x4 0/8 PE programmed: min/mean/max 24821/25308.441/25979 clocks per half-sweep, 25915844 active / 26167408 including start and pauses, 19756.3 sweeps/s at 1 GHz
+PASS 8x8 0/8 PE, 2266 ticks, 153287.38 clocks/tick
+8x8 0/8 PE default: min/mean/max 152897/154511.814/155561 clocks per half-sweep, 158220098 active / 159777769 including start and pauses, 3236.0 sweeps/s at 1 GHz
+8x8 0/8 PE programmed: min/mean/max 151727/153698.717/155775 clocks per half-sweep, 157387486 active / 158936982 including start and pauses, 3253.1 sweeps/s at 1 GHz

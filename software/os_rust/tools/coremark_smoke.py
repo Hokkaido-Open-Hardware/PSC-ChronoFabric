@@ -46,7 +46,7 @@ def check(board, hz, cpu, memory, case):
 
     uc.hook_add(UC_HOOK_INTR, console)
     # Force a split read to retry, then wrap the full 64-bit counter. The
-    # AE350 performance interval also crosses two low-word rollovers.
+    # 800 MHz profile also crosses two low-word rollovers.
     durations = {
         "ok": [6 * hz, 9 * hz, 25 * hz // 2, 6 * hz, 10 * hz],
         "stopped": [0],

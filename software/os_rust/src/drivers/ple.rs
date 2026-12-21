@@ -169,6 +169,10 @@ unsafe fn install(address: u32) -> Result<(), i32> {
     if read(16) & 1 != 0 {
         return Err(FAULT);
     }
+    #[cfg(feature = "ae350")]
+    {
+        STREAM = None;
+    }
     SESSION = None;
     clear(p.hardware_lanes)?;
     write(136, p.active_lanes);
@@ -218,10 +222,131 @@ unsafe fn step(input: u32, output: u32, reset: bool) -> Result<(), i32> {
     completed()
 }
 
+// Addresses 0x140000..0x17ffff are PLE-private. Do not map them as
+// cacheable CPU buffers. All data moves through EXTS and the same L2 as
+// the engine. Ownership is retained across RUNs, including CPU readback.
+#[cfg(feature = "ae350")]
+#[derive(Clone, Copy)]
+struct Stream {
+    tiles: u32,
+    bank: u32,
+    unread: u32,
+}
+
+#[cfg(feature = "ae350")]
+static mut STREAM: Option<Stream> = None;
+
+#[cfg(feature = "ae350")]
+unsafe fn stream_op(command: u32, first: u32, second: u32) -> Result<(), i32> {
+    use crate::kernel::syscall::*;
+    let program = SESSION.ok_or(ABSENT)?;
+    if read(184) != 0x534e4e31 {
+        return Err(ABSENT);
+    }
+    match command {
+        PLE_STREAM_INIT => {
+            let base = second & 63;
+            let carry = second >> 6;
+            if !(1..=4096).contains(&first)
+                || base + 8 > program.input_words
+                || carry >= program.input_words
+                || (base..base + 8).contains(&carry)
+                || program.eval_pc == PLE_NO_ENTRY
+                || program.output_words != 8
+                || program.async_pc != PLE_NO_ENTRY
+                || read(136) != 8
+            {
+                return Err(INVALID);
+            }
+            STREAM = None;
+            completed()?;
+            // Clear both banks before a new owner can observe any old data.
+            for bank in 0..2 {
+                write(184, bank << 15);
+                for _ in 0..first * 8 {
+                    write(188, 0);
+                }
+            }
+            write(152, first - 1 | (7 << 12) | (31 << 15) | (31 << 20));
+            write(156, second);
+            completed()?;
+            STREAM = Some(Stream {
+                tiles: first,
+                bank: 0,
+                unread: 0,
+            });
+        }
+        PLE_STREAM_RUN => {
+            let mut stream = STREAM.ok_or(INVALID)?;
+            if !user_array::<u32>(first, program.input_words, PAGE_R) {
+                return Err(INVALID);
+            }
+            STREAM = None;
+            write(24, 0);
+            for i in 0..program.input_words {
+                write(28, (first as *const u32).add(i as usize).read_volatile());
+            }
+            write(168, stream.bank);
+            write(148, 0x5d); // replay, phase skip, local inputs, line store, prefetch
+            write(160, (stream.tiles - 1) << 12);
+            write(164, program.eval_pc);
+            if read(180) != 0 {
+                return Err(FAULT);
+            }
+            stream.bank ^= 1;
+            stream.unread = stream.tiles * 8;
+            STREAM = Some(stream);
+        }
+        PLE_STREAM_READ => {
+            let mut stream = STREAM.ok_or(INVALID)?;
+            if second == 0 || second > stream.unread || !user_array::<u32>(first, second, PAGE_W) {
+                return Err(INVALID);
+            }
+            write(184, stream.bank << 15 | (stream.tiles * 8 - stream.unread));
+            for i in 0..second {
+                (first as *mut u32)
+                    .add(i as usize)
+                    .write_volatile(read(188));
+            }
+            stream.unread -= second;
+            STREAM = Some(stream);
+        }
+        PLE_PROFILE => {
+            if !user_array::<u32>(first, PLE_STATS as u32, PAGE_W) {
+                return Err(INVALID);
+            }
+            let regs: [u32; PLE_STATS] = [
+                60, 64, 96, 108, 112, 192, 196, 200, 264, 268, 272, 276, 280, 284, 288, 292,
+            ];
+            for (i, off) in regs.iter().enumerate() {
+                (first as *mut u32).add(i).write_volatile(read(*off));
+            }
+        }
+        _ => return Err(INVALID),
+    }
+    Ok(())
+}
+
 pub unsafe fn dispatch(command: u32, first: u32, second: u32) -> i32 {
     let result = match command {
         PLE_INSTALL => install(first),
         PLE_STEP | PLE_STEP_WITH_RESET => step(first, second, command == PLE_STEP_WITH_RESET),
+        #[cfg(feature = "ae350")]
+        crate::kernel::syscall::PLE_READ_CYCLES => {
+            if matches!(SESSION, None) {
+                return ABSENT;
+            }
+            if !user_array::<u32>(first, 1, PAGE_W) {
+                return INVALID;
+            }
+            // ple_sdram +0x3c counts busy cycles, including memory stalls.
+            (first as *mut u32).write_volatile(read(60));
+            Ok(())
+        }
+        #[cfg(feature = "ae350")]
+        crate::kernel::syscall::PLE_STREAM_INIT..=crate::kernel::syscall::PLE_PROFILE => {
+            stream_op(command, first, second)
+        }
         _ => Err(INVALID),
     };
     result.err().unwrap_or(0)
@@ -230,6 +355,10 @@ pub unsafe fn dispatch(command: u32, first: u32, second: u32) -> i32 {
 pub unsafe fn release() {
     if matches!(SESSION, Some(_)) && read(16) & 1 == 0 {
         write(12, 1);
+    }
+    #[cfg(feature = "ae350")]
+    {
+        STREAM = None;
     }
     SESSION = None;
 }

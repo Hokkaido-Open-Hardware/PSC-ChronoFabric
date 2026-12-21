@@ -1,6 +1,6 @@
 # README掲載SystemVerilogの再実行
 
-[Tang Mega 138K の再評価](tang138k-sv-performance.md)では、一般 SV、全結合ネット、SNN、Ising を DDR3 版で測定した。以下は別構成での過去の測定記録。
+[Tang Mega 138K の再評価](tang138k-sv-performance.md)では、一般 SV、全結合ネット、SNN、Ising を DDR3 版で測定した。以下は過去の測定記録。現行の CPU_V1・SDRAM 版は [2026 年 12 月 21 日の再測定](ple-regression-20261221/README.md) を参照。
 
 2026-12-17の作業ツリー（基点 `ddd4f498`）で、ルートREADMEの実行例と、READMEが参照する回路別性能評価を再実行した。一般回路ではIcarusの元のSystemVerilogと、CPU_V1単体およびPLE指定時の全出力を照合した。SDRAM版の専用キャッシュを使う測定では、CPUのI/Dキャッシュは8/4 KiB、PLE専用キャッシュは64 KiB。Phase 4Bは内部メモリ版を用いた。以下の性能値はCPUクロック数。ホスト上のシミュレータ実行時間はホスト計測CSVに掲載した。
 

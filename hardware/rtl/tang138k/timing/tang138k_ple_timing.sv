@@ -1,6 +1,10 @@
 // Timing harness only. Shift in the two buses so that every bit is
 // controllable without requiring a package pin for each data bit.
-module tang138k_ple_timing (
+module tang138k_ple_timing #(
+    parameter integer PLE_PE_COUNT = 8,
+    parameter integer PLE_L1_ROWS = 0,
+    parameter integer PLE_CACHE_KIB = 64
+) (
     input wire clock, reset_n, serial_in,
     output reg observed
 );
@@ -22,7 +26,9 @@ module tang138k_ple_timing (
             parity[i] <= ^axi_wdata[32*i +: 32];
     end
 
-    PSC_AE350_PLE #(.PE_COUNT(8), .CACHE_KIB(64)) u_ple (
+    PSC_AE350_PLE #(
+        .PE_COUNT(PLE_PE_COUNT), .L1_ROWS(PLE_L1_ROWS), .CACHE_KIB(PLE_CACHE_KIB)
+    ) u_ple (
         .clock, .reset_n, .valid, .wr, .addr, .wdata, .ready, .irq, .rdata,
         .axi_valid, .axi_write, .axi_addr, .axi_wdata, .axi_ready, .axi_rdata
     );

@@ -9,7 +9,10 @@ module ple_sdram #(
     parameter [6:0] STREAM_FEATURES = 7'h7f,
     parameter TILE_DMA = 1'b0,
     parameter TILE_REDUCE = 1'b1,
-    parameter STREAM_GROUP = 1'b0
+    parameter STREAM_GROUP = 1'b0,
+    parameter integer L1_ROWS = 0,
+    parameter WINDOW_BUFFER = 1'b1,
+    parameter HOST_STREAM = 1'b0
 )(
     input  wire        clock,
     input  wire        reset_n,
@@ -34,7 +37,8 @@ module ple_sdram #(
     output wire        lane_write,
     output wire [PE_COUNT*32-1:0] lane_addr, lane_wdata,
     input  wire [PE_COUNT-1:0] lane_done,
-    input  wire [PE_COUNT*32-1:0] lane_rdata
+    input  wire [PE_COUNT*32-1:0] lane_rdata,
+    input  wire invalidate_l1
 );
 
     if (PE_COUNT != 1 && PE_COUNT != 2 && PE_COUNT != 4 && PE_COUNT != 8) begin : unsupported
@@ -232,7 +236,22 @@ module ple_sdram #(
 
     // Optional strided VLIW execution over two line-aligned SDRAM windows.
     // The compiler continues to emit ordinary input ports and OUT instructions.
-    localparam integer REPLAY_ROWS = 128;
+    localparam L1 = L1_ROWS != 0;
+    localparam integer REPLAY_ROWS = L1 ? L1_ROWS : 128;
+    if (L1 && L1_ROWS != 128 && L1_ROWS != 256 && L1_ROWS != 512) begin : invalid_rows
+        initial $fatal(1, "Unsupported L1 depth");
+    end
+    // Host access is through EXTS only. No CPU-side DDR alias or pointer.
+    localparam WINDOW = HOST_STREAM && STREAMING && !TILE_DMA;
+    reg clear_pending;
+    reg [15:0] window_word;
+    wire window_access = WINDOW && addr == 188;
+    wire [31:0] window_address = BASE + 32'h20000 + {14'b0,window_word,2'b0};
+    always @(posedge clock) begin
+        if (!reset_n || clear_pending) window_word <= 0;
+        else if (ready && wr && addr == 184) window_word <= wdata[15:0];
+        else if (ready && window_access) window_word <= window_word + 1'b1;
+    end
     reg stream, stream_bank, stream_prev, stream_tail, stream_replayed;
     reg [6:0] stream_options;
     reg [5:0] stream_first_port, stream_carry_port;
@@ -310,9 +329,11 @@ module ple_sdram #(
         assign dma_rdata = 0;
         assign dma_error = 0;
     end
-    wire replay_enabled = (stream && stream_options[0]) || (dma_kernel && dma_replay);
+    // Each PE owns a 64-bit slice. All slices share the validated PC.
+    wire ordinary_l1 = L1 && !stream && !dma_busy;
+    wire replay_enabled = ordinary_l1 || (stream && stream_options[0]) || (dma_kernel && dma_replay);
     wire stream_fetch_hit, stream_prefetch;
-    if (STREAMING && STREAM_FEATURES[0]) begin : instruction_replay
+    if (L1 || (STREAMING && STREAM_FEATURES[0])) begin : instruction_replay
         reg [REPLAY_ROWS-1:0] valid_rows;
         reg replay_dma;
         wire launch_stream = ready && wr && addr == 164;
@@ -321,28 +342,41 @@ module ple_sdram #(
 
         reg [64*PE_COUNT-1:0] rows [0:REPLAY_ROWS-1];
         reg [64*PE_COUNT-1:0] cached_packet;
-        wire [6:0] row = pc[6:0];
-        wire [6:0] next_row = row + 1'b1;
+        localparam integer RW = $clog2(REPLAY_ROWS);
+        wire [RW-1:0] row = pc[RW-1:0];
+        wire [RW-1:0] next_row = row + 1'b1;
+        reg invalidate_q, install_q;
+        reg [RW-1:0] install_row;
         reg row_hit, next_hit;
         assign stream_fetch_hit = row_hit;
         assign packet_in = stream_replayed ? cached_packet : fetched_packet;
         always @(posedge clock) begin
-            row_hit <= replay_enabled && pc < PC_BITS'(REPLAY_ROWS) && valid_rows[row];
-            next_hit <= pc < PC_BITS'(REPLAY_ROWS-1) && valid_rows[next_row];
+            row_hit <= replay_enabled && !(L1 && invalidate_q) && pc < PC_BITS'(REPLAY_ROWS) && valid_rows[row];
+            next_hit <= !(L1 && invalidate_q) && pc < PC_BITS'(REPLAY_ROWS-1) && valid_rows[next_row];
         end
         // Prefetch the next replay row during writeback, including END.
         reg prefetch_q;
         always @(posedge clock)
-            prefetch_q <= STREAM_FEATURES[6] && stream_options[6] && stream &&
-                          stream_replayed && stream_options[0] && next_hit && phase == BUNDLE_STORE;
+            prefetch_q <= (ordinary_l1 || (STREAM_FEATURES[6] && stream_options[6] &&
+                          stream && stream_options[0])) && stream_replayed && next_hit &&
+                          phase == BUNDLE_STORE;
         assign stream_prefetch = prefetch_q;
 
         wire cache_row = phase == DECODE && replay_enabled && wide &&
                          !stream_replayed && !decode_error && pc < PC_BITS'(REPLAY_ROWS);
+        // Break the host address -> ready -> valid bitmap fanout. EXTS
+        // takes multiple cycles between accepted commands. Block a hit
+        // during the invalidation cycle as well as clearing the bitmap.
+        wire clear_rows = (HOST_STREAM && invalidate_l1) || replay_change ||
+                          (ready && wr && (addr == 12 || addr == 44 || addr == 136));
         always @(posedge clock) begin
-            if (!reset_n || replay_change || (ready && wr && (addr == 12 || addr == 44 || addr == 136)))
+            invalidate_q <= reset_n && clear_rows;
+            install_q <= reset_n && cache_row && !clear_rows;
+            install_row <= row;
+            if (!reset_n || (L1 ? invalidate_q : clear_rows))
                 valid_rows <= '0;
-            else if (cache_row) valid_rows[row] <= 1;
+            else if (L1 ? install_q : cache_row)
+                valid_rows[L1 ? install_row : row] <= 1;
             if (!reset_n || launch_stream) replay_dma <= 0;
             else if (dma_launch) replay_dma <= 1;
             if (cache_row) rows[row] <= fetched_packet;
@@ -376,7 +410,7 @@ module ple_sdram #(
     wire [255:0] group_line, group_a, group_b, group_c;
     wire [32*PE_COUNT-1:0] raw_results;
     if (GROUPS) begin : grouped
-        ple_stream_group #(.BASE(BASE)) unit (
+        ple_stream_group #(.BASE(BASE), .FAST(L1)) unit (
             .clock, .reset_n, .begin_stream(phase == STREAM_PREV),
             .candidate(active_pe == 8 && stream_options[0] && stream_options[3] &&
                        !stream_options[1] && stream_left >= 10),
@@ -409,9 +443,9 @@ module ple_sdram #(
                          (STREAMING && (phase == STREAM_INPUT || phase == STREAM_PREV ||
                                         phase == STREAM_ZERO_CHECK)) ||
                          (vector_line_read && (phase == READ_OLD || phase == READ_SEED));
-    wire direct_address = group_run || dma_req || (STREAMING && (phase == STREAM_PREV ||
+    wire direct_address = (window_access && phase == HOST) || group_run || dma_req || (STREAMING && (phase == STREAM_PREV ||
                           phase == STREAM_INPUT || phase == STREAM_WRITE || phase == STREAM_ZERO_CHECK));
-    wire [31:0] external_address = group_run ? group_addr : dma_req ? dma_addr : phase == STREAM_PREV ? prev_addr :
+    wire [31:0] external_address = (window_access && phase == HOST) ? window_address : group_run ? group_addr : dma_req ? dma_addr : phase == STREAM_PREV ? prev_addr :
                                   phase == STREAM_INPUT ? stream_input_addr : stream_output_addr;
     always @(posedge clock) begin
         if (!reset_n || mem_done || resp_done) begin
@@ -490,6 +524,21 @@ module ple_sdram #(
             wire operand = select_a || select_b || select_c;
             assign bundle_uses_b[g] = uses_b;
             assign bundle_uses_c[g] = uses_c;
+            // Per-lane single-entry write-through TEMP L1. Only the immediately
+            // preceding validated bundle can supply a value. Duplicate destinations
+            // are illegal, and every commit or scalar transition kills older copies.
+            reg forward_valid, forward_q;
+            reg [6:0] forward_tag;
+            wire forward = L1 && forward_valid && !source[7] && source[6:0] == forward_tag;
+            always @(posedge clock) begin
+                if (!reset_n || phase == IDLE || phase == DECODE && !parallel_bundle)
+                    forward_valid <= 0;
+                else if (phase == EXEC) begin
+                    forward_valid <= parallel_bundle && arithmetic[g];
+                    forward_tag <= u[52:46];
+                end
+                forward_q <= forward;
+            end
             reg local_q, local_qq, carry_q, line_q, request_q, request_qq;
             reg [2:0] source_q;
             reg [14:0] word_q;
@@ -535,7 +584,7 @@ module ple_sdram #(
             // Separate source selection from absolute addressing and the
             // local line mux. The request remains stable until lane_done.
             always @(posedge clock) begin
-                local_q <= operand && request && stream_options[3] && (line_port || carry_port);
+                local_q <= operand && request && (forward || (stream_options[3] && (line_port || carry_port)));
                 line_q <= operand && line_port;
                 carry_q <= carry_port;
                 source_q <= stream_index[2:0];
@@ -544,7 +593,7 @@ module ple_sdram #(
                 lane_data_q <= data;
                 local_qq <= local_q;
                 request_qq <= request_q && !local_q;
-                local_data_q <= carry_q ? {31'b0,stream_prev} : stream_input_line[32*source_q +: 32];
+                local_data_q <= L1 && forward_q ? result[32*g +: 32] : carry_q ? {31'b0,stream_prev} : stream_input_line[32*source_q +: 32];
                 lane_address_q <= line_q ? {stream_input_addr[31:5], source_q, 2'b00} :
                                           BASE + {15'b0, word_q, 2'b00};
             end
@@ -634,7 +683,7 @@ module ple_sdram #(
             end
         end
         wire [31:0] y;
-        ple_pe #(.PIPELINE_SHIFT(1)) alu (
+        ple_pe #(.PIPELINE_SHIFT(1), .SHORT_ISSUE(GROUPS && L1)) alu (
             .clock (clock),
             .latch_shift (phase == SHIFT_ALIGN || group_run),
             .op (exec_op),
@@ -679,7 +728,7 @@ module ple_sdram #(
     end
     reg [5:0] bundle_next;
     always @(posedge clock) begin
-        if (((STREAMING && stream && stream_options[2]) || dma_kernel) && phase != BUNDLE_STORE) begin
+        if (((STREAMING && stream && stream_options[2]) || dma_kernel || (ordinary_l1 && !(|state_op))) && phase != BUNDLE_STORE) begin
             if (phase == BUNDLE_A && any_b) bundle_next <= BUNDLE_B;
             else if (phase != BUNDLE_C && any_c) bundle_next <= BUNDLE_C;
             else bundle_next <= ALU_INPUT;
@@ -697,17 +746,47 @@ module ple_sdram #(
         state_count <= 4'($countones(state_op));
     end
 
+    // Instruction row accesses include consumed prefetches, never speculative reads.
+    reg [31:0] l1_hits, l1_misses, alu_clocks;
+    always @(posedge clock) begin
+        if (!reset_n || clear_pending) begin
+            l1_hits <= 0;
+            l1_misses <= 0;
+            alu_clocks <= 0;
+        end else begin
+            if (phase == PACKET_LOAD && stream_replayed) l1_hits <= l1_hits + 1;
+            if (phase == PACKET_LOAD && !stream_replayed) l1_misses <= l1_misses + 1;
+            if ((phase == EXEC && |arithmetic) || (group_run && group_arith))
+                alu_clocks <= alu_clocks + 1;
+        end
+    end
+
     // MMIO。処理中はカウンタ参照と次の起動要求だけを受け付ける。
     wire state_in_range = state_addr < 10'(STATE_DEPTH);
-    wire host_memory = wr ? (addr == 28 && input_addr < 64) ||
+    // Only the PLE-private state data behind the auto-incrementing port
+    // is buffered. Every register access still completes individually.
+    // Any cursor write, data write, launch or maintenance kills the line.
+    reg [255:0] window_line;
+    reg window_valid;
+    wire reuse_line = WINDOW_BUFFER && L1 && window_access && !wr &&
+                      window_valid && window_word[2:0] != 0;
+    always @(posedge clock) begin
+        if (!reset_n || clear_pending || (HOST_STREAM && invalidate_l1) ||
+            busy || dma_busy || (ready && wr))
+            window_valid <= 0;
+        else if (phase == HOST && resp_done && window_access && !wr) begin
+            window_line <= resp_rline;
+            window_valid <= 1;
+        end
+    end
+    wire host_memory = window_access || (wr ? (addr == 28 && input_addr < 64) ||
                        ((addr == 52 || addr == 80) && state_in_range) ||
                        (addr == 44 && code_addr[0] && upload_pc < CODE_DEPTH) :
-                       addr == 36 || (addr == 52 && state_in_range);
+                       addr == 36 || (addr == 52 && state_in_range));
     // The stream completion read is a fence. A polling caller may still use 16.
     wire immediate = (!wr && !host_memory && addr != 52 && !(STREAMING && addr == 180) &&
                       !(dma_mmio && addr == 252)) ||
                      (wr && addr == 20 && !queued && !dma_busy);
-    reg clear_pending;
     assign quiescent = !clear_pending && !valid && ((phase == IDLE && !queued && !dma_busy) ||
                                  (phase == CLEAR_OUT && !initialized));
     reg stream_legal, config_dirty;
@@ -749,6 +828,11 @@ module ple_sdram #(
             168: rdata = STREAMING ? {31'b0, stream_bank} : 0;
             172: rdata = STREAMING ? stream_skipped : 0;
             176: rdata = STREAMING ? BASE : 0;
+            184: rdata = WINDOW ? 32'h534e4e31 : (dma_mmio ? dma_rdata : 0);
+            188: rdata = WINDOW ? host_data : (dma_mmio ? dma_rdata : 0);
+            192: rdata = HOST_STREAM && !TILE_DMA ? l1_hits : (dma_mmio ? dma_rdata : 0);
+            196: rdata = HOST_STREAM && !TILE_DMA ? l1_misses : (dma_mmio ? dma_rdata : 0);
+            200: rdata = HOST_STREAM && !TILE_DMA ? alu_clocks : (dma_mmio ? dma_rdata : 0);
             180: rdata = STREAMING ? {30'd0, error != 0, busy || queued} : 0;
             default: rdata = dma_mmio ? dma_rdata : 0;
         endcase
@@ -929,6 +1013,7 @@ module ple_sdram #(
                     52, 80: if (state_in_range) state_addr <= state_addr + 1;
                             else error <= 4;
                     136: if (!width_valid) error <= 5;
+                    184, 188: if (!WINDOW && !dma_mmio) error <= 5;
                     148: if (STREAMING) stream_options <= wdata[6:0] & STREAM_FEATURES; else error <= 5;
                     152: if (STREAMING) begin
                         {stream_carry_bit, stream_last_bit, stream_last_word, stream_last} <= wdata[24:0];
@@ -974,9 +1059,12 @@ module ple_sdram #(
                         pc <= queued_pc;
                         queued <= 0;
                         busy <= 1;
-                        phase <= FETCH_TAG;
+                        phase <= L1 ? REPLAY_LOOKUP : FETCH_TAG;
                     end else if (!dma_busy && valid && host_memory) begin
-                        phase <= addr == 44 ? PUT_LO : HOST;
+                        if (reuse_line) begin
+                            host_data <= window_line[32*window_word[2:0] +: 32];
+                            phase <= HOST_DONE;
+                        end else phase <= addr == 44 ? PUT_LO : HOST;
                     end
                 end
                 HOST: if (resp_done) begin
@@ -1013,7 +1101,7 @@ module ple_sdram #(
                 end
                 STREAM_CARRY: if (STREAMING && resp_done) phase <= REPLAY_LOOKUP;
                 REPLAY_LOOKUP: phase <= STREAM_REPLAY;
-                STREAM_REPLAY: if (STREAMING) begin
+                STREAM_REPLAY: if (STREAMING || L1) begin
                     stream_replayed <= stream_fetch_hit;
                     if (stream_fetch_hit) begin
                         lane <= 0;
@@ -1203,7 +1291,7 @@ module ple_sdram #(
                 RETIRE: begin
                     retired <= retired + 1;
                     pc <= pc + 1;
-                    phase <= STREAMING && (stream || (dma_kernel && dma_replay)) ?
+                    phase <= ordinary_l1 || (STREAMING && (stream || (dma_kernel && dma_replay))) ?
                              REPLAY_LOOKUP : FETCH_TAG;
                 end
                 default: phase <= IDLE;
@@ -1509,6 +1597,7 @@ endmodule
 // the same VLIW slot on a different tile. All eight slots read the old
 // register file before any slot commits. No compiler or MMIO changes.
 module ple_stream_group #(
+    parameter FAST = 0,
     parameter [31:0] BASE = 32'h0012_0000
 ) (
     input wire clock, reset_n, begin_stream, decode, end_row,
@@ -1527,7 +1616,8 @@ module ple_stream_group #(
     input wire [31:0] read_word,
     output wire fire, arithmetic, commit,
     output wire [5:0] op,
-    output reg [255:0] a, b,
+    output reg [255:0] a,
+    output wire [255:0] b,
     output wire [255:0] c,
     input wire [255:0] alu
 );
@@ -1544,7 +1634,11 @@ module ple_stream_group #(
     reg [3:0] remaining;
     wire [2:0] capture_slot = 3'd1 - remaining[2:0];
     reg [9:0] length;
-    reg [63:0] code [0:1023];
+    // In the fast path, rename each TEMP write at capture time. Source
+    // versions are frozen for the entire row. Destinations alternate between
+    // the lower and upper halves of the same 512 x 32 physical RAM.
+    reg [127:0] versions, snapshot;
+    reg [70:0] code [0:1023];
     wire [5:0] fn = capture[63:58];
     wire [7:0] sa = capture[45:38], sb = capture[37:30], sc = capture[29:22];
     wire uses_a = fn != NOP && fn != IMM;
@@ -1557,6 +1651,12 @@ module ple_stream_group #(
     reg dependency_q;
     always @(posedge clock) dependency_q <= learning && remaining != 0 && dependency;
     assign eligible = safe && recorded;
+    // Sample before slot zero. Keep both snapshots frozen for eight
+    // capture cycles. The wide enables depend only on a local counter.
+    always @(posedge clock) if (remaining == 0) begin
+        visible <= defined_words;
+        snapshot <= versions;
+    end
     always @(posedge clock) begin
         if (!reset_n || begin_stream) begin
             learning <= reset_n && candidate;
@@ -1565,6 +1665,7 @@ module ple_stream_group #(
             remaining <= 0;
             length <= 0;
             defined_words <= 0;
+            versions <= 0;
         end else if (learning) begin
             if (dependency_q) safe <= 0;
             if (decode) begin
@@ -1573,12 +1674,14 @@ module ple_stream_group #(
                     learning <= 0;
                     recorded <= length != 0;
                 end else begin
-                    visible <= defined_words;
                     capture <= packet[63:0];
                     remaining <= 8;
                 end
             end else if (remaining != 0) begin
-                if (fn != NOP && fn != OUT) defined_words[capture[52:46]] <= 1;
+                if (fn != NOP && fn != OUT) begin
+                    defined_words[capture[52:46]] <= 1;
+                    versions[capture[52:46]] <= !snapshot[capture[52:46]];
+                end
                 capture <= packet[64*capture_slot +: 64];
                 length <= length + 1'b1;
                 remaining <= remaining - 1'b1;
@@ -1597,11 +1700,48 @@ module ple_stream_group #(
     reg [3:0] word_id;
     reg [255:0] input_line;
     reg [9:0] pointer;
-    reg [63:0] inst, executing;
+    reg [70:0] inst;
+    reg [67:0] executing;
+    wire [5:0] issue_fn = inst[63:58];
+    wire third = issue_fn == 19 || issue_fn == 20 || issue_fn == 22 || issue_fn == 23;
+    wire finish_slot = state == READ_C || (FAST && state == READ_B && !third);
+    reg two_reads;
+    wire [3:0] rename_bits = FAST ? {!snapshot[capture[52:46]], snapshot[sa[6:0]],
+                                      snapshot[sb[6:0]],snapshot[sc[6:0]]} : 4'b0;
     wire [9:0] next_pointer = pointer + 1'b1;
+    // Encode the RAW interlock once while learning. A TEMP produced by
+    // the previous slot is safe to read five clocks after fire. Every
+    // intervening slot takes at least two clocks. Three-entry history is
+    // sufficient, including the last-slot -> first-slot bundle boundary.
+    reg [8:0] recent [0:2];
+    reg [67:0] renamed;
+    reg [9:0] capture_pc;
+    reg capture_valid;
+    reg [2:0] reads;
+    wire [2:0] hazard;
+    for (genvar h=0; h<3; h++) begin : interlock
+        assign hazard[h] = recent[h][8] &&
+            ((reads[2] && recent[h][7:0] == {renamed[66],renamed[44:38]}) ||
+             (reads[1] && recent[h][7:0] == {renamed[65],renamed[36:30]}) ||
+             (reads[0] && recent[h][7:0] == {renamed[64],renamed[28:22]}));
+    end
+    wire [2:0] bubbles = !FAST ? 0 : hazard[0] ? 5 : hazard[1] ? 3 : hazard[2] ? 1 : 0;
     always @(posedge clock) begin
-        if (learning && remaining != 0) code[length] <= capture[63:0];
-        inst <= code[state == READ_C ? next_pointer : pointer];
+        capture_valid <= reset_n && learning && remaining != 0;
+        capture_pc <= length;
+        renamed <= {rename_bits,capture};
+        reads <= {uses_a && !sa[7],uses_b && !sb[7],uses_c && !sc[7]};
+        if (begin_stream) begin
+            for (integer j=0; j<3; j++) recent[j] <= 0;
+        end else if (capture_valid) begin
+            recent[0] <= {renamed[63:58] != NOP && renamed[63:58] != OUT,
+                          renamed[67],renamed[52:46]};
+            recent[1] <= recent[0];
+            recent[2] <= recent[1];
+        end
+        if (FAST && capture_valid) code[capture_pc] <= {bubbles,renamed};
+        else if (!FAST && learning && remaining != 0) code[length] <= {7'b0,capture};
+        inst <= code[finish_slot ? next_pointer : pointer];
     end
 
     assign tail = carry;
@@ -1626,8 +1766,14 @@ module ple_stream_group #(
                             state == DRAIN || state == WRITEBACK ? {5'b11001,lookahead} :
                             source[7] ? {2'b10,source[5:0]} : source;
     wire [255:0] q;
+    reg [255:0] saved_b;
+    assign b = FAST && two_reads ? q : saved_b;
+    wire version = state == READ_A ? inst[66] : state == READ_B ? inst[65] : inst[64];
+    wire read_upper = FAST && !source[7] && version &&
+                      (state == READ_A || state == READ_B || state == READ_C);
     reg [3:0] valid_pipe;
     reg [7:0] dst, dst_q;
+    reg upper, upper_q;
     reg write_en, write_q, bypass, bypass_q;
     reg [31:0] mask, mask_q;
     reg [255:0] direct, direct_q;
@@ -1635,34 +1781,44 @@ module ple_stream_group #(
     wire [5:0] local_port = word_id == 8 ? carry_port : first_port + {3'b0,word_id[2:0]};
     wire [7:0] write_index = state == PORTS ? {2'b10,port_id} :
                              state == UNPACK ? {2'b10,local_port} :
-                             state == WRITEBACK ? entry[7:0] : {5'b11001,head};
+                             state == WRITEBACK ? entry[7:0] : FAST ? dst_q : {5'b11001,head};
     wire [31:0] input_value = word_id == 8 ? {31'b0,carry} : input_line[31:0];
     for (genvar i=0; i<8; i++) begin : banks
-        (* ram_style = "block" *) reg [31:0] words [0:255];
+        (* ram_style = "block" *) reg [31:0] words [0:(FAST ? 511 : 255)];
+        localparam AW = FAST ? 9 : 8;
         reg [31:0] data;
         wire write_en = (state == PORTS && response) || (state == UNPACK && tile == i) ||
-                        (state == WRITEBACK && entry[8]) || valid_pipe[3];
+                        (state == WRITEBACK && entry[8]) || (valid_pipe[3] && (!FAST || write_q));
         always @(posedge clock) begin
-            data <= words[read_index];
+            data <= words[AW'({read_upper,read_index})];
             if (write_en)
-                words[write_index] <= state == PORTS ? read_word :
+                words[AW'({valid_pipe[3] && upper_q,write_index})] <= state == PORTS ? read_word :
                                       state == UNPACK ? input_value :
                                       state == WRITEBACK ? data : result[32*i +: 32];
         end
         assign q[32*i +: 32] = data;
     end
 
-    // Three clocks per slot for the three registered operand reads.
+    // FAST skips the third read for two-source operations.
     // The existing eight ALUs sample on fire. Hold their inputs through
     // the barrel and select stages. Queue masked results four edges later.
     assign c = q;
     assign op = executing[63:58];
-    assign fire = (state == READ_A && slot != 0) || (state == DRAIN && word_id == 0);
+    reg launch;
+    reg [3:0] last_pipe;
+    reg [2:0] waited;
+    always @(posedge clock) begin
+        launch <= reset_n && run && finish_slot;
+        last_pipe <= !reset_n || !run ? 0 : {last_pipe[2:0],fire && slot == 0};
+        waited <= state == READ_A && run ? waited + 1'b1 : 0;
+    end
+    assign fire = FAST ? launch : (state == READ_A && slot != 0) || (state == DRAIN && word_id == 0);
     assign arithmetic = fire && (op < IMM || op == 41);
-    assign commit = state == WRITEBACK && slot == 7;
+    assign commit = FAST ? last_pipe[3] : state == WRITEBACK && slot == 7;
     always @(posedge clock) begin
         valid_pipe <= !reset_n || !run ? 0 : {valid_pipe[2:0],fire};
         if (fire) begin
+            upper <= executing[67] && op != OUT;
             dst <= op == OUT ? {5'b11000,executing[48:46]} : {1'b0,executing[52:46]};
             write_en <= op != NOP;
             mask <= 32'hffff_ffff >> ~executing[57:53];
@@ -1671,6 +1827,7 @@ module ple_stream_group #(
         end
         if (valid_pipe[1]) begin
             dst_q <= dst;
+            upper_q <= upper;
             write_q <= write_en;
             mask_q <= mask;
             bypass_q <= bypass;
@@ -1720,22 +1877,25 @@ module ple_stream_group #(
                 slot <= 0;
                 state <= READ_A;
             end
-            READ_A: state <= READ_B;
-            READ_B: begin
-                a <= q;
-                state <= READ_C;
-            end
-            READ_C: begin
-                b <= q;
-                executing <= inst;
-                pointer <= next_pointer;
-                slot <= slot + 1'b1;
-                word_id <= 0;
-                state <= slot == 7 ? DRAIN : READ_A;
+            READ_A: if (!FAST || waited == inst[70:68]) state <= READ_B;
+            READ_B, READ_C: begin
+                if (state == READ_B) a <= q;
+                else saved_b <= q;
+                if (finish_slot) begin
+                    two_reads <= state == READ_B;
+                    executing <= inst[67:0];
+                    pointer <= next_pointer;
+                    slot <= slot + 1'b1;
+                    word_id <= 0;
+                    state <= (FAST ? next_pointer == length : slot == 7) ? DRAIN : READ_A;
+                end else state <= READ_C;
             end
             DRAIN: begin
                 word_id <= word_id + 1'b1;
-                if (word_id == 4) state <= WRITEBACK;
+                if (word_id == 4) begin
+                    word_id <= 0;
+                    state <= FAST ? GATHER : WRITEBACK;
+                end
             end
             WRITEBACK: begin
                 slot <= slot + 1'b1;

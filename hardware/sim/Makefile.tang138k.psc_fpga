@@ -7,7 +7,7 @@
 FPGA_CPU_MAKEFILE := makefiles/Makefile.tang138k.cpu
 FPGA_CHIP_BUILD := ../../tmp/psc_fpga/tang138k_chip_build
 # Match the AE350 core clock. The hardware DDR3 PLL remains independent.
-export FPGA_SIM_CLK_MHZ := 800
+export FPGA_SIM_CLK_MHZ ?= 800
 export CPU_CLOCK_HZ ?= $(FPGA_SIM_CLK_MHZ)000000
 include Makefile.psc_fpga
 

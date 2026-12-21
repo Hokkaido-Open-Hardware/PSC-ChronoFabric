@@ -27,6 +27,7 @@ module ae350_temp_tb;
     reg [255:0] axi_rdata;
 
     PSC_AE350_PLE_temp local_store (.*);
+    wire [2:0] events;
     PSC_AE350_PLE_cache cache (
         .valid(c_valid), .write(c_write), .addr(c_addr), .wdata(mem_wdata),
         .line_write(c_line_write), .wline(c_wline), .ready(c_ready),

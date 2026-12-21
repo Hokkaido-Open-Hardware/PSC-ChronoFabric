@@ -79,6 +79,28 @@ impl Stats {
         target: u32,
         overhead: u64,
     ) -> fmt::Result {
+        self.write_report(w, clock, target, overhead, None)
+    }
+
+    /// One sample is a full sweep. The caller chooses the counter's clock.
+    pub fn report_sweeps(
+        &self,
+        w: &mut impl Write,
+        clock: u32,
+        mode: &str,
+        neurons: u32,
+    ) -> fmt::Result {
+        self.write_report(w, clock, 0, 0, Some((mode, neurons)))
+    }
+
+    fn write_report(
+        &self,
+        w: &mut impl Write,
+        clock: u32,
+        target: u32,
+        overhead: u64,
+        sweep: Option<(&str, u32)>,
+    ) -> fmt::Result {
         if self.ticks == 0 || clock == 0 || target > clock {
             return Err(fmt::Error);
         }
@@ -92,16 +114,25 @@ impl Stats {
              PSC-FPGA Virtual Logic Timing Report\n\
             =================================================="
         )?;
-        writeln!(
-            w,
-            "System Clock       : {}\n\
-            Execution Mode     : Rust (E2E)\n\
-            Measured Ticks     : {}\n\
-            Counter read pair  : {} clk (included)",
-            Hz(c, 1),
-            self.ticks,
-            overhead
-        )?;
+        writeln!(w, "System Clock       : {}", Hz(c, 1))?;
+        if let Some((mode, neurons)) = sweep {
+            writeln!(w, "Execution Mode     : {mode}")?;
+            writeln!(w, "Measured Ticks     : {} (1 tick = 1 sweep)", self.ticks)?;
+            writeln!(w, "Neurons per Tick   : {neurons}")?;
+            writeln!(
+                w,
+                "Neuron updates/s   : {}",
+                Decimal(c * n * neurons as u128, self.total as u128)
+            )?;
+        } else {
+            writeln!(
+                w,
+                "Execution Mode     : Rust (E2E)\n\
+                Measured Ticks     : {}\n\
+                Counter read pair  : {} clk (included)",
+                self.ticks, overhead
+            )?;
+        }
         writeln!(
             w,
             "--- Execution Cycles ---\n\
@@ -224,6 +255,21 @@ impl fmt::Display for Hz {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sweep_rates_use_total_cycles_and_counter_clock() {
+        for (hz, scale) in [(80_000_000, 1), (800_000_000, 10)] {
+            let mut s = Stats::default();
+            for cycles in [1_000_000, 3_000_000] {
+                s.record(cycles * scale, 0, 0).unwrap();
+            }
+            let mut output = String::new();
+            s.report_sweeps(&mut output, hz, "Compute", 100_000).unwrap();
+            assert!(output.contains("Measured Ticks     : 2 (1 tick = 1 sweep)"));
+            assert!(output.contains("Average Fmax       : 40.00 Hz"));
+            assert!(output.contains("Neuron updates/s   : 4000000.00"));
+            assert!(output.contains(&format!("Avg Cycles         : {}.00", 2_000_000 * scale)));
+        }
+    }
     #[test]
     fn frequencies_and_deadlines() {
         let mut s = Stats::default();

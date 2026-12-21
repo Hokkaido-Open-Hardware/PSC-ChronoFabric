@@ -42,12 +42,12 @@ def write_trace(path, ple, rows, outputs, states=None):
     write_program_trace(path, ple.code, ple.input_order, rows, ple.eval_pc, outputs, states)
 
 
-def write_program_trace(path, code, inputs, rows, eval_pc, outputs, states=None, start_row=0):
+def write_program_trace(path, code, inputs, rows, eval_pc, outputs, states=None, start_row=0, *, lanes=8):
     # Mirrors software/os_rust/src/drivers/ple.rs clear(), install(), step().
     # The clear program swaps banks without incrementing the tick counter.
     clear = [(op << 58) | (31 << 53) | (i << 46)
              for op, count in [(34, 128), (37, 64)] for i in range(count)]
-    clear += [(38 << 58) | 2] + [0]*7
+    clear += [(38 << 58) | 2] + [0]*(lanes-1)
 
     def upload(code):
         return [(1, 44, (word >> shift) & 0xffffffff) for word in code for shift in (0, 32)]
@@ -57,7 +57,7 @@ def write_program_trace(path, code, inputs, rows, eval_pc, outputs, states=None,
     install = [(0, 4, 1), (0, 132, 1), (0, 140, 1), (0, 16, 0), (1, 12, 1)]
     install += zero + [(1, 24, 0)] + [(1, 28, 0)]*64 + [(1, 40, 1 << 31)]
     install += upload(clear) + [(1, 20, 0), poll] + zero
-    install += [(1, 12, 1), (1, 136, 8), (1, 40, 1 << 31)] + upload(code)
+    install += [(1, 12, 1), (1, 136, lanes), (1, 40, 1 << 31)] + upload(code)
     install += [(1, 48, 0), poll]
     with path.open('w') as out:
         def emit(commands):

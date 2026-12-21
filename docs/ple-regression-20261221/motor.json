@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "designs": {
+    "e17549f1045dedb69021775a956fd3314a30d4a9d893011cda8c835648c9e22d": [
+      {
+        "name": "motor-4",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 4096,
+        "warmup_ticks": 256,
+        "cycles": {
+          "0": 2811.290104,
+          "1": 28948.059896,
+          "2": 14751.059896,
+          "4": 7847.059896,
+          "8": 4477.093229
+        }
+      }
+    ],
+    "c5176bd3c6ccf1599aaa857f0f9ed57b31854e3701c9e0eed923d76886e86c7c": [
+      {
+        "name": "motor-8",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 4096,
+        "warmup_ticks": 256,
+        "cycles": {
+          "0": 6904.373958,
+          "2": 29494.422396,
+          "4": 15443.422396,
+          "8": 8661.422396
+        }
+      }
+    ],
+    "82057d7c1ee9e9cbb9c499ea0bd1cc2e60b8ddf2e1e78cc5cdebc2b879a05971": [
+      {
+        "name": "motor-16",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 4096,
+        "warmup_ticks": 256,
+        "cycles": {
+          "0": 19411.829948,
+          "4": 29638.720313,
+          "8": 17050.740104
+        }
+      }
+    ],
+    "5af03e8e6ba3f4af79cd26f16ad75f33a55aeac06a19bf1b090f139015ab91d2": [
+      {
+        "name": "motor-32",
+        "target": {
+          "physical_pe": 8,
+          "ple_cache_kib": 64,
+          "code_rows": 1024,
+          "state_words": 512,
+          "i_cache_kib": 8,
+          "d_cache_kib": 4
+        },
+        "verified_ticks": 4096,
+        "warmup_ticks": 256,
+        "cycles": {
+          "0": 37659.117188,
+          "8": 33006.723958
+        }
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 """Build and check the CPU and SYS_PLE versions of the existing LIF ring."""
 import argparse
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,16 +15,20 @@ sys.path.insert(0, str(ROOT/'hardware/sim/python_tool'))
 from test_ae350_nn import write_program_trace
 
 
-def build(work, name, model, drives, expected):
+def build(work, name, model, drives, expected, resident=False, cpu_mhz=800, ple_mhz=80):
     src = ROOT/'software/os_rust/src'
     ple = name in ('SNNPLE', 'SNNTIME')
     d = work/name
     d.mkdir()
     shutil.copyfile(src/'kernel/syscall.rs', d/'syscall.rs')
+    shutil.copyfile(ROOT/'SV2Rust/bench/timing.rs', d/'timing.rs')
     shutil.copyfile(HERE/'pscos.rs', d/'main.rs')
     (d/'circuit.rs').write_text(model.pscos_rust() if ple else model.rust())
     (d/'vectors.rs').write_text(f'''
 const NAME: &str = "{name}";
+const CPU_HZ: u32 = {cpu_mhz * 1_000_000};
+#[cfg(all(ple, not(timed)))]
+const PLE_HZ: u32 = {ple_mhz * 1_000_000};
 const STEPS: usize = {len(drives)};
 const TILES: usize = {NEURONS // 32};
 static DRIVES: [[u32;2];STEPS] = {drives};
@@ -33,6 +38,11 @@ static EXPECTED: [[u32;8];STEPS] = {expected};
              '-Copt-level=s','-Cpanic=abort','-Ccodegen-units=1']
     subprocess.run([*flags, '--crate-type=rlib', 'circuit.rs'], cwd=d, check=True)
     cfg = ['--cfg','ple'] if ple else []
+    if resident:
+        if model.input_order != ['predecessor', 'drive_even', 'drive_odd', *[f'old{i}' for i in range(8)]]:
+            raise ValueError('Unexpected streaming input order')
+        cfg += ['--cfg', 'resident']
+        shutil.copyfile(HERE/'resident.rs', d/'resident.rs')
     if name == 'SNNTIME':
         cfg += ['--cfg','timed']
     subprocess.run([*flags, *cfg, '-Clto=fat',
@@ -51,7 +61,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', required=True, type=Path)
     parser.add_argument('--exe', type=Path, required=True)
+    parser.add_argument('--resident', action='store_true', help='build SNNPLE for the AE350 L1/L2 kernel')
+    parser.add_argument('--lanes', type=int, choices=(1, 2, 4, 8), default=8,
+                        help='hardware PE count for the tile program and RTL trace')
+    parser.add_argument('--cpu-mhz', type=int, choices=(80, 800),
+                        default=int(os.getenv('AE350_CORE_MHZ', '800')))
+    parser.add_argument('--ple-mhz', type=int, choices=(60, 80), default=80,
+                        help='PLE busy counter frequency (60 for --split FPGA builds)')
     args = parser.parse_args()
+    if args.resident and args.lanes != 8:
+        parser.error('resident streaming requires 8 PEs')
     d = args.work.resolve()
     d.mkdir(parents=True)
     if NEURONS % 32 or not 1 <= len(SWEEPS) <= 32:
@@ -61,8 +80,8 @@ def main():
     src = HERE/'spiking_neural_network_ple.sv'
     net = elaborate(src, src.stem, {}, d)
     cpu = Model(net)
-    ple = PleModel(net, lanes=8, active_lanes=8, code_depth=1024)
-    if ple.lanes != 8 or ple.words or ple.seeds or ple.async_pc is not None:
+    ple = PleModel(net, lanes=args.lanes, active_lanes=args.lanes, code_depth=1024)
+    if ple.lanes != args.lanes or ple.words or ple.seeds or ple.async_pc is not None:
         raise ValueError('Unexpected tile program')
     drives, expected, rows = [], [], []
     state = [0]*NEURONS
@@ -87,15 +106,16 @@ def main():
     out = [[int(v,16) for v in x] for x in reference(d,src,src.stem,cpu,rows)]
     if out[len(SWEEPS):] != expected:
         raise ValueError('Tile and ring differ')
-    write_program_trace(d/'SNNPLE.txt', ple.code, ple.input_order, rows, ple.eval_pc, out)
+    write_program_trace(d/'SNNPLE.txt', ple.code, ple.input_order, rows, ple.eval_pc, out,
+                        lanes=args.lanes)
     with (d/'SNNPLE.log').open('w') as log:
         subprocess.run([args.exe.resolve(), '+trace='+str(d/'SNNPLE.txt'), '+audit', '+runs=2'],
                        stdout=log,stderr=subprocess.STDOUT,cwd=d,check=True)
     if (d/'SNNPLE.log').read_text().splitlines().count(f'PASS ticks={len(rows)}') != 2:
         raise ValueError('Missing RTL PASS')
-    build(d,'SNNCPU',cpu,drives,expected)
-    build(d,'SNNPLE',ple,drives,expected)
-    build(d,'SNNTIME',ple,drives,expected)
+    build(d,'SNNCPU',cpu,drives,expected,cpu_mhz=args.cpu_mhz)
+    build(d,'SNNPLE',ple,drives,expected,args.resident,args.cpu_mhz,args.ple_mhz)
+    build(d,'SNNTIME',ple,drives,expected,cpu_mhz=args.cpu_mhz,ple_mhz=args.ple_mhz)
 
 
 if __name__ == '__main__':

@@ -65,8 +65,8 @@ Boot the matching image pair above and type `help`, then `coremark`.
 | Tang Mega 138K, AE350 | 800 MHz | DDR3 |
 | Tang Nano 20K, CPU_V1 | 60 MHz | SDRAM |
 
-These are build settings. For a different CPU PLL, set `COREMARK_CPU_HZ` in Hz
-on the board build command. The 80 MHz PLE and 50 MHz AHB clocks on the 138K
+For the 80 MHz Tang Mega comparison image, pass `AE350_CORE_MHZ=80` to make.
+This selects the timer conversion and the CoreMark frequency together. The 80 MHz PLE and 50 MHz AHB clocks on the 138K
 do not enter the calculation. The shell starts at virtual address `0x00400000`
 and uses the 128 KiB stack below `0x00500000`. Neither profile uses ILM or DLM.
 Both use Clang, `-O3`, RV32IM with Zicsr and Zifencei, ILP32 and one context.
@@ -114,7 +114,7 @@ EXTS window at `0xE8000000`, delegates U-mode ECALLs to S mode and maps the
 shell at `0x00400000` using Sv32. DDR3 `0x00120000–0x0017FFFF` remains
 reserved for the PLE. The kernel uses aligned word accesses for PSC peripherals.
 The console polls GPIO UART. Measurements use the cycle counter and assume
-the board's 800 MHz core PLL setting. No performance measurement is implied.
+the selected core PLL setting (800 MHz by default). No performance measurement is implied.
 
 This profile skips the LCD startup sequence and uses CPU copies. It excludes
 CPU_V1 PULP and SynapEngine instructions. Select CPU inference on this board.

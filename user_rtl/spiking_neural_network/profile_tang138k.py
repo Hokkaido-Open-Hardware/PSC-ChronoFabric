@@ -97,7 +97,7 @@ def ideal(work, model, variant):
     ple = rtl/'accelerator/ple/src'
     sources = [ple/'ple_sdram.sv', ple/'ple_pe.sv']
     if generation == 'old':
-        sources = [snapshot(work, f) for f in sources]
+        sources = ['-DSNN_PRE_L1', *(snapshot(work, f) for f in sources)]
     if cache == 'banked':
         sources.extend(['-DBANKED', ple/'ple_cache.sv'])
     else:

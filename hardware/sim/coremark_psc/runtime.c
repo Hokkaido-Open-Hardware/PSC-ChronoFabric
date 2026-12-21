@@ -28,6 +28,13 @@ void schedule_from_machine_trap(struct machine_context *context)
     for (;;) { }
 }
 
+/* No boot loader is linked into the standalone benchmark. */
+__attribute__((noreturn)) void machine_restart(void)
+{
+    s_printf("ERROR! Unexpected restart request\n");
+    for (;;) { }
+}
+
 void run(void)
 {
     main();

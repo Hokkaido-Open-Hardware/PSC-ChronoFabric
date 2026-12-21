@@ -61,6 +61,7 @@ module sdram_test #(parameter PE_COUNT = 1, parameter WAYS = 0);
     ) u_ple (
         .clock     (clock),
         .reset_n   (reset_n),
+        .invalidate_l1 (1'b0),
         .valid     (ple_valid),
         .wr        (ple_rw),
         .addr      (ple_addr[7:0]),

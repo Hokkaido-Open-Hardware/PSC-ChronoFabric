@@ -539,7 +539,7 @@ TEST_BUILD_ROOT ?= /tmp
 simulate_RGBZ:
 	@mkdir -p "$(TEST_BUILD_ROOT)"
 	@set -e; build_dir=$$(mktemp -d "$(TEST_BUILD_ROOT)/psc-rgbz-XXXXXX"); \
-	verilator --binary --timing -j 4 -Wno-PINMISSING --top-module rgbz_tb \
+	verilator --binary --timing -j 4 -Wno-PINMISSING -DPSC_ENABLE_HDMI_USER_LOGIC --top-module rgbz_tb \
 		--Mdir "$$build_dir" $(USER_SRC_DIR)/tests/rgbz_tb.sv $(USER_LOGIC_FILE) \
 		$(HDMI_DIR)/dvi_vram_scanout.v $(HDMI_DIR)/video_timing_ctrl.v \
 		$(SDRAM_CNT_DIR)/ddr3_axi_controller.v $(SDRAM_CNT_DIR)/ddr3_controller_if.sv \
@@ -718,7 +718,26 @@ simulate_PSC_ONE_RUST:
 
 # Hardware path with a bus driver in place of the AE350 hard macro.
 .PHONY: simulate_AE350_BUS simulate_AE350_COUNTER build_AE350_SV
-build_AE350_SV: AE350_COUNTER_FLAGS = -DAE350_SV_BENCH
+AE350_CACHE_RTL ?= $(SOC_TOP_SRC_DIR)/PSC_AE350_PLE_cache.sv
+.PHONY: simulate_AE350_CACHE
+simulate_AE350_CACHE:
+	@mkdir -p "$(TEST_BUILD_ROOT)"
+	@set -e; d=$$(mktemp -d "$(TEST_BUILD_ROOT)/ae350-cache-XXXXXX"); \
+	for banks in 1 2 4 8; do \
+		iverilog -g2012 -s ae350_cache_tb -Pae350_cache_tb.BANKS=$$banks \
+			-o "$$d/banks$$banks" $(AE350_CACHE_RTL) testbench/ae350_cache_tb.sv; \
+		vvp "$$d/banks$$banks"; \
+	done; \
+	iverilog -g2012 -s ae350_temp_tb -o "$$d/temp" $(AE350_CACHE_RTL) \
+		$(SOC_TOP_SRC_DIR)/PSC_AE350_PLE.sv testbench/ae350_temp_tb.sv; \
+	vvp "$$d/temp"
+
+# Match timing/rebuild.sh --split. Leave the 80 MHz baseline selectable.
+ifeq ($(PSC_PLE_60_DDR_400),1)
+AE350_CLOCK_FLAGS := -DPSC_PLE_60_DDR_400 -GPES=8 -GL1=256 -GKIB=256
+endif
+
+build_AE350_SV: AE350_COUNTER_FLAGS = -DAE350_SV_BENCH $(AE350_BENCH_FLAGS)
 simulate_AE350_COUNTER: AE350_COUNTER_FLAGS = --timescale 1ns/1ps -DAE350_COUNTER ../../user_rtl/counter/counter.sv
 simulate_AE350_BUS simulate_AE350_COUNTER build_AE350_SV:
 	@mkdir -p "$(TEST_BUILD_ROOT)"
@@ -729,12 +748,20 @@ simulate_AE350_BUS simulate_AE350_COUNTER build_AE350_SV:
 	verilator --binary --timing -j 4 --top-module ae350_bus_tb --Mdir "$$build_dir" \
 		-Wno-PINMISSING -Wno-IEEEMAYDEPRECATE -Wno-ASCRANGE -Wno-INITIALDLY \
 		-Wno-COMBDLY -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-MULTIDRIVEN \
-		$(AE350_COUNTER_FLAGS) testbench/ae350_bus_tb.sv $(PSCONE_TOP_FILE) $(PSCONE_SOC_TOP_FILE) \
+		$(AE350_CLOCK_FLAGS) $(AE350_COUNTER_FLAGS) $(if $(filter 80,$(FPGA_SIM_CLK_MHZ)),-DAE350_CORE80) testbench/ae350_bus_tb.sv $(PSCONE_TOP_FILE) $(PSCONE_SOC_TOP_FILE) \
 		$(SOC_TOP_SRC_DIR)/PSC_AE350_DDR.v $(SOC_TOP_SRC_DIR)/PSC_AE350_MMIO.v \
-		$(SOC_TOP_SRC_DIR)/PSC_AE350_PLE.sv $(SOC_TOP_SRC_DIR)/PSC_AE350_PLE_cache.sv \
+		$(SOC_TOP_SRC_DIR)/PSC_AE350_PLE.sv $(AE350_CACHE_RTL) \
 		../rtl/accelerator/ple/src/ple_pe.sv ../rtl/accelerator/ple/src/ple_sdram.sv \
 		$(USER_LOGIC_FILE) $(HDMI_FILES) $(DDR3_AXI_FILES) $(PSC_ONE_DMA_FILE) \
 		$(filter-out $(SELECTED_CPU_CORE_FILES),$(CPU_FILES)) $(PSCONELCD_FILE) \
 		$(SD_READER_FILE) $(TIMER_FILE) $(I2S_RX_FILE) $(FPE_FILE); \
 	if [ "$@" = build_AE350_SV ]; then echo "BENCH_EXE=$$build_dir/Vae350_bus_tb"; \
 	else "$$build_dir/Vae350_bus_tb" "+code=$$build_dir/counter.hex"; fi
+
+.PHONY: simulate_AE350_PLE_CDC
+simulate_AE350_PLE_CDC:
+	@mkdir -p "$(TEST_BUILD_ROOT)"
+	@set -e; d=$$(mktemp -d "$(TEST_BUILD_ROOT)/ae350-ple-cdc-XXXXXX"); \
+	iverilog -g2012 -s ae350_ple_cdc_tb -o "$$d/cdc" \
+		$(SOC_TOP_SRC_DIR)/PSC_AE350_PLE.sv testbench/ae350_ple_cdc_tb.sv; \
+	for phase in 0 1 833 1667 4999 5000 8333 9999; do vvp "$$d/cdc" +phase=$$phase; done

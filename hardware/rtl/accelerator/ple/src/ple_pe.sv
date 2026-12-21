@@ -1,6 +1,7 @@
 // 演算結果のビット幅は命令発行側で制限する。
 module ple_pe #(
-    parameter PIPELINE_SHIFT = 0
+    parameter PIPELINE_SHIFT = 0,
+    parameter SHORT_ISSUE = 0
 )(
     input  wire        clock,
     input  wire        latch_shift,
@@ -93,6 +94,9 @@ module ple_pe #(
         assign right = 32'(shift_data >> shift_distance);
         assign insert_mask = shift_field_mask;
     end
+    reg delayed_left;
+    always @(posedge clock) delayed_left <= left;
+    wire last_left = SHORT_ISSUE ? delayed_left : left;
     wire [31:0] logic_result;
     reg  [3:0]  truth;
     always @* begin
@@ -109,7 +113,7 @@ module ple_pe #(
     end
     for (genvar j = 0; j < 32; j++) begin : shift_bit
         assign ordered[j] = left ? source[31-j] : source[j];
-        assign shifted[j] = left ? right[31-j] : right[j];
+        assign shifted[j] = last_left ? right[31-j] : right[j];
         assign logic_result[j] = truth[{a[j], b[j]}];
     end
 
@@ -123,9 +127,23 @@ module ple_pe #(
     end else begin
         assign flags_y = flags;
     end
-    wire [31:0] select_mask = op == 23 ? insert_mask : op == 20 ? c : {32{flags_y[1]}};
-    wire [31:0] select_value = op == 23 ? shifted : b;
-    wire [31:0] selected = (a & ~select_mask) | (select_value & select_mask);
+    // A new slot may arrive after two cycles. Keep the final select
+    // aligned with the two registered stages of the barrel and multiplier.
+    reg [5:0] delayed_op;
+    reg [31:0] delayed_a, delayed_b, delayed_c;
+    always @(posedge clock) begin
+        delayed_op <= op;
+        delayed_a <= a;
+        delayed_b <= b;
+        delayed_c <= c;
+    end
+    wire [5:0] last_op = SHORT_ISSUE ? delayed_op : op;
+    wire [31:0] last_a = SHORT_ISSUE ? delayed_a : a;
+    wire [31:0] last_b = SHORT_ISSUE ? delayed_b : b;
+    wire [31:0] last_c = SHORT_ISSUE ? delayed_c : c;
+    wire [31:0] select_mask = last_op == 23 ? insert_mask : last_op == 20 ? last_c : {32{flags_y[1]}};
+    wire [31:0] select_value = last_op == 23 ? shifted : last_b;
+    wire [31:0] selected = (last_a & ~select_mask) | (select_value & select_mask);
 
     // The issuer holds op/a/b/c until EXEC. Align the independent
     // arithmetic, multiply, rotate and logic paths with the barrel stage.
@@ -161,7 +179,7 @@ module ple_pe #(
     end
     always @* begin
         y = 0;
-        case (op)
+        case (last_op)
             41:  y = mul_y;
             0, 1, 2, 3, 4, 5, 6, 7: y = logic_y;
             8, 9, 24, 25, 26, 27, 32: y = add_y;
@@ -169,15 +187,15 @@ module ple_pe #(
             13, 14: y = shifted;
             15:  y[0] = flags_y[4];
             16:  y[0] = !flags_y[4];
-            17:  y[0] = a[31] != b[31] ? a[31] : !carry_y;
+            17:  y[0] = last_a[31] != last_b[31] ? last_a[31] : !carry_y;
             18:  y[0] = !carry_y;
             19, 20, 23: y = selected;
             21:  y[0] = flags_y[2];
             22:  y = shifted & shift_mask;
             28:  y = byte_y;
             29:  y = half_y;
-            30:  y = {b[15:0], a[15:0]};
-            31:  y = b[0] ? {16'd0, a[31:16]} : {16'd0, a[15:0]};
+            30:  y = {last_b[15:0], last_a[15:0]};
+            31:  y = last_b[0] ? {16'd0, last_a[31:16]} : {16'd0, last_a[15:0]};
 
             33:  y[0] = flags_y[3];
 

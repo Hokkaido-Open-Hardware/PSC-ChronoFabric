@@ -121,11 +121,13 @@ module PSC_ONE_138K_Chip_sim #(
         .gpio_uart_rx        (),
         .gpio_uart_tx        (),
 
+`ifndef PSC_DISABLE_HDMI
         // ---- HDMI ----
         .tmds_d_p_0          (),
         .tmds_d_n_0          (),
         .tmds_clk_p_0        (),
         .tmds_clk_n_0        (),
+`endif
 
         // ---------------- PSC-ONE SW ----------------
         .PSCONE_SW1          (PSCONE_SW1),

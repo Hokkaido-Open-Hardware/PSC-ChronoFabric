@@ -23,7 +23,7 @@
 
 SHELL := /bin/bash
 
-YOSYS   ?= ./yosys/build/yosys
+YOSYS   ?= $(or $(firstword $(wildcard ./yosys/build/yosys ../../tmp/yosys-tang138k/yosys)),yosys)
 NEXTPNR ?= nextpnr-himbaechel
 
 DEVICE ?= GW2AR-LV18QN88C8/I7

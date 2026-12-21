@@ -36,6 +36,17 @@ pub const SYS_PLE: u32                   = 13;
 pub const PLE_INSTALL: u32               = 0;
 pub const PLE_STEP: u32                  = 1;
 pub const PLE_STEP_WITH_RESET: u32       = 2;
+/// AE350 only. Write the session's wrapping 32-bit fabric busy counter to a1.
+pub const PLE_READ_CYCLES: u32           = 3;
+/// AE350 resident line stream. Only the kernel drives the two reserved windows.
+/// INIT takes tile count and first_input | carry_input << 6. RUN reads the
+/// installed input vector. READ copies a bounded number of successive output
+/// words. PROFILE copies the fixed set of read-only hardware counters.
+pub const PLE_STREAM_INIT: u32           = 4;
+pub const PLE_STREAM_RUN: u32            = 5;
+pub const PLE_STREAM_READ: u32           = 6;
+pub const PLE_PROFILE: u32               = 7;
+pub const PLE_STATS: usize               = 16;
 pub const PLE_NO_ENTRY: u32              = u32::MAX;
 
 /// Installation descriptor. Pointer fields are U-mode addresses of aligned arrays.

@@ -60,6 +60,8 @@ module PSC_ONE_138K_SOC #(
     parameter PLE_BANKED_RF                         = 0,
     parameter PLE_SDRAM                             = 1,
     parameter [31:0] PLE_RAM_BASE                   = 32'h0012_0000,
+    parameter PLE_SEPARATE_CLOCK                    = 0,
+    parameter integer PLE_L1_ROWS                   = 0,
     parameter PLE_TILE_DMA                          = 0
 )(
     // ==== RV32IS CPU IF ====
@@ -140,6 +142,7 @@ module PSC_ONE_138K_SOC #(
     output wire [5:0]   PSCONE_LED_OUT,
 
     // ------------------ PLE ------------------
+    input  wire         ple_core_clock,
     input  wire         PLE_CLK,
     inout  wire [PLE_GPIO_WIDTH-1:0] PLE_GPIO,
 
@@ -275,7 +278,9 @@ module PSC_ONE_138K_SOC #(
     wire irq_tx, irq_uart_cpu;
 `ifndef COCOTB_SIM
     wire ple_select = mmio_addr[31:8] == PLE_BASE[31:8] ||
-                      mmio_addr == PLE_BASE + 256 || mmio_addr == PLE_BASE + 260;
+                      mmio_addr == PLE_BASE + 256 || mmio_addr == PLE_BASE + 260 ||
+                      ((PLE_L1_ROWS != 0 || PLE_CACHE_KIB > 64) &&
+                       !mmio_rw && mmio_addr >= PLE_BASE + 264 && mmio_addr <= PLE_BASE + 292);
     wire ple_ready, ple_irq;
     wire [31:0] ple_rdata;
 `endif
@@ -394,16 +399,57 @@ module PSC_ONE_138K_SOC #(
     wire line_valid, line_write, line_ready;
     wire [31:0] line_addr;
     wire [255:0] line_wdata, line_rdata;
+    wire engine_clk = PLE_SEPARATE_CLOCK ? ple_core_clock : clock;
+    wire engine_reset_n, engine_valid, engine_wr, engine_ready;
+    wire [8:0] engine_addr;
+    wire [31:0] engine_wdata, engine_data;
+    wire cache_valid, cache_write, cache_ready;
+    wire [31:0] cache_addr;
+    wire [255:0] cache_wdata, cache_rdata;
+    generate if (PLE_SEPARATE_CLOCK) begin : split
+        // Same reset source as the AXI adapter, released locally on PLE edges.
+        (* ASYNC_REG = "TRUE" *) reg [2:0] reset_sync;
+        always @(posedge ple_core_clock or negedge ae350_ready)
+            if (!ae350_ready) reset_sync <= 0;
+            else reset_sync <= {reset_sync[1:0], 1'b1};
+        assign engine_reset_n = reset_sync[2];
+
+        PSC_AE350_PLE_cdc mmio_cdc (
+            .src_clk(clock), .src_reset_n(ae350_rstn),
+            .src_valid(mmio_valid && ple_select),
+            .src_request({mmio_rw,mmio_addr[8:0],mmio_wdata}),
+            .src_ready(ple_ready), .src_result(ple_rdata),
+            .dst_clk(engine_clk), .dst_reset_n(engine_reset_n),
+            .dst_valid(engine_valid), .dst_request({engine_wr,engine_addr,engine_wdata}),
+            .dst_ready(engine_ready), .dst_result(engine_data)
+        );
+        PSC_AE350_PLE_cdc #(.REQUEST_BITS(289), .REPLY_BITS(256), .HOLD_VALID(0)) line_cdc (
+            .src_clk(engine_clk), .src_reset_n(engine_reset_n),
+            .src_valid(cache_valid), .src_request({cache_write,cache_addr,cache_wdata}),
+            .src_ready(cache_ready), .src_result(cache_rdata),
+            .dst_clk(clock), .dst_reset_n(ae350_rstn),
+            .dst_valid(line_valid), .dst_request({line_write,line_addr,line_wdata}),
+            .dst_ready(line_ready), .dst_result(line_rdata)
+        );
+    end else begin : shared
+        assign engine_reset_n = ae350_rstn;
+        assign engine_valid = mmio_valid && ple_select;
+        assign {engine_wr,engine_addr,engine_wdata} = {mmio_rw,mmio_addr[8:0],mmio_wdata};
+        assign {ple_ready,ple_rdata} = {engine_ready,engine_data};
+        assign {line_valid,line_write,line_addr,line_wdata} = {cache_valid,cache_write,cache_addr,cache_wdata};
+        assign {cache_ready,cache_rdata} = {line_ready,line_rdata};
+    end endgenerate
+
     PSC_AE350_PLE #(
         .PE_COUNT(PLE_PE_COUNT), .CACHE_KIB(PLE_CACHE_KIB),
-        .BASE(PLE_RAM_BASE), .TILE_DMA(PLE_TILE_DMA)
+        .BASE(PLE_RAM_BASE), .TILE_DMA(PLE_TILE_DMA), .L1_ROWS(PLE_L1_ROWS)
     ) u_ple (
-        .clock(clock), .reset_n(ae350_rstn),
-        .valid(mmio_valid && ple_select), .wr(mmio_rw),
-        .addr(mmio_addr[8:0]), .wdata(mmio_wdata),
-        .ready(ple_ready), .rdata(ple_rdata), .irq(ple_irq),
-        .axi_valid(line_valid), .axi_write(line_write), .axi_addr(line_addr),
-        .axi_wdata(line_wdata), .axi_ready(line_ready), .axi_rdata(line_rdata)
+        .clock(engine_clk), .reset_n(engine_reset_n),
+        .valid(engine_valid), .wr(engine_wr),
+        .addr(engine_addr), .wdata(engine_wdata),
+        .ready(engine_ready), .rdata(engine_data), .irq(ple_irq),
+        .axi_valid(cache_valid), .axi_write(cache_write), .axi_addr(cache_addr),
+        .axi_wdata(cache_wdata), .axi_ready(cache_ready), .axi_rdata(cache_rdata)
     );
 
 

@@ -2,6 +2,18 @@
 
 [Tang Mega 138K の測定と再実行手順](../docs/tang138k-sv-performance.md)では、AE350 側のバスモデルから DDR3 版 PLE を駆動する。一般 SV は `ple/benchmark/tang138k.py`、連続推論などは同じスクリプトの `--extra`、Ising は `ple/benchmark/tang138k_ising.py` を使う。CPU_V1 と SDRAM 版の AUTO プロファイルはこの測定には使わない。
 
+[2026 年 12 月 21 日の CPU_V1 と SDRAM 版の再測定](../docs/ple-regression-20261221/README.md)に、以下の Ising と SNN の集計元を掲載した。
+
+## SNN の実機計測
+
+Tang Mega 138K で `PLE_READ_CYCLES` に対応する KERNEL.MEM を起動し、`fabric_run SNNCPU.ELF` と `fabric_run SNNPLE.ELF` を順に実行する。各 ELF は同じ入力列を使い、10 万ニューロンを更新する 1 sweep を 1 tick として 8 tick を計測する。
+
+- CPU 演算は入力設定後の `tick` と組み合わせ出力の取得を CPU の cycle（既定 800 MHz、比較用は 80 MHz）で測る。PLE 演算は `ple_sdram` の `+0x3C` にある busy カウンタ（80 MHz）を使い、命令取得・メモリ待ちを含む。周波数の異なるビルドの比較には Average Fmax と Neuron updates/s を使う。
+- E2E は両方とも CPU サイクルで、入力準備から次状態の取得まで。PLE では SYS_PLE、MMIO 入出力、完了待ちを含む。busy カウンタの読み出しは区間外。CPU の内側の計時コストは含む。
+- 通常版は各タイルを 8 sweep 進めてから次のタイルに移る。同じ sweep の 3,125 区間の合計から最小・平均・最大を求める。初期化、リング折返しの事前計算、UART、発火数の集計、正解照合は除外する。全 20 万語と折返し状態の PASS 判定は従来通り。
+- [常駐版](../docs/ae350-ple-hierarchy/README.md) は 1 sweep ずつ二面の状態を切り替える。
+- 平均周波数は `カウンタ周波数 × 8 ÷ 合計クロック`。毎秒更新数は平均周波数の 10 万倍。実機値は実行時の表示を参照。[ビルド方法](../docs/ple-regression-20261221/README.md)
+
 ## 既存環境と実装方針
 
 既存の [V1コア](../hardware/rtl/soc/cpu_v1/src/PSC_RV32_core.sv) はRV32Iと整数乗除算に対応する。[CPU単体シミュレータ](../hardware/sim/makefiles/Makefile.cpu.core) はV1を選択でき、[CoreMarkのコア単体テスト](../hardware/sim/cocotb_tb/coremark/coremark_cpucore_test.py) は命令バーストとデータポートにメモリを接続する。[Rust OSのボード設定](../software/os_rust/src/board/psc_one/board.mk) と同じ `riscv32im-unknown-none-elf` を採用した。性能測定ではV1本体とコミット信号を直接使用し、ベアメタルの小さいファームウェアをRAMにロードする。
@@ -87,7 +99,7 @@ PSC-RV32 V1上で32段（3,632ゲート、512 FF）は983クロック/tick、33�
 
 ### 2次元 Ising 焼きなまし回路
 
-CPU_V1 の RTL シミュレーションで、`ising_anneal_matrix` の既定の 4×4・混合結合は、CPU 単体の平均 **25,510.068 クロック／半スイープ**から、PLE 8 PE で **6,071.475 クロック／半スイープ**になった。1 スイープは片色ずつ更新する 2 tick で、処理速度は **4.20 倍**だった。CPU 単体は 4 行列サイズの全 4,624 tick、PLE 8 PE は 4×4 の全 2,122 tick で Icarus の全出力と一致した。
+CPU_V1 の RTL シミュレーションで、`ising_anneal_matrix` の既定の 4×4・混合結合は、CPU 単体の平均 **25,510.068 クロック／半スイープ**から、PLE 8 PE で **19,790.475 クロック／半スイープ**になった。1 スイープは片色ずつ更新する 2 tick で、処理速度は **1.29 倍**だった。CPU 単体は 4 行列サイズの全 4,624 tick、PLE 8 PE は 4×4 の全 2,122 tick で Icarus の全出力と一致した。
 
 既定の 8×8 は CPU 単体で平均 **154,511.814 クロック／半スイープ**だった。8 PE 版は **1,450 命令行**を必要とし、現行 RTL の上限 1,024 行を超えた。 [評価対象 RTL](../user_rtl/ising_anneal_matrix/ising_anneal_matrix.sv) · [測定条件・解の品質・再実行手順](../docs/ising-anneal-performance.md)
 
@@ -171,9 +183,9 @@ python3 -B SV2Rust/sv2rust.py user_rtl/sha256/sha256.sv --top sha256 \
 
 ### スパイキングニューラルネットの PLE 実行
 
-8 バンクの SDRAM 版 PLE 8 PE では、ベアメタルの `Stream` API で、SV2Rust が生成した通常の VLIW タイルを連続実行できる。SNN では 32 ニューロン分のタイルを 3,125 個まとめて起動し、PLE 側の SDRAM で現状態と次状態を分けて保持する。10 万ニューロンの RTL シミュレーションでは、更新のみが平均 **2,732,657 CPU クロック／ステップ**、全状態を CPU で回収・集計する場合が **5,181,532 クロック／ステップ**だった。 [Rust API](ple/runtime/stream.rs) · [測定条件と再実行手順](../docs/snn-streaming-performance.md)
+8 バンクの SDRAM 版 PLE 8 PE では、ベアメタルの `Stream` API で、SV2Rust が生成した通常の VLIW タイルを連続実行できる。SNN では 32 ニューロン分のタイルを 3,125 個まとめて起動し、PLE 側の SDRAM で現状態と次状態を分けて保持する。10 万ニューロンの RTL シミュレーションでは、更新のみが平均 **8,761,438 CPU クロック／ステップ**、全状態を CPU で回収・集計する場合が **11,211,148 クロック／ステップ**だった。 [Rust API](ple/runtime/stream.rs) · [測定条件と再実行手順](../docs/snn-streaming-performance.md)
 
-従来の SNN ホストは `start_eval()` と `read_eval_outputs()` の間で前のタイルを保存・集計し、平均 **5,322,548 CPU クロック／ステップ**だった。汎用の `get_outputs()` は評価結果を回収してから戻る。既存 21 回路の CPU 単体・PLE 指定を 2 PE・8 PE 構成で再評価した全 84 条件で、変更前後のファームウェアと各 tick のクロック数が一致した。 [従来のタイル処理](../docs/spiking-neural-network-performance.md) · [21 回路の比較 CSV](../docs/snn-streaming-sv-regression.csv)
+今回の再測定で従来の SNN ホストは `start_eval()` と `read_eval_outputs()` の間で前のタイルを保存・集計し、平均 **16,350,600 CPU クロック／ステップ**だった。汎用の `get_outputs()` は評価結果を回収してから戻る。過去の試験では、既存 21 回路の CPU 単体・PLE 指定を 2 PE・8 PE 構成で再評価した全 84 条件で、変更前後のファームウェアと各 tick のクロック数が一致した。 [従来のタイル処理](../docs/spiking-neural-network-performance.md) · [21 回路の比較 CSV](../docs/snn-streaming-sv-regression.csv)
 
 ## PSC-OS（Rust）のSDカードから実行する
 

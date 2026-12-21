@@ -19,6 +19,9 @@ module snn_line_tb;
     logic [255:0] expected_line [0:4095];
     localparam logic [31:0] BASE = 'h120000;
     ple_sdram #(.PE_COUNT(8), .BASE(BASE), .PARALLEL_MEM(1), .STREAMING(1)) engine (
+`ifndef SNN_PRE_L1
+        .invalidate_l1(1'b0),
+`endif
         .clock, .reset_n, .valid, .wr, .addr, .wdata, .ready, .rdata,
         .mem_valid, .mem_write, .mem_addr, .mem_wdata, .mem_done, .mem_rdata,
         .mem_line_read(), .mem_line_write(line_write), .mem_line_allocate(allocate_line),

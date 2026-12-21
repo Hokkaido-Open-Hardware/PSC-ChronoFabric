@@ -9,13 +9,28 @@ def slot(op, dst=0, a=0, b=0, c=0, width=32):
     return op << 58 | (width-1) << 53 | dst << 46 | a << 38 | b << 30 | c << 22
 
 
-def run(exe, path, count, dependent, replay, length=None):
+def run(exe, path, count, dependent, replay, length=None, mixed=None):
     path.mkdir(parents=True)
     rand = random.Random(350)
     old = [[rand.getrandbits(32) for _ in range(8)] for _ in range(count)]
     drive = 0xa55af00f
     first, carry = 44, 7
-    if length:
+    if mixed is not None:
+        # Compare short-issue operations after a last-slot -> first-slot RAW,
+        # while a later slot still needs the old value from the same bundle.
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]/'SV2Rust/ple/tests'))
+        from pe import expected as reference
+        ports = [128+first+i for i in range(8)]
+        ops = [(mixed*8+i)%34 for i in range(8)]
+        rows = [[slot(0,120+i,ports[i]) for i in range(8)],
+                [slot(8,120+i,120+(i-1)%8,ports[i]) for i in range(8)],
+                [slot(op,120+i,120+(i-1)%8,ports[7-i],128) for i,op in enumerate(ops)]]
+        expected = []
+        for line in old:
+            summed = [(x+line[i-1])&0xffffffff for i,x in enumerate(line)]
+            expected.append([reference(op,summed[i-1],line[7-i],drive) for i,op in enumerate(ops)])
+    elif length:
         # PC 127 is the last legal END for grouped replay. Exercise the
         # complete code RAM, including a different operation in each slot.
         ops = [8, 9, 13, 17, 3, 23, 41, 33]
@@ -101,3 +116,7 @@ if __name__ == '__main__':
         times = [run(args.exe.resolve(), args.work/f'mixed-{length}-{r}', 18, False, r, length)
                  for r in (0, 1)]
         print('PASS mixed slots, rows', length, 'cycles without/with replay', times)
+
+    for case in range(5):
+        cycles = run(args.exe.resolve(), args.work/f'short-{case}', 18, False, 1, mixed=case)
+        print('PASS mixed RAW/WAR', case, cycles)

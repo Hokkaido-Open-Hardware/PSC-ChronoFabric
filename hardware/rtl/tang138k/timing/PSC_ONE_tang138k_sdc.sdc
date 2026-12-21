@@ -24,9 +24,10 @@ set_clock_groups -asynchronous -group [get_clocks {clk80}] -group [get_clocks {m
 # after launch). There is no phase-related hold edge across these PLLs.
 set_max_delay -from [get_regs {u_dvi_tx_top/gen_vram.scanout/request_addr_* u_dvi_tx_top/gen_vram.scanout/request_bank_*}] -to [get_regs {u_dvi_tx_top/gen_vram.scanout/araddr_* u_dvi_tx_top/gen_vram.scanout/bank_*}] 12.500
 set_false_path -hold -from [get_regs {u_dvi_tx_top/gen_vram.scanout/request_addr_* u_dvi_tx_top/gen_vram.scanout/request_bank_*}] -to [get_regs {u_dvi_tx_top/gen_vram.scanout/araddr_* u_dvi_tx_top/gen_vram.scanout/bank_*}]
-# Line and frame-page handshakes each have a two-FF synchronizer in both directions.
-# Time the interstage paths normally. Exempt only the four asynchronous D inputs.
-set_false_path -to [get_pins {u_dvi_tx_top/gen_vram.scanout/request_sync_0_s0/D u_dvi_tx_top/gen_vram.scanout/completed_sync_0_s0/D u_dvi_tx_top/gen_vram.scanout/page_request_sync_0_s0/D u_dvi_tx_top/gen_vram.scanout/page_ack_sync_0_s0/D}]
+# First-stage line handshake inputs only. Time the interstage paths normally.
+set_false_path -to [get_pins {u_dvi_tx_top/gen_vram.scanout/request_sync_0_s0/D u_dvi_tx_top/gen_vram.scanout/completed_sync_0_s0/D}]
+# Enable the following with PSC_ENABLE_HDMI_USER_LOGIC and double buffering.
+# set_false_path -to [get_pins {u_dvi_tx_top/gen_vram.scanout/page_request_sync_0_s0/D u_dvi_tx_top/gen_vram.scanout/page_ack_sync_0_s0/D}]
 
 # DDR PHY qualifies PLL lock through lock_syn[0:1] before its lock counter.
 # Exclude only the reference-clock input to the first synchronizer D pin.

@@ -97,7 +97,8 @@ def control(work, name, app):
     write_program_trace(work/(app+'.txt'), ple.code, ple.input_order, rows,
                         None if state else ple.eval_pc, [[]]*32 if state else outputs,
                         outputs if state else None)
-    os.environ.update(APP_NAME=app, CPU_CLOCK_HZ='800000000')
+    os.environ['APP_NAME'] = app
+    os.environ.setdefault('CPU_CLOCK_HZ', '800000000')
     firmware(d, ple, rows, 'elf', use_ple=True)
     shutil.copyfile(d/'app.elf', work/(app+'.ELF'))
 

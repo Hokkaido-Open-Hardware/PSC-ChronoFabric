@@ -28,6 +28,11 @@ endif
 USER_FEATURES = firmware,user$(if $(and $(filter psc_one tang20k,$(BOARD)),$(filter v1,$(CPU_VERSION))),$(comma)pulp)$(if $(filter 1,$(MICROPYTHON)),$(comma)micropython)
 KERNEL_FEATURES = firmware$(if $(filter 1,$(MICROPYTHON)),$(comma)micropython)
 ifeq ($(BOARD),tang138k)
+AE350_CORE_MHZ ?= 800
+ifeq ($(filter 80 800,$(AE350_CORE_MHZ)),)
+$(error AE350_CORE_MHZ must be 80 or 800)
+endif
+export AE350_CORE_MHZ
 USER_FEATURES := $(USER_FEATURES),ae350
 KERNEL_FEATURES := $(KERNEL_FEATURES),ae350
 endif
@@ -38,7 +43,7 @@ COREMARK_DEPS := $(ROOT)/build.rs $(ROOT)/coremark/core_portme.c $(ROOT)/coremar
     $(COREMARK_DIR)/coremark.h $(COREMARK_DIR)/coremark.md5 \
     $(addprefix $(COREMARK_DIR)/core_,main.c list_join.c matrix.c state.c util.c)
 # The board PLL drives the CPU cycle counter independently of the PLE.
-COREMARK_CPU_HZ ?= $(if $(filter tang138k,$(BOARD)),800000000,60000000)
+COREMARK_CPU_HZ ?= $(if $(filter tang138k,$(BOARD)),$(AE350_CORE_MHZ)000000,60000000)
 COREMARK_CONFIG = :$(COREMARK_CPU_HZ):$(CC):$(ARCH)
 $(BUILD)/user.elf: private export COREMARK_CPU_HZ := $(COREMARK_CPU_HZ)
 $(BUILD)/user.elf: private export COREMARK_ARCH := $(ARCH)
@@ -85,7 +90,7 @@ config: $(BUILD)/kernel.config
 FORCE:
 
 $(BUILD)/kernel.config: FORCE
-	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $(BUILD)/kernel.config "$(BOARD):kernel-sd:$(KERNEL_FEATURES)"
+	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $(BUILD)/kernel.config "$(BOARD):kernel-sd:$(KERNEL_FEATURES):$(AE350_CORE_MHZ)"
 
 $(BUILD)/user.config: FORCE
 	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $@ "$(BOARD):$(USER_FEATURES)$(COREMARK_CONFIG)"

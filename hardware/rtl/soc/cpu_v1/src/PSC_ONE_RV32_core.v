@@ -457,6 +457,7 @@ module PSC_ONE_RV32_core #(
         ) u_ple (
             .clock     (fabric_clock),
             .reset_n   (reset_n),
+            .invalidate_l1 (1'b0),
             .valid     (ple_valid),
             .wr        (ple_rw),
             .addr      (ple_addr[7:0]),
