@@ -43,8 +43,10 @@ module PSC_AE350_PLE #(
             ack <= accepted;
             if (accepted) read_result <= response;
             if (accepted || ack) host_valid <= 0;
-            else if (valid && !host_valid) begin
-                host_valid <= 1;
+            else if (valid && !host_valid) host_valid <= 1;
+            // An acceptance requires a buffered transaction. Keep the
+            // engine's ready decode off the payload register enables.
+            if (valid && !host_valid && !ack) begin
                 host_addr <= addr;
                 host_wr <= wr;
                 host_wdata <= wdata;

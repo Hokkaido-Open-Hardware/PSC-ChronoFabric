@@ -20,6 +20,13 @@ module ae350_bus_tb;
         .UART_RXD(1'b1), .gpio_uart_rx(uart_rx), .SD_D0(1'b1));
 
     always @(posedge dut.clk_x1) if (reset_n) begin
+        if (dut.u_soc.ae350_rstn) begin
+            if (dut.u_soc.u_ple.u_engine.group_run !==
+                (dut.u_soc.u_ple.u_engine.phase == dut.u_soc.u_ple.u_engine.STREAM_BATCH))
+                $fatal(1, "Grouped execution out of phase");
+            if (dut.u_soc.u_ple.accepted && !dut.u_soc.u_ple.host_valid)
+                $fatal(1, "PLE accepted an unbuffered transaction");
+        end
         if (dut.err) $fatal(1, "DDR controller fault");
         if (dut.bt_axi_awvalid && (dut.bt_axi_awaddr[4:0] != 0 ||
                 dut.bt_axi_awlen != 7 || dut.bt_axi_awsize != 2 || dut.bt_axi_awburst != 1 ||

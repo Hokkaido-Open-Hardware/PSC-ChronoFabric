@@ -81,4 +81,6 @@ run pnr
 
 ### NNPLEの実機比較用ビルド
 
+リポジトリ直下で `bash hardware/rtl/tang138k/timing/rebuild.sh` を実行する。現行の同期TEMP RAM版はGowin V1.9.12.03の面積優先、map 4、配置3、配線0、最大ファンアウト20を使う。初段の出力は配置専用。最終段のSTAとログを確認する。GUIの既存出力やGAR内のイメージは更新されない。
+
 [再現性調査と再ビルド手順](../../../../docs/tang138k-nnple-repro.md)を参照。v0.9.4のSPI Flashピン配置を維持し、割り込みをAPBクロックで同期した。12月20日版で初回配置を再利用した結果は、80 MHzの `clk_x1` でsetup / holdとも0件、全体ではリセット解除13端点とHDMIのパルス幅違反が残る。この旧版は実機NNPLEでTEMP異常を確認済み。同期RAMへの変更と再検証の状況は[12月21日の作業記録](../../../../docs/tang138k-ple-debug-20261221.md)を参照。

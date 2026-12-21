@@ -57,17 +57,17 @@ Gowin V1.9.12.03、GW5AST-LV138PG484AC1/I0 rev B。AE350 800 MHz設定、AHB 50 
 - Aは原始SVをIcarusで実行し、VerilatorのAE350バスモデルから同じインストール・起動・読出しを行った。通常2回と、間隔を変え別領域のDDR_H読み書きを競合させた2回で1024出力語すべて一致。各ペアはFPGAリセットなし。競合条件では100状態語×64 tick×2回も原始SVの対応ビットと一致。通常条件は各回ともインストールを除き6985ライン読出し、1201ライン書込み。検出器の負試験でtick 4の期待値を1ビット変え、同tickのコマンド11、0xe800b024で停止を確認。
 - B/Cの実機は接続できず未実施。補助試験でUnicorn 2.1.4からI-Cache設定の異なる2カーネルを起動し、各3 ELFを各2回実行した。NNPLEのFAT32読込全体とエントリ時のロード領域41890バイトをELFと比較。各設定で2回分のMMIO 13452操作が一致。ポーリングは即完了のモデルで、出力はAの読出しを再生した。12回のUART出力はすべてSVと一致したが、キャッシュや実機の配線遅延は模擬していない。
 
-## 旧構成の配置配線記録
+## 同期RAM版の再ビルド
 
 Gowin V1.9.12.03を使う。リポジトリ直下から次を実行すると `tmp/` 以下に独立したプロジェクトができる。既存のGUIプロジェクトとGARには書き込まない。
 
 ```bash
-R=report/nnple-tang138k-20261220
-bash hardware/rtl/tang138k/timing/rebuild.sh "$R/timing/base.p"
-python3 hardware/sim/python_tool/report_gowin_timing.py "$R"/timing/verify/*_tr_content.html clk_x1
+bash hardware/rtl/tang138k/timing/rebuild.sh
 ```
 
-引数なしの `bash hardware/rtl/tang138k/timing/rebuild.sh` はv0.9.4から配置を新たに作成し、最終ビルドに渡す。初段は配置作成専用。保存済みの配置を使った再現はTEMP変更前のソースで確認した。現行スクリプトは最新のTEMPもコピーし、通常データ経路に違反があると失敗する。引数なしでの一括実行結果は未確認。結果は毎回 `final/PSC-ChronoFabric_TANG138K/impl/pnr/` のSTAとSHA-256で確認する。配置を使わず単にmap_optionを4にするだけでは不十分だった。ログと条件別の結果は `timing/results.csv` と各試行のフォルダに残した。
+初段は配置作成専用。両段ともv0.9.4のプロジェクトに現行RTLを反映し、0.200 nsのsetup不確かさを維持する。最終段でSPI Flashの入力レジスタを配置指定する。結果は出力先の `final/PSC-ChronoFabric_TANG138K/impl/pnr/` で確認する。スクリプトはTEMPのSDPB 8個と通常データ経路のSTAを検査する。保留したrecoveryと最小パルス幅も含めて[作業記録](tang138k-ple-debug-20261221.md)を参照。
+
+引数に初段の `.p` を指定すると配置作成を省略できる。`--archive-seed` は旧配置との比較用で、初段だけ旧RTL・旧制約を使う。12月20日の試行結果は `report/nnple-tang138k-20261220/timing/results.csv` に保存した。旧版の再現には当時のソースと設定が必要。
 
 ## 機能テストの再実行
 
@@ -200,7 +200,9 @@ I/D有効で提供されたNNDIAGの結果を、実機ログ受領前に作っ�
 ```bash
 F=report/ple-temp-20261221
 t=hardware/rtl/soc/soc_tang138k_top
+mkdir -p tmp
 w=$(mktemp -d "$PWD/tmp/ple-check.XXXXXXXX")
+export CCACHE_DIR="$w/ccache"
 iverilog -g2012 -s ae350_temp101_tb -o "$w/mini" hardware/sim/testbench/ae350_temp101_tb.sv "$t/PSC_AE350_PLE.sv" hardware/rtl/accelerator/ple/src/ple_pe.sv
 vvp "$w/mini"
 vvp "$w/mini" +fault
@@ -209,6 +211,7 @@ vvp "$w/oldtest"
 make -C hardware/sim -f makefiles/Makefile.tang138k.cpu simulate_AE350_BUS simulate_AE350_COUNTER build_AE350_SV TEST_BUILD_ROOT="$w" >"$w/build.log"
 exe=$(sed -n 's/^BENCH_EXE=//p' "$w/build.log")
 python3 -B SV2Rust/ple/test_regression.py
+python3 -B hardware/sim/python_tool/test_ple_stream_group.py --work "$w/group" --exe "$exe"
 python3 -B hardware/sim/python_tool/test_ae350_nn.py --work "$w/nn" --exe "$exe" --elf "$F/sd/NNPLE.ELF"
 python3 -B hardware/sim/python_tool/build_ae350_diag.py --work "$w/diag" --elf "$F/sd/NNPLE.ELF" --exe "$exe"
 python3 -B user_rtl/spiking_neural_network/build_pscos.py --work "$w/snn" --exe "$exe"

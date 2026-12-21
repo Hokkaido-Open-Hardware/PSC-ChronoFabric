@@ -366,7 +366,10 @@ module ple_sdram #(
         batch_next <= group_eligible && stream_left >= 10;
         batch_last <= stream_left < 17;
     end
-    wire group_run = GROUPS && phase == STREAM_BATCH;
+    // Set and clear on the same edges as STREAM_BATCH entry and exit.
+    // This lets synthesis replicate one FF near the eight ALU input muxes.
+    reg batch_active;
+    wire group_run = GROUPS && batch_active;
     wire group_fire, group_arith, group_commit;
     wire [5:0] group_op;
     wire [31:0] group_addr;
@@ -861,6 +864,7 @@ module ple_sdram #(
     always @(posedge clock) begin
         if (!reset_n || clear_pending) begin
             phase         <= CLEAR_OUT;
+            batch_active  <= 0;
             initialized   <= reset_n;
             code_addr     <= 0;
             upload_wide   <= 0;
@@ -1033,6 +1037,7 @@ module ple_sdram #(
                         stream_left <= stream_left - 13'd1;
                         stream_prev <= stream_tail;
                         phase <= GROUPS && batch_next ? STREAM_BATCH : STREAM_INPUT;
+                        batch_active <= GROUPS && batch_next;
                     end
                 end
                 STREAM_BATCH: if (GROUPS) begin
@@ -1048,7 +1053,10 @@ module ple_sdram #(
                         stream_tile <= stream_tile + 12'd8;
                         stream_left <= stream_left - 13'd8;
                         stream_prev <= group_tail;
-                        if (batch_last) phase <= STREAM_INPUT;
+                        if (batch_last) begin
+                            phase <= STREAM_INPUT;
+                            batch_active <= 0;
+                        end
                     end
                 end
                 FETCH_TAG: if (resp_done) begin
