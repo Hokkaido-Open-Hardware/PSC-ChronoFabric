@@ -52,6 +52,47 @@ to the root of a FAT32 SD card. Replace the previous pair together.
 The board names also work with `BOARD=tang20k verify` and `BOARD=tang138k verify`.
 The original `BOARD=psc_one` build keeps its lowercase outputs for existing simulation tools.
 
+### CoreMark on AE350 and CPU_V1
+
+The RV32 user shell links the [EEMBC CoreMark submodule](../../hardware/sim/coremark)
+at v1.02. Its sources must be present when building. The build checks the upstream
+files against `coremark.md5` and compiles them together with the
+[bare-metal port](coremark/core_portme.c). No separate ELF is needed on the card.
+Boot the matching image pair above and type `help`, then `coremark`.
+
+| Board | Configured CPU clock | Code, stack and static dataset |
+| --- | ---: | --- |
+| Tang Mega 138K, AE350 | 800 MHz | DDR3 |
+| Tang Nano 20K, CPU_V1 | 60 MHz | SDRAM |
+
+These are build settings. For a different CPU PLL, set `COREMARK_CPU_HZ` in Hz
+on the board build command. The 80 MHz PLE and 50 MHz AHB clocks on the 138K
+do not enter the calculation. The shell starts at virtual address `0x00400000`
+and uses the 128 KiB stack below `0x00500000`. Neither profile uses ILM or DLM.
+Both use Clang, `-O3`, RV32IM with Zicsr and Zifencei, ILP32 and one context.
+The console prints the compiler version and flags. Caches and external memory
+can affect the comparison.
+
+Each command runs both [official 2K seed sets](../../hardware/sim/coremark/README.md)
+with a 2,000-byte static buffer. A 10-iteration trial estimates the count for
+12 seconds. Each seed set gets up to four attempts including the trial. The
+command stays silent until the measurements finish. A valid score requires
+at least 10 seconds and the upstream CRC and type checks for **both** runs.
+Allow about 25 seconds or longer if a retry is needed.
+
+The port reads the U-mode `cycleh/cycle/cycleh` CSRs, retries a torn read and
+subtracts timestamps modulo 2^64. AE350 startup enables CY in `mcounteren` and
+`scounteren`. CPU_V1 exposes both read-only CSRs directly. The two reports
+show the accepted iterations, CPU cycles, seconds and CRCs. Only the performance
+run contributes to the score. With N iterations, C cycles and CPU frequency F
+in Hz, CoreMark is N × F / C and CoreMark/MHz is N × 1,000,000 / C.
+
+With Unicorn 2.1.4 available to Python, run `make -C software/os_rust smoke-coremark`
+from the repository root using the default clocks. This executes both user
+images with simulated syscalls and counter reads, including wraparound, short
+runs, a stalled counter and a corrupted validation reference. The synthetic
+timings are only for checking the calculations and error paths.
+
 ### Tang Mega 138K Pro
 
 Use the [GPIO UART and Flash setup](../../firmware/README.md). The same Flash loader

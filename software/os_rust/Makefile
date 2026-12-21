@@ -31,6 +31,19 @@ ifeq ($(BOARD),tang138k)
 USER_FEATURES := $(USER_FEATURES),ae350
 KERNEL_FEATURES := $(KERNEL_FEATURES),ae350
 endif
+ifneq ($(filter tang138k:% tang20k:v1 psc_one:v1,$(BOARD):$(CPU_VERSION)),)
+USER_FEATURES := $(USER_FEATURES),coremark
+COREMARK_DIR := $(ROOT)/../../hardware/sim/coremark
+COREMARK_DEPS := $(ROOT)/build.rs $(ROOT)/coremark/core_portme.c $(ROOT)/coremark/core_portme.h \
+    $(COREMARK_DIR)/coremark.h $(COREMARK_DIR)/coremark.md5 \
+    $(addprefix $(COREMARK_DIR)/core_,main.c list_join.c matrix.c state.c util.c)
+# The board PLL drives the CPU cycle counter independently of the PLE.
+COREMARK_CPU_HZ ?= $(if $(filter tang138k,$(BOARD)),800000000,60000000)
+COREMARK_CONFIG = :$(COREMARK_CPU_HZ):$(CC):$(ARCH)
+$(BUILD)/user.elf: private export COREMARK_CPU_HZ := $(COREMARK_CPU_HZ)
+$(BUILD)/user.elf: private export COREMARK_ARCH := $(ARCH)
+$(BUILD)/user.elf: private export COREMARK_CC = $(CC)
+endif
 CARGO ?= cargo
 OBJCOPY ?= llvm-objcopy
 CC := clang
@@ -75,7 +88,7 @@ $(BUILD)/kernel.config: FORCE
 	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $(BUILD)/kernel.config "$(BOARD):kernel-sd:$(KERNEL_FEATURES)"
 
 $(BUILD)/user.config: FORCE
-	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $@ "$(BOARD):$(USER_FEATURES)"
+	@python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=sys.argv[2]; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(s) if not p.exists() or p.read_text()!=s else None' $@ "$(BOARD):$(USER_FEATURES)$(COREMARK_CONFIG)"
 
 .PHONY: tang20k tang138k
 tang20k tang138k:
@@ -141,7 +154,7 @@ $(BUILD)/tjpgd.o: $(OS)/third_party/tjpgd/src/tjpgd.c $(OS)/third_party/tjpgd/sr
 	cp $(OS)/third_party/tjpgd/src/tjpgd.c $(OS)/third_party/tjpgd/src/tjpgd.h $(ROOT)/tools/tjpgdcnf.h $(BUILD)/tjpgd/
 	$(CC) $(CFLAGS) -I$(BUILD)/tjpgd -c $(BUILD)/tjpgd/tjpgd.c -o $@
 
-$(BUILD)/user.elf: $(BUILD)/user.config $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(LINK_DIR)/user.ld $(BUILD)/tjpgd.o $(MP_DEPS) $(ROOT)/Makefile
+$(BUILD)/user.elf: $(BUILD)/user.config $(RUST_SOURCES) $(ROOT)/Cargo.toml $(BOARD_FILES) $(LINK_DIR)/user.ld $(BUILD)/tjpgd.o $(MP_DEPS) $(COREMARK_DEPS) $(ROOT)/Makefile
 	RUSTFLAGS="$(RUSTFLAGS) $(BOARD_RUSTFLAGS)" $(CARGO) $(RUST_TOOLCHAIN) rustc --offline $(CARGO_TARGET_FLAGS) --manifest-path $(ROOT)/Cargo.toml --target $(TARGET) --release --features $(USER_FEATURES) --bin user -- -C link-arg=-L$(BOARD_DIR) -C link-arg=-T$(LINK_DIR)/user.ld -C link-arg=--no-relax -C link-arg=$(BUILD)/tjpgd.o $(MP_LINK_FLAGS) -C link-arg=$(LIBDIR)/libm.a -C link-arg=$(LIBDIR)/libc.a -C link-arg=$(LIBGCC) -C link-arg=-Map=$(BUILD)/user.map
 	cp $(CARGO_OUT)/$(TARGET)/release/user $@
 
@@ -176,3 +189,7 @@ check:
 smoke-tang138k: tang138k
 	$(MAKE) -C $(OS)/elf_apps BIN_DIR=$(ROOT)/build/tang138k hello
 	python3 -B $(ROOT)/tools/ae350_boot.py
+
+.PHONY: smoke-coremark
+smoke-coremark: tang20k tang138k
+	python3 -B $(ROOT)/tools/coremark_smoke.py

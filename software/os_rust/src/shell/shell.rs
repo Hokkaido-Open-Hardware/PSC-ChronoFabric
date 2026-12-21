@@ -223,6 +223,10 @@ fn dispatch(args: &[&str]) -> Result<(), i32> {
     let argument = args.get(1).copied();
     match command {
         "hello" => out!("Hello world from shell!\n"),
+        #[cfg(feature = "coremark")]
+        "coremark" if args.len() == 1 => super::coremark::run(),
+        #[cfg(feature = "coremark")]
+        "coremark" => out!("usage: coremark\n"),
         // ELF execution is synchronous: the kernel restores this shell on program exit.
         "run" if args.len() == 2 => {
             out!("run: exit {}\n", super::elf_command::cmd_run_elf(args[1])?)
@@ -390,7 +394,11 @@ fn dispatch(args: &[&str]) -> Result<(), i32> {
         }
         // Exiting the shell asks the kernel to restart PSC-OS; it does not return.
         "exit" | "quit" | "q" => exit(),
-        "help" => out!("{HELP}"),
+        "help" => {
+            out!("{HELP}");
+            #[cfg(feature = "coremark")]
+            out!("coremark (2 KB, performance + validation, at least 10 s each)\n");
+        }
         _ => out!("unknown command or invalid arguments: {command}; use help\n"),
     }
     Ok(())
