@@ -1,0 +1,314 @@
+OpenROAD 26Q4-4490-g51b519df38 
+Features included (+) or not (-): -GPU +GUI
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 8 thread(s).
+ time 1ps
+ capacitance 1fF
+ resistance 1kohm
+ voltage 1v
+ current 1mA
+ power 1pW
+ distance 1um
+POINT grid 1000 -50.989435100308214 16.27352425989107 -741.1052912101994 0.0 26 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           5.730494391e-03 3.417996049e-04 1.440010465e-06 6.073733792e-03  40.2%
+Combinational        1.256676042e-03 1.807912020e-03 4.023537713e-06 3.068611724e-03  20.3%
+Clock                3.686687443e-03 2.261764137e-03 5.477079412e-07 5.948998965e-03  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                1.067378931e-02 4.411461297e-03 6.011820460e-06 1.509126183e-02 100.0%
+                               70.7%           29.2%            0.0%
+Startpoint: reset_n (input port clocked by core)
+Endpoint: u_inst_engine.u_inst_unit.u_regfile.registers[505]$_DFFE_PN0P_
+          (recovery check against rising-edge clock core)
+Path Group: asynchronous
+Path Type: max
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 ^ input external delay
+   0.0000   50.0000 ^ reset_n (in)
+  20.3593   70.3593 ^ hold9378/Y (BUFx2_ASAP7_75t_R)
+  15.9373   86.2966 ^ hold9375/Y (BUFx2_ASAP7_75t_R)
+  16.1283  102.4249 ^ hold9379/Y (BUFx2_ASAP7_75t_R)
+  16.1229  118.5478 ^ input4471/Y (BUFx3_ASAP7_75t_R)
+  19.3682  137.9161 ^ hold9380/Y (BUFx2_ASAP7_75t_R)
+  27.9660  165.8821 ^ hold9376/Y (BUFx2_ASAP7_75t_R)
+  27.1329  193.0150 ^ hold9381/Y (BUFx2_ASAP7_75t_R)
+  32.8529  225.8679 ^ place8614/Y (BUFx3_ASAP7_75t_R)
+  62.1018  287.9697 ^ place8613/Y (BUFx3_ASAP7_75t_R)
+ 107.1901  395.1599 ^ place8612/Y (BUFx3_ASAP7_75t_R)
+ 125.2606  520.4205 ^ place8611/Y (BUFx3_ASAP7_75t_R)
+  27.5385  547.9590 ^ u_inst_engine.u_inst_unit.u_regfile.registers[505]$_DFFE_PN0P_/RESETN (DFFASRHQNx1_ASAP7_75t_R)
+           547.9590   data arrival time
+
+1000.0000 1000.0000   clock core (rise edge)
+   0.0000 1000.0000   clock source latency
+   0.0000 1000.0000 ^ clock (in)
+  35.5229 1035.5229 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.9766 1064.4995 ^ clkbuf_2_2_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.7027 1092.2023 ^ clkbuf_3_5_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.9235 1121.1257 ^ clkbuf_5_20__f_clock/Y (BUFx24_ASAP7_75t_R)
+  28.6677 1149.7935 ^ clkbuf_leaf_61_clock/Y (BUFx24_ASAP7_75t_R)
+   1.4743 1151.2677 ^ u_inst_engine.u_inst_unit.u_regfile.registers[505]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   0.0000 1151.2677   clock reconvergence pessimism
+  26.3627 1177.6305   library recovery time
+          1177.6305   data required time
+-------------------------------------------------------------
+          1177.6305   data required time
+          -547.9590   data arrival time
+-------------------------------------------------------------
+           629.6715   slack (MET)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[55]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock source latency
+   0.0000    0.0000 ^ clock (in)
+  37.0888   37.0888 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.1119   67.2007 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.8116   95.0123 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.7186  124.7309 ^ clkbuf_5_27__f_clock/Y (BUFx24_ASAP7_75t_R)
+  30.9080  155.6389 ^ clkbuf_leaf_132_clock/Y (BUFx24_ASAP7_75t_R)
+   1.4825  157.1214 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  64.9178  222.0393 v u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  29.1616  251.2009 v place8431/Y (BUFx6f_ASAP7_75t_R)
+  25.8794  277.0803 v place8430/Y (BUFx6f_ASAP7_75t_R)
+  15.4506  292.5309 ^ _40510_/Y (NOR2x1_ASAP7_75t_R)
+  62.4225  354.9534 v _68244_/SN (FAx1_ASAP7_75t_R)
+  25.5856  380.5390 ^ _38459_/Y (INVx1_ASAP7_75t_R)
+  43.1779  423.7169 v _68574_/SN (FAx1_ASAP7_75t_R)
+  14.1957  437.9126 ^ _38545_/Y (INVx1_ASAP7_75t_R)
+  14.6752  452.5878 v _69220_/CON (HAxp5_ASAP7_75t_R)
+  18.8607  471.4484 ^ _63801_/Y (INVx1_ASAP7_75t_R)
+  43.4184  514.8668 v _68938_/SN (FAx1_ASAP7_75t_R)
+  17.2959  532.1627 ^ _42708_/Y (INVx1_ASAP7_75t_R)
+  44.0171  576.1798 v _68567_/SN (FAx1_ASAP7_75t_R)
+  23.2790  599.4588 ^ _63834_/Y (INVx1_ASAP7_75t_R)
+  43.4091  642.8679 v _68691_/SN (FAx1_ASAP7_75t_R)
+  17.7051  660.5729 ^ _38465_/Y (INVx1_ASAP7_75t_R)
+  39.7145  700.2874 v _69002_/SN (FAx1_ASAP7_75t_R)
+  17.2198  717.5072 ^ _43847_/Y (INVx1_ASAP7_75t_R)
+  53.5069  771.0141 ^ _68619_/SN (FAx1_ASAP7_75t_R)
+  17.3474  788.3615 v _42763_/Y (INVx1_ASAP7_75t_R)
+  29.6603  818.0219 ^ _69493_/CON (HAxp5_ASAP7_75t_R)
+  22.8564  840.8782 v _69493_/SN (HAxp5_ASAP7_75t_R)
+  43.8976  884.7758 v _62344_/Y (OR4x1_ASAP7_75t_R)
+  35.7173  920.4930 v _62345_/Y (OR3x1_ASAP7_75t_R)
+  37.1425  957.6356 v _62346_/Y (OR3x1_ASAP7_75t_R)
+  27.2271  984.8626 v _62529_/Y (OR2x2_ASAP7_75t_R)
+  44.0230 1028.8856 v _62535_/Y (OA33x2_ASAP7_75t_R)
+  26.4945 1055.3801 v _62540_/Y (AO21x1_ASAP7_75t_R)
+  26.4282 1081.8083 v _62542_/Y (OA21x2_ASAP7_75t_R)
+  26.3581 1108.1665 v _62545_/Y (OA21x2_ASAP7_75t_R)
+  32.2755 1140.4420 v _62551_/Y (OA211x2_ASAP7_75t_R)
+  32.9223 1173.3643 ^ _62552_/Y (XOR2x2_ASAP7_75t_R)
+  19.9015 1193.2659 ^ _62554_/Y (OA21x2_ASAP7_75t_R)
+   0.0582 1193.3240 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[55]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+          1193.3240   data arrival time
+
+1000.0000 1000.0000   clock core (rise edge)
+   0.0000 1000.0000   clock source latency
+   0.0000 1000.0000 ^ clock (in)
+  35.5229 1035.5229 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.6379 1064.1608 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.8301 1091.9908 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.3463 1121.3372 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.4173 1153.7544 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.2009 1154.9553 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[55]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.0399 1157.9952   clock reconvergence pessimism
+ -15.6607 1142.3346   library setup time
+          1142.3346   data required time
+-------------------------------------------------------------
+          1142.3346   data required time
+          -1193.3240   data arrival time
+-------------------------------------------------------------
+           -50.9894   slack (VIOLATED)
+
+
+Startpoint: reset_n (input port clocked by core)
+Endpoint: u_fetch_unit.u_mmu_i.l1_pte[19]$_DFFE_PN0P_
+          (removal check against rising-edge clock core)
+Path Group: asynchronous
+Path Type: min
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 ^ input external delay
+   0.0000   50.0000 ^ reset_n (in)
+  20.0305   70.0305 ^ hold9378/Y (BUFx2_ASAP7_75t_R)
+  15.4300   85.4605 ^ hold9375/Y (BUFx2_ASAP7_75t_R)
+  15.5633  101.0238 ^ hold9379/Y (BUFx2_ASAP7_75t_R)
+  15.6846  116.7084 ^ input4471/Y (BUFx3_ASAP7_75t_R)
+  18.8870  135.5954 ^ hold9380/Y (BUFx2_ASAP7_75t_R)
+  26.2713  161.8667 ^ hold9376/Y (BUFx2_ASAP7_75t_R)
+  58.4453  220.3120 ^ place8618/Y (BUFx3_ASAP7_75t_R)
+   0.6378  220.9497 ^ u_fetch_unit.u_mmu_i.l1_pte[19]$_DFFE_PN0P_/RESETN (DFFASRHQNx1_ASAP7_75t_R)
+           220.9497   data arrival time
+
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock source latency
+   0.0000    0.0000 ^ clock (in)
+  37.0888   37.0888 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.1793   67.2681 ^ clkbuf_2_1_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.0955   97.3636 ^ clkbuf_3_2_0_clock/Y (BUFx24_ASAP7_75t_R)
+  32.8181  130.1816 ^ clkbuf_5_10__f_clock/Y (BUFx24_ASAP7_75t_R)
+  33.0540  163.2357 ^ clkbuf_leaf_182_clock/Y (BUFx24_ASAP7_75t_R)
+   0.9789  164.2146 ^ u_fetch_unit.u_mmu_i.l1_pte[19]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   0.0000  164.2146   clock reconvergence pessimism
+  39.4420  203.6565   library removal time
+           203.6565   data required time
+-------------------------------------------------------------
+           203.6565   data required time
+          -220.9497   data arrival time
+-------------------------------------------------------------
+            17.2932   slack (MET)
+
+
+Startpoint: program_mem_read_data[3] (input port clocked by core)
+Endpoint: u_fetch_unit.u_predict.u_normal.words[4][3]$_DFFE_PP_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: min
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 v input external delay
+   0.0000   50.0000 v program_mem_read_data[3] (in)
+  22.3276   72.3276 v hold9677/Y (BUFx2_ASAP7_75t_R)
+  18.5845   90.9121 v hold9654/Y (BUFx2_ASAP7_75t_R)
+  23.5321  114.4442 v input4462/Y (BUFx3_ASAP7_75t_R)
+  45.8436  160.2879 v hold9655/Y (BUFx2_ASAP7_75t_R)
+  38.9560  199.2439 v _64948_/Y (OA21x2_ASAP7_75t_R)
+   0.0648  199.3087 v u_fetch_unit.u_predict.u_normal.words[4][3]$_DFFE_PP_/D (DFFHQNx1_ASAP7_75t_R)
+           199.3087   data arrival time
+
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock source latency
+   0.0000    0.0000 ^ clock (in)
+  37.0888   37.0888 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.9138   67.0026 ^ clkbuf_2_0_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.0726   96.0752 ^ clkbuf_3_1_0_clock/Y (BUFx24_ASAP7_75t_R)
+  33.9603  130.0356 ^ clkbuf_5_4__f_clock/Y (BUFx24_ASAP7_75t_R)
+  35.9583  165.9939 ^ clkbuf_leaf_15_clock/Y (BUFx24_ASAP7_75t_R)
+   2.6488  168.6427 ^ u_fetch_unit.u_predict.u_normal.words[4][3]$_DFFE_PP_/CLK (DFFHQNx1_ASAP7_75t_R)
+   0.0000  168.6427   clock reconvergence pessimism
+  14.3925  183.0352   library hold time
+           183.0352   data required time
+-------------------------------------------------------------
+           183.0352   data required time
+          -199.3087   data arrival time
+-------------------------------------------------------------
+            16.2735   slack (MET)
+
+
+POINT grid 2000 949.0107626581688 16.27352425989107 0.0 0.0 0 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           2.865247196e-03 1.708998025e-04 1.440010465e-06 3.037587041e-03  40.2%
+Combinational        6.283380208e-04 9.039560100e-04 4.023537713e-06 1.536317635e-03  20.4%
+Clock                1.843343722e-03 1.130882069e-03 5.477079412e-07 2.974773291e-03  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                5.336894654e-03 2.205730649e-03 6.011820460e-06 7.548636757e-03 100.0%
+                               70.7%           29.2%            0.1%
+POINT grid 666.667 -384.3224642787909 16.27352425989107 -203763.30748624256 0.0 1766 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           8.595721796e-03 5.126997712e-04 1.440010465e-06 9.109861217e-03  40.2%
+Combinational        1.885009231e-03 2.711849520e-03 4.023537713e-06 4.600882065e-03  20.3%
+Clock                5.530029535e-03 3.392645158e-03 5.477079412e-07 8.923222311e-03  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                1.601092145e-02 6.617241073e-03 6.011820460e-06 2.263417467e-02 100.0%
+                               70.7%           29.2%            0.0%
+POINT grid 500 -550.9894784683953 16.27352425989107 -688043.9996374428 0.0 3860 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           1.146098878e-02 6.835992099e-04 1.440010465e-06 1.214602776e-02  40.2%
+Combinational        2.513352083e-03 3.615824040e-03 4.023537713e-06 6.133199669e-03  20.3%
+Clock                7.373374887e-03 4.523528274e-03 5.477079412e-07 1.189745031e-02  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                2.134757861e-02 8.822922595e-03 6.011820460e-06 3.017651290e-02 100.0%
+                               70.7%           29.2%            0.0%
+POINT grid 400 -650.9894316308613 16.27352425989107 -1119506.3552063173 0.0 4621 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           1.432619244e-02 8.544990560e-04 1.440010465e-06 1.518213097e-02  40.3%
+Combinational        3.141689114e-03 4.519782029e-03 4.023537713e-06 7.665494457e-03  20.3%
+Clock                9.216721170e-03 5.654414650e-03 5.477079412e-07 1.487168297e-02  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                2.668465860e-02 1.102865022e-02 6.011820460e-06 3.771932051e-02 100.0%
+                               70.7%           29.2%            0.0%
+POINT grid 333.333 -717.6564371468482 16.27352425989107 -1444057.6081545881 0.0 5290 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           1.719147153e-02 1.025401289e-03 1.440010465e-06 1.821831241e-02  40.3%
+Combinational        3.770023352e-03 5.423705559e-03 4.023537713e-06 9.197751991e-03  20.3%
+Clock                1.106007211e-02 6.785303820e-03 5.477079412e-07 1.784592308e-02  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                3.202188015e-02 1.323449891e-02 6.011820460e-06 4.526239261e-02 100.0%
+                               70.7%           29.2%            0.0%
+POINT limit 1051.0 0.010547118776083194 16.27352425989107 0.0 0.0 0 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           5.452420097e-03 3.252134775e-04 1.440010465e-06 5.779073574e-03  40.2%
+Combinational        1.195700606e-03 1.720169908e-03 4.023537713e-06 2.919893945e-03  20.3%
+Clock                3.507791087e-03 2.152011730e-03 5.477079412e-07 5.660350434e-03  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                1.015587803e-02 4.197430797e-03 6.011820460e-06 1.435932051e-02 100.0%
+                               70.7%           29.2%            0.0%
+POINT limit 1050.9 -0.0893729538394418 16.27352425989107 -0.0893729538394418 0.0 1 0
+core period_min = 1050.99 fmax = 951.48
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           5.452930927e-03 3.252442984e-04 1.440010465e-06 5.779615138e-03  40.2%
+Combinational        1.195811317e-03 1.720331027e-03 4.023537713e-06 2.920165891e-03  20.3%
+Clock                3.508123569e-03 2.152216388e-03 5.477079412e-07 5.660887808e-03  39.4%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                1.015685406e-02 4.197838251e-03 6.011820460e-06 1.436070446e-02 100.0%
+                               70.7%           29.2%            0.0%

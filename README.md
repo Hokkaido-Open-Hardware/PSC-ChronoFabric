@@ -16,6 +16,20 @@ In a chip-level RTL simulation of the DDR3 version for the Tang Mega 138K, 8 PEs
 
 On [Tang Mega 138K hardware with L1 and shared L2 caches](#snn-hardware-measurements-on-the-tang-mega-138k), the state of all 100,000 neurons remained in L2. With the PLE at 60 MHz, we measured **79.50 Hz with the state kept in L2 and 41.93 Hz including full readback**.
 
+### ASIC evaluation with ASAP7
+
+We routed each block for 1 GHz and analyzed the extracted layout. **All four PLE configurations met 1 GHz. Every block, including the CPU, missed 1.5 GHz.** Fmax is the highest frequency tested that met both setup and hold constraints. Power estimates use 500 MHz, which all blocks met.
+
+| Block | Fmax (MHz) | Core area (mm²) | Power at 500 MHz (mW) |
+|---|---:|---:|---:|
+| PSC-RV32IM | 951.47 | 0.01198100 | 7.549 |
+| PLE 1 PE | 1,025.22 | 0.00407056 | 2.894 |
+| PLE 2 PE | 1,174.54 | 0.00610132 | 4.323 |
+| PLE 4 PE | 1,177.72 | 0.01033370 | 7.219 |
+| PLE 8 PE | 1,139.73 | 0.01890930 | 12.696 |
+
+ASAP7 is a predictive research PDK. These block estimates exclude external memory and caches. [Conditions, timing sweep and layouts](ASIC/README.md)
+
 ## 2. Motivation and goals
 
 Device control depends on both the result a circuit produces for a given input and when that result becomes available. For example, if a controller samples a sensor at regular intervals, it must finish processing each sample before the next one arrives.
