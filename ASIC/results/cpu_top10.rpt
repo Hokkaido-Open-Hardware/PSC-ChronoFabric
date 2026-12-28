@@ -1,0 +1,733 @@
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[55]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.71862  124.73092 ^ clkbuf_5_27__f_clock/Y (BUFx24_ASAP7_75t_R)
+  30.90800  155.63892 ^ clkbuf_leaf_132_clock/Y (BUFx24_ASAP7_75t_R)
+   1.48251  157.12143 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  64.91785  222.03928 v u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  29.16165  251.20093 v place8431/Y (BUFx6f_ASAP7_75t_R)
+  25.87935  277.08029 v place8430/Y (BUFx6f_ASAP7_75t_R)
+  15.45064  292.53091 ^ _40510_/Y (NOR2x1_ASAP7_75t_R)
+  62.42249  354.95340 v _68244_/SN (FAx1_ASAP7_75t_R)
+  25.58559  380.53900 ^ _38459_/Y (INVx1_ASAP7_75t_R)
+  43.17788  423.71686 v _68574_/SN (FAx1_ASAP7_75t_R)
+  14.19570  437.91257 ^ _38545_/Y (INVx1_ASAP7_75t_R)
+  14.67521  452.58777 v _69220_/CON (HAxp5_ASAP7_75t_R)
+  18.86066  471.44843 ^ _63801_/Y (INVx1_ASAP7_75t_R)
+  43.41838  514.86682 v _68938_/SN (FAx1_ASAP7_75t_R)
+  17.29589  532.16272 ^ _42708_/Y (INVx1_ASAP7_75t_R)
+  44.01712  576.17981 v _68567_/SN (FAx1_ASAP7_75t_R)
+  23.27899  599.45880 ^ _63834_/Y (INVx1_ASAP7_75t_R)
+  43.40905  642.86786 v _68691_/SN (FAx1_ASAP7_75t_R)
+  17.70506  660.57294 ^ _38465_/Y (INVx1_ASAP7_75t_R)
+  39.71451  700.28741 v _69002_/SN (FAx1_ASAP7_75t_R)
+  17.21978  717.50720 ^ _43847_/Y (INVx1_ASAP7_75t_R)
+  53.50687  771.01410 ^ _68619_/SN (FAx1_ASAP7_75t_R)
+  17.34740  788.36151 v _42763_/Y (INVx1_ASAP7_75t_R)
+  29.66033  818.02185 ^ _69493_/CON (HAxp5_ASAP7_75t_R)
+  22.85638  840.87817 v _69493_/SN (HAxp5_ASAP7_75t_R)
+  43.89755  884.77576 v _62344_/Y (OR4x1_ASAP7_75t_R)
+  35.71726  920.49304 v _62345_/Y (OR3x1_ASAP7_75t_R)
+  37.14251  957.63556 v _62346_/Y (OR3x1_ASAP7_75t_R)
+  27.22711  984.86261 v _62529_/Y (OR2x2_ASAP7_75t_R)
+  44.02301 1028.88562 v _62535_/Y (OA33x2_ASAP7_75t_R)
+  26.49447 1055.38013 v _62540_/Y (AO21x1_ASAP7_75t_R)
+  26.42819 1081.80835 v _62542_/Y (OA21x2_ASAP7_75t_R)
+  26.35814 1108.16650 v _62545_/Y (OA21x2_ASAP7_75t_R)
+  32.27552 1140.44202 v _62551_/Y (OA211x2_ASAP7_75t_R)
+  32.92233 1173.36426 ^ _62552_/Y (XOR2x2_ASAP7_75t_R)
+  19.90153 1193.26587 ^ _62554_/Y (OA21x2_ASAP7_75t_R)
+   0.05818 1193.32397 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[55]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1193.32397   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.20093 1154.95532 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[55]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.03990 1157.99524   clock reconvergence pessimism
+ -15.66067 1142.33459   library setup time
+           1142.33459   data required time
+---------------------------------------------------------------
+           1142.33459   data required time
+           -1193.32397   data arrival time
+---------------------------------------------------------------
+            -50.98943   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[16]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[61]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.71862  124.73092 ^ clkbuf_5_27__f_clock/Y (BUFx24_ASAP7_75t_R)
+  31.36152  156.09244 ^ clkbuf_leaf_107_clock/Y (BUFx24_ASAP7_75t_R)
+   2.04853  158.14098 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[16]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  65.65121  223.79218 v u_inst_engine.u_execute.u_multiplier.data_1_q[16]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  27.61555  251.40773 v place8462/Y (BUFx6f_ASAP7_75t_R)
+  25.19823  276.60596 v place8461/Y (BUFx6f_ASAP7_75t_R)
+  26.72651  303.33246 v place8459/Y (BUFx6f_ASAP7_75t_R)
+  16.91081  320.24329 ^ _40261_/Y (NOR2x1_ASAP7_75t_R)
+  43.66221  363.90549 v _68912_/SN (FAx1_ASAP7_75t_R)
+  20.59447  384.49997 ^ _41106_/Y (INVx1_ASAP7_75t_R)
+  43.97005  428.47000 v _68508_/SN (FAx1_ASAP7_75t_R)
+  18.01437  446.48438 ^ _41204_/Y (INVx1_ASAP7_75t_R)
+  40.65334  487.13773 v _68065_/SN (FAx1_ASAP7_75t_R)
+  17.99766  505.13538 ^ _41280_/Y (INVx1_ASAP7_75t_R)
+  52.59049  557.72589 v _68501_/SN (FAx1_ASAP7_75t_R)
+  25.88607  583.61194 ^ _38780_/Y (INVx1_ASAP7_75t_R)
+  44.24710  627.85907 v _68708_/SN (FAx1_ASAP7_75t_R)
+  25.09742  652.95648 ^ _43238_/Y (INVx1_ASAP7_75t_R)
+  49.09406  702.05054 v _68681_/SN (FAx1_ASAP7_75t_R)
+  18.84731  720.89783 ^ _39507_/Y (INVx1_ASAP7_75t_R)
+  40.55900  761.45685 v _69018_/SN (FAx1_ASAP7_75t_R)
+  17.67719  779.13403 ^ _48084_/Y (INVx1_ASAP7_75t_R)
+  52.90457  832.03864 ^ _68609_/SN (FAx1_ASAP7_75t_R)
+  17.42129  849.45990 v _39402_/Y (INVx1_ASAP7_75t_R)
+  50.30382  899.76373 v _69495_/SN (HAxp5_ASAP7_75t_R)
+  40.70888  940.47260 v _62373_/Y (OR3x1_ASAP7_75t_R)
+  37.48602  977.95862 v _62428_/Y (OR4x1_ASAP7_75t_R)
+  11.66456  989.62317 ^ _62451_/Y (INVx1_ASAP7_75t_R)
+  16.61493 1006.23810 v _62463_/Y (AOI221x1_ASAP7_75t_R)
+  29.76053 1035.99866 v _62464_/Y (OA21x2_ASAP7_75t_R)
+  32.00040 1067.99902 v _62488_/Y (OA21x2_ASAP7_75t_R)
+  28.66440 1096.66345 v _62493_/Y (OA31x2_ASAP7_75t_R)
+  32.09577 1128.75916 v _62494_/Y (OA211x2_ASAP7_75t_R)
+  23.36142 1152.12061 v _62495_/Y (AO21x1_ASAP7_75t_R)
+  26.51912 1178.63977 v _62496_/Y (XNOR2x2_ASAP7_75t_R)
+  11.75937 1190.39917 ^ _62498_/Y (OAI21x1_ASAP7_75t_R)
+   0.04508 1190.44421 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[61]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1190.44421   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  26.76837 1090.92908 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.17455 1120.10364 ^ clkbuf_5_26__f_clock/Y (BUFx24_ASAP7_75t_R)
+  33.99536 1154.09900 ^ clkbuf_leaf_127_clock/Y (BUFx24_ASAP7_75t_R)
+   1.46250 1155.56152 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[61]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   4.08314 1159.64478   clock reconvergence pessimism
+ -19.21078 1140.43396   library setup time
+           1140.43396   data required time
+---------------------------------------------------------------
+           1140.43396   data required time
+           -1190.44421   data arrival time
+---------------------------------------------------------------
+            -50.01022   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[16]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[63]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.71862  124.73092 ^ clkbuf_5_27__f_clock/Y (BUFx24_ASAP7_75t_R)
+  31.36152  156.09244 ^ clkbuf_leaf_107_clock/Y (BUFx24_ASAP7_75t_R)
+   2.04853  158.14098 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[16]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  65.65121  223.79218 v u_inst_engine.u_execute.u_multiplier.data_1_q[16]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  27.61555  251.40773 v place8462/Y (BUFx6f_ASAP7_75t_R)
+  25.19823  276.60596 v place8461/Y (BUFx6f_ASAP7_75t_R)
+  26.72651  303.33246 v place8459/Y (BUFx6f_ASAP7_75t_R)
+  16.91081  320.24329 ^ _40261_/Y (NOR2x1_ASAP7_75t_R)
+  43.66221  363.90549 v _68912_/SN (FAx1_ASAP7_75t_R)
+  20.59447  384.49997 ^ _41106_/Y (INVx1_ASAP7_75t_R)
+  43.97005  428.47000 v _68508_/SN (FAx1_ASAP7_75t_R)
+  18.01437  446.48438 ^ _41204_/Y (INVx1_ASAP7_75t_R)
+  40.65334  487.13773 v _68065_/SN (FAx1_ASAP7_75t_R)
+  17.99766  505.13538 ^ _41280_/Y (INVx1_ASAP7_75t_R)
+  52.59049  557.72589 v _68501_/SN (FAx1_ASAP7_75t_R)
+  25.88607  583.61194 ^ _38780_/Y (INVx1_ASAP7_75t_R)
+  44.24710  627.85907 v _68708_/SN (FAx1_ASAP7_75t_R)
+  25.09742  652.95648 ^ _43238_/Y (INVx1_ASAP7_75t_R)
+  49.09406  702.05054 v _68681_/SN (FAx1_ASAP7_75t_R)
+  18.84731  720.89783 ^ _39507_/Y (INVx1_ASAP7_75t_R)
+  40.55900  761.45685 v _69018_/SN (FAx1_ASAP7_75t_R)
+  17.67719  779.13403 ^ _48084_/Y (INVx1_ASAP7_75t_R)
+  52.90457  832.03864 ^ _68609_/SN (FAx1_ASAP7_75t_R)
+  17.42129  849.45990 v _39402_/Y (INVx1_ASAP7_75t_R)
+  50.30382  899.76373 v _69495_/SN (HAxp5_ASAP7_75t_R)
+  40.70888  940.47260 v _62373_/Y (OR3x1_ASAP7_75t_R)
+  37.48602  977.95862 v _62428_/Y (OR4x1_ASAP7_75t_R)
+  11.66456  989.62317 ^ _62451_/Y (INVx1_ASAP7_75t_R)
+  16.61493 1006.23810 v _62463_/Y (AOI221x1_ASAP7_75t_R)
+  29.76053 1035.99866 v _62464_/Y (OA21x2_ASAP7_75t_R)
+  32.00040 1067.99902 v _62488_/Y (OA21x2_ASAP7_75t_R)
+  28.66440 1096.66345 v _62493_/Y (OA31x2_ASAP7_75t_R)
+  25.49161 1122.15503 v _67515_/Y (OA21x2_ASAP7_75t_R)
+  23.70593 1145.86096 v _67518_/Y (OA31x2_ASAP7_75t_R)
+  28.36054 1174.22156 ^ _67519_/Y (XNOR2x2_ASAP7_75t_R)
+  19.66505 1193.88660 ^ _67521_/Y (OA21x2_ASAP7_75t_R)
+   0.05373 1193.94031 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[63]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1193.94031   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  26.76837 1090.92908 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.17455 1120.10364 ^ clkbuf_5_26__f_clock/Y (BUFx24_ASAP7_75t_R)
+  33.99536 1154.09900 ^ clkbuf_leaf_127_clock/Y (BUFx24_ASAP7_75t_R)
+   1.38145 1155.48047 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[63]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   4.08314 1159.56372   clock reconvergence pessimism
+ -15.28244 1144.28125   library setup time
+           1144.28125   data required time
+---------------------------------------------------------------
+           1144.28125   data required time
+           -1193.94031   data arrival time
+---------------------------------------------------------------
+            -49.65905   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[44]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.71862  124.73092 ^ clkbuf_5_27__f_clock/Y (BUFx24_ASAP7_75t_R)
+  30.90800  155.63892 ^ clkbuf_leaf_132_clock/Y (BUFx24_ASAP7_75t_R)
+   1.48251  157.12143 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  64.91785  222.03928 v u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  29.16165  251.20093 v place8431/Y (BUFx6f_ASAP7_75t_R)
+  25.87935  277.08029 v place8430/Y (BUFx6f_ASAP7_75t_R)
+  15.45064  292.53091 ^ _40510_/Y (NOR2x1_ASAP7_75t_R)
+  62.42249  354.95340 v _68244_/SN (FAx1_ASAP7_75t_R)
+  25.58559  380.53900 ^ _38459_/Y (INVx1_ASAP7_75t_R)
+  43.17788  423.71686 v _68574_/SN (FAx1_ASAP7_75t_R)
+  14.19570  437.91257 ^ _38545_/Y (INVx1_ASAP7_75t_R)
+  14.67521  452.58777 v _69220_/CON (HAxp5_ASAP7_75t_R)
+  18.86066  471.44843 ^ _63801_/Y (INVx1_ASAP7_75t_R)
+  43.41838  514.86682 v _68938_/SN (FAx1_ASAP7_75t_R)
+  17.29589  532.16272 ^ _42708_/Y (INVx1_ASAP7_75t_R)
+  44.01712  576.17981 v _68567_/SN (FAx1_ASAP7_75t_R)
+  23.27899  599.45880 ^ _63834_/Y (INVx1_ASAP7_75t_R)
+  43.40905  642.86786 v _68691_/SN (FAx1_ASAP7_75t_R)
+  17.70506  660.57294 ^ _38465_/Y (INVx1_ASAP7_75t_R)
+  39.71451  700.28741 v _69002_/SN (FAx1_ASAP7_75t_R)
+  17.21978  717.50720 ^ _43847_/Y (INVx1_ASAP7_75t_R)
+  53.50687  771.01410 ^ _68619_/SN (FAx1_ASAP7_75t_R)
+  17.34740  788.36151 v _42763_/Y (INVx1_ASAP7_75t_R)
+  29.66033  818.02185 ^ _69493_/CON (HAxp5_ASAP7_75t_R)
+  22.85638  840.87817 v _69493_/SN (HAxp5_ASAP7_75t_R)
+  43.89755  884.77576 v _62344_/Y (OR4x1_ASAP7_75t_R)
+  35.71726  920.49304 v _62345_/Y (OR3x1_ASAP7_75t_R)
+  37.14251  957.63556 v _62346_/Y (OR3x1_ASAP7_75t_R)
+  34.73954  992.37506 v _62351_/Y (OR4x1_ASAP7_75t_R)
+  40.90239 1033.27747 v _62370_/Y (OA211x2_ASAP7_75t_R)
+  32.47236 1065.74988 v _62564_/Y (OA21x2_ASAP7_75t_R)
+  26.86484 1092.61462 v _62601_/Y (OA21x2_ASAP7_75t_R)
+  24.02778 1116.64246 v _62602_/Y (OA21x2_ASAP7_75t_R)
+  23.75211 1140.39453 v _62603_/Y (OA21x2_ASAP7_75t_R)
+  32.13951 1172.53406 ^ _62604_/Y (XOR2x2_ASAP7_75t_R)
+  19.69824 1192.23230 ^ _62606_/Y (OA21x2_ASAP7_75t_R)
+   0.04963 1192.28198 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[44]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1192.28198   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   2.05769 1155.81213 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[44]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.03990 1158.85205   clock reconvergence pessimism
+ -15.38559 1143.46643   library setup time
+           1143.46643   data required time
+---------------------------------------------------------------
+           1143.46643   data required time
+           -1192.28198   data arrival time
+---------------------------------------------------------------
+            -48.81551   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[18]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[60]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.11841   96.31907 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  31.07623  127.39530 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.16649  159.56180 ^ clkbuf_leaf_120_clock/Y (BUFx24_ASAP7_75t_R)
+   1.09399  160.65578 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[18]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  65.36462  226.02040 v u_inst_engine.u_execute.u_multiplier.data_1_q[18]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  30.29998  256.32037 v place8445/Y (BUFx6f_ASAP7_75t_R)
+  25.93964  282.26001 v place8444/Y (BUFx6f_ASAP7_75t_R)
+  17.39220  299.65222 v place8443/Y (BUFx12f_ASAP7_75t_R)
+  19.10178  318.75400 v rebuffer9977/Y (BUFx6f_ASAP7_75t_R)
+  16.18605  334.94006 ^ _40810_/Y (NOR2x1_ASAP7_75t_R)
+  47.66823  382.60828 v _68917_/SN (FAx1_ASAP7_75t_R)
+  20.88388  403.49216 ^ _39934_/Y (INVx1_ASAP7_75t_R)
+  41.26369  444.75586 v _68088_/SN (FAx1_ASAP7_75t_R)
+  18.32512  463.08096 ^ _43515_/Y (INVx1_ASAP7_75t_R)
+  67.68641  530.76740 v _68994_/SN (FAx1_ASAP7_75t_R)
+  28.21793  558.98529 ^ _40845_/Y (INVx1_ASAP7_75t_R)
+  44.26109  603.24640 v _68524_/SN (FAx1_ASAP7_75t_R)
+  21.83997  625.08636 ^ _38801_/Y (INVx1_ASAP7_75t_R)
+  43.13139  668.21777 v _68734_/SN (FAx1_ASAP7_75t_R)
+  18.81373  687.03149 ^ _38590_/Y (INVx1_ASAP7_75t_R)
+  40.39180  727.42328 v _68672_/SN (FAx1_ASAP7_75t_R)
+  17.33191  744.75519 ^ _43922_/Y (INVx1_ASAP7_75t_R)
+  39.82131  784.57654 v _68531_/SN (FAx1_ASAP7_75t_R)
+  19.31289  803.88940 ^ _40181_/Y (INVx1_ASAP7_75t_R)
+  21.60933  825.49872 v _68599_/CON (FAx1_ASAP7_75t_R)
+  17.38354  842.88226 ^ _68599_/SN (FAx1_ASAP7_75t_R)
+  13.76871  856.65100 v _67706_/Y (INVx1_ASAP7_75t_R)
+  22.87859  879.52954 ^ _69170_/CON (HAxp5_ASAP7_75t_R)
+  15.99104  895.52063 v _69170_/SN (HAxp5_ASAP7_75t_R)
+  24.25565  919.77625 v rebuffer8699/Y (BUFx3_ASAP7_75t_R)
+  40.43266  960.20892 v _62391_/Y (OR5x1_ASAP7_75t_R)
+  37.78933  997.99823 v _62392_/Y (OA211x2_ASAP7_75t_R)
+  27.79021 1025.78845 v _62393_/Y (OA21x2_ASAP7_75t_R)
+  17.07512 1042.86353 v _62397_/Y (AND3x1_ASAP7_75t_R)
+  40.78226 1083.64587 v _62398_/Y (OA211x2_ASAP7_75t_R)
+  18.19656 1101.84241 ^ _62502_/Y (NOR2x1_ASAP7_75t_R)
+  11.10556 1112.94800 v _62504_/Y (AOI21x1_ASAP7_75t_R)
+  24.61975 1137.56775 v _62507_/Y (OA21x2_ASAP7_75t_R)
+  32.05913 1169.62683 ^ _62508_/Y (XOR2x2_ASAP7_75t_R)
+  19.62719 1189.25403 ^ _62511_/Y (OA21x2_ASAP7_75t_R)
+   0.04763 1189.30164 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[60]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1189.30164   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.51479 1155.26917 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[60]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   6.05818 1161.32739   clock reconvergence pessimism
+ -15.54498 1145.78235   library setup time
+           1145.78235   data required time
+---------------------------------------------------------------
+           1145.78235   data required time
+           -1189.30164   data arrival time
+---------------------------------------------------------------
+            -43.51930   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[18]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[58]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.11841   96.31907 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  31.07623  127.39530 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.16649  159.56180 ^ clkbuf_leaf_120_clock/Y (BUFx24_ASAP7_75t_R)
+   1.09399  160.65578 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[18]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  65.36462  226.02040 v u_inst_engine.u_execute.u_multiplier.data_1_q[18]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  30.29998  256.32037 v place8445/Y (BUFx6f_ASAP7_75t_R)
+  25.93964  282.26001 v place8444/Y (BUFx6f_ASAP7_75t_R)
+  17.39220  299.65222 v place8443/Y (BUFx12f_ASAP7_75t_R)
+  19.10178  318.75400 v rebuffer9977/Y (BUFx6f_ASAP7_75t_R)
+  16.18605  334.94006 ^ _40810_/Y (NOR2x1_ASAP7_75t_R)
+  47.66823  382.60828 v _68917_/SN (FAx1_ASAP7_75t_R)
+  20.88388  403.49216 ^ _39934_/Y (INVx1_ASAP7_75t_R)
+  41.26369  444.75586 v _68088_/SN (FAx1_ASAP7_75t_R)
+  18.32512  463.08096 ^ _43515_/Y (INVx1_ASAP7_75t_R)
+  67.68641  530.76740 v _68994_/SN (FAx1_ASAP7_75t_R)
+  28.21793  558.98529 ^ _40845_/Y (INVx1_ASAP7_75t_R)
+  44.26109  603.24640 v _68524_/SN (FAx1_ASAP7_75t_R)
+  21.83997  625.08636 ^ _38801_/Y (INVx1_ASAP7_75t_R)
+  43.13139  668.21777 v _68734_/SN (FAx1_ASAP7_75t_R)
+  18.81373  687.03149 ^ _38590_/Y (INVx1_ASAP7_75t_R)
+  40.39180  727.42328 v _68672_/SN (FAx1_ASAP7_75t_R)
+  17.33191  744.75519 ^ _43922_/Y (INVx1_ASAP7_75t_R)
+  39.82131  784.57654 v _68531_/SN (FAx1_ASAP7_75t_R)
+  19.31289  803.88940 ^ _40181_/Y (INVx1_ASAP7_75t_R)
+  21.60933  825.49872 v _68599_/CON (FAx1_ASAP7_75t_R)
+  17.38354  842.88226 ^ _68599_/SN (FAx1_ASAP7_75t_R)
+  13.76871  856.65100 v _67706_/Y (INVx1_ASAP7_75t_R)
+  22.87859  879.52954 ^ _69170_/CON (HAxp5_ASAP7_75t_R)
+  15.99104  895.52063 v _69170_/SN (HAxp5_ASAP7_75t_R)
+  24.25565  919.77625 v rebuffer8699/Y (BUFx3_ASAP7_75t_R)
+  40.43266  960.20892 v _62391_/Y (OR5x1_ASAP7_75t_R)
+  37.78933  997.99823 v _62392_/Y (OA211x2_ASAP7_75t_R)
+  27.79021 1025.78845 v _62393_/Y (OA21x2_ASAP7_75t_R)
+  17.07512 1042.86353 v _62397_/Y (AND3x1_ASAP7_75t_R)
+  40.78226 1083.64587 v _62398_/Y (OA211x2_ASAP7_75t_R)
+  20.27201 1103.91785 ^ _62405_/Y (NOR3x1_ASAP7_75t_R)
+  17.05558 1120.97339 v _62408_/Y (OAI21x1_ASAP7_75t_R)
+  17.29850 1138.27197 ^ _62515_/Y (NAND2x1_ASAP7_75t_R)
+  35.85010 1174.12207 v _62516_/Y (XNOR2x2_ASAP7_75t_R)
+  22.97551 1197.09753 v _62519_/Y (OA21x2_ASAP7_75t_R)
+   0.04552 1197.14307 v u_inst_engine.u_execute.u_multiplier.mul_product_q[58]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1197.14307   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.54832 1155.30273 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[58]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   6.05818 1161.36096   clock reconvergence pessimism
+  -3.77484 1157.58606   library setup time
+           1157.58606   data required time
+---------------------------------------------------------------
+           1157.58606   data required time
+           -1197.14307   data arrival time
+---------------------------------------------------------------
+            -39.55703   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[50]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.71862  124.73092 ^ clkbuf_5_27__f_clock/Y (BUFx24_ASAP7_75t_R)
+  30.90800  155.63892 ^ clkbuf_leaf_132_clock/Y (BUFx24_ASAP7_75t_R)
+   1.48251  157.12143 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  64.91785  222.03928 v u_inst_engine.u_execute.u_multiplier.data_1_q[1]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  29.16165  251.20093 v place8431/Y (BUFx6f_ASAP7_75t_R)
+  25.87935  277.08029 v place8430/Y (BUFx6f_ASAP7_75t_R)
+  15.45064  292.53091 ^ _40510_/Y (NOR2x1_ASAP7_75t_R)
+  62.42249  354.95340 v _68244_/SN (FAx1_ASAP7_75t_R)
+  25.58559  380.53900 ^ _38459_/Y (INVx1_ASAP7_75t_R)
+  43.17788  423.71686 v _68574_/SN (FAx1_ASAP7_75t_R)
+  14.19570  437.91257 ^ _38545_/Y (INVx1_ASAP7_75t_R)
+  14.67521  452.58777 v _69220_/CON (HAxp5_ASAP7_75t_R)
+  18.86066  471.44843 ^ _63801_/Y (INVx1_ASAP7_75t_R)
+  43.41838  514.86682 v _68938_/SN (FAx1_ASAP7_75t_R)
+  17.29589  532.16272 ^ _42708_/Y (INVx1_ASAP7_75t_R)
+  44.01712  576.17981 v _68567_/SN (FAx1_ASAP7_75t_R)
+  23.27899  599.45880 ^ _63834_/Y (INVx1_ASAP7_75t_R)
+  43.40905  642.86786 v _68691_/SN (FAx1_ASAP7_75t_R)
+  17.70506  660.57294 ^ _38465_/Y (INVx1_ASAP7_75t_R)
+  39.71451  700.28741 v _69002_/SN (FAx1_ASAP7_75t_R)
+  17.21978  717.50720 ^ _43847_/Y (INVx1_ASAP7_75t_R)
+  53.50687  771.01410 ^ _68619_/SN (FAx1_ASAP7_75t_R)
+  17.34740  788.36151 v _42763_/Y (INVx1_ASAP7_75t_R)
+  29.66033  818.02185 ^ _69493_/CON (HAxp5_ASAP7_75t_R)
+  22.85638  840.87817 v _69493_/SN (HAxp5_ASAP7_75t_R)
+  43.89755  884.77576 v _62344_/Y (OR4x1_ASAP7_75t_R)
+  35.71726  920.49304 v _62345_/Y (OR3x1_ASAP7_75t_R)
+  37.14251  957.63556 v _62346_/Y (OR3x1_ASAP7_75t_R)
+  34.73954  992.37506 v _62351_/Y (OR4x1_ASAP7_75t_R)
+  40.90239 1033.27747 v _62370_/Y (OA211x2_ASAP7_75t_R)
+  32.47236 1065.74988 v _62564_/Y (OA21x2_ASAP7_75t_R)
+  30.17120 1095.92102 v _62565_/Y (OA21x2_ASAP7_75t_R)
+  16.78135 1112.70239 ^ _62577_/Y (OAI21x1_ASAP7_75t_R)
+  21.21070 1133.91309 ^ _62579_/Y (AO21x1_ASAP7_75t_R)
+  34.49108 1168.40417 v _62580_/Y (XNOR2x2_ASAP7_75t_R)
+  22.93432 1191.33850 v _62582_/Y (OA21x2_ASAP7_75t_R)
+   0.04707 1191.38550 v u_inst_engine.u_execute.u_multiplier.mul_product_q[50]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1191.38550   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.37201 1155.12646 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[50]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.03990 1158.16638   clock reconvergence pessimism
+  -3.82266 1154.34375   library setup time
+           1154.34375   data required time
+---------------------------------------------------------------
+           1154.34375   data required time
+           -1191.38550   data arrival time
+---------------------------------------------------------------
+            -37.04181   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_2_q[28]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[53]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.71766  125.72996 ^ clkbuf_5_26__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.45403  158.18398 ^ clkbuf_leaf_134_clock/Y (BUFx24_ASAP7_75t_R)
+   1.50631  159.69029 ^ u_inst_engine.u_execute.u_multiplier.data_2_q[28]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  59.78454  219.47482 v u_inst_engine.u_execute.u_multiplier.data_2_q[28]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  25.30606  244.78088 v place8190/Y (BUFx6f_ASAP7_75t_R)
+  25.79903  270.57993 v place8188/Y (BUFx6f_ASAP7_75t_R)
+  29.98649  300.56641 v place8187/Y (BUFx6f_ASAP7_75t_R)
+  17.96802  318.53442 ^ _40768_/Y (NOR2x1_ASAP7_75t_R)
+  40.17736  358.71179 v _68919_/SN (FAx1_ASAP7_75t_R)
+  17.33738  376.04916 ^ _52138_/Y (INVx1_ASAP7_75t_R)
+  41.79737  417.84653 v _68373_/SN (FAx1_ASAP7_75t_R)
+  20.92607  438.77261 ^ _63729_/Y (INVx1_ASAP7_75t_R)
+  44.36232  483.13492 v _67938_/SN (FAx1_ASAP7_75t_R)
+  20.50865  503.64359 ^ _40991_/Y (INVx1_ASAP7_75t_R)
+  54.08629  557.72986 v _68501_/SN (FAx1_ASAP7_75t_R)
+  25.88607  583.61591 ^ _38780_/Y (INVx1_ASAP7_75t_R)
+  44.24710  627.86304 v _68708_/SN (FAx1_ASAP7_75t_R)
+  25.09742  652.96045 ^ _43238_/Y (INVx1_ASAP7_75t_R)
+  49.09406  702.05450 v _68681_/SN (FAx1_ASAP7_75t_R)
+  18.84731  720.90186 ^ _39507_/Y (INVx1_ASAP7_75t_R)
+  40.55900  761.46082 v _69018_/SN (FAx1_ASAP7_75t_R)
+  17.67719  779.13806 ^ _48084_/Y (INVx1_ASAP7_75t_R)
+  52.90457  832.04260 ^ _68609_/SN (FAx1_ASAP7_75t_R)
+  17.42129  849.46387 v _39402_/Y (INVx1_ASAP7_75t_R)
+  50.30382  899.76770 v _69495_/SN (HAxp5_ASAP7_75t_R)
+  40.70888  940.47656 v _62373_/Y (OR3x1_ASAP7_75t_R)
+  37.48602  977.96259 v _62428_/Y (OR4x1_ASAP7_75t_R)
+  11.66456  989.62714 ^ _62451_/Y (INVx1_ASAP7_75t_R)
+  16.61493 1006.24207 v _62463_/Y (AOI221x1_ASAP7_75t_R)
+  29.76053 1036.00256 v _62464_/Y (OA21x2_ASAP7_75t_R)
+  34.98468 1070.98730 v _62558_/Y (OR3x1_ASAP7_75t_R)
+  29.72866 1100.71594 v _62559_/Y (OA21x2_ASAP7_75t_R)
+  25.79248 1126.50842 v _62560_/Y (OA21x2_ASAP7_75t_R)
+  32.34035 1158.84875 ^ _62561_/Y (XOR2x2_ASAP7_75t_R)
+  19.67504 1178.52380 ^ _62563_/Y (OA21x2_ASAP7_75t_R)
+   0.04186 1178.56567 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[53]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1178.56567   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.56852 1155.32300 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[53]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.03990 1158.36292   clock reconvergence pessimism
+ -15.49314 1142.86975   library setup time
+           1142.86975   data required time
+---------------------------------------------------------------
+           1142.86975   data required time
+           -1178.56567   data arrival time
+---------------------------------------------------------------
+            -35.69600   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_2_q[28]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[49]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.81164   95.01230 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.71766  125.72996 ^ clkbuf_5_26__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.45403  158.18398 ^ clkbuf_leaf_134_clock/Y (BUFx24_ASAP7_75t_R)
+   1.50631  159.69029 ^ u_inst_engine.u_execute.u_multiplier.data_2_q[28]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  59.78454  219.47482 v u_inst_engine.u_execute.u_multiplier.data_2_q[28]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  25.30606  244.78088 v place8190/Y (BUFx6f_ASAP7_75t_R)
+  25.79903  270.57993 v place8188/Y (BUFx6f_ASAP7_75t_R)
+  29.98649  300.56641 v place8187/Y (BUFx6f_ASAP7_75t_R)
+  17.96802  318.53442 ^ _40768_/Y (NOR2x1_ASAP7_75t_R)
+  40.17736  358.71179 v _68919_/SN (FAx1_ASAP7_75t_R)
+  17.33738  376.04916 ^ _52138_/Y (INVx1_ASAP7_75t_R)
+  41.79737  417.84653 v _68373_/SN (FAx1_ASAP7_75t_R)
+  20.92607  438.77261 ^ _63729_/Y (INVx1_ASAP7_75t_R)
+  44.36232  483.13492 v _67938_/SN (FAx1_ASAP7_75t_R)
+  20.50865  503.64359 ^ _40991_/Y (INVx1_ASAP7_75t_R)
+  54.08629  557.72986 v _68501_/SN (FAx1_ASAP7_75t_R)
+  25.88607  583.61591 ^ _38780_/Y (INVx1_ASAP7_75t_R)
+  44.24710  627.86304 v _68708_/SN (FAx1_ASAP7_75t_R)
+  25.09742  652.96045 ^ _43238_/Y (INVx1_ASAP7_75t_R)
+  49.09406  702.05450 v _68681_/SN (FAx1_ASAP7_75t_R)
+  18.84731  720.90186 ^ _39507_/Y (INVx1_ASAP7_75t_R)
+  40.55900  761.46082 v _69018_/SN (FAx1_ASAP7_75t_R)
+  17.67719  779.13806 ^ _48084_/Y (INVx1_ASAP7_75t_R)
+  52.90457  832.04260 ^ _68609_/SN (FAx1_ASAP7_75t_R)
+  17.42129  849.46387 v _39402_/Y (INVx1_ASAP7_75t_R)
+  50.30382  899.76770 v _69495_/SN (HAxp5_ASAP7_75t_R)
+  40.70888  940.47656 v _62373_/Y (OR3x1_ASAP7_75t_R)
+  37.48602  977.96259 v _62428_/Y (OR4x1_ASAP7_75t_R)
+  11.66456  989.62714 ^ _62451_/Y (INVx1_ASAP7_75t_R)
+  16.61493 1006.24207 v _62463_/Y (AOI221x1_ASAP7_75t_R)
+  29.76053 1036.00256 v _62464_/Y (OA21x2_ASAP7_75t_R)
+  34.98468 1070.98730 v _62558_/Y (OR3x1_ASAP7_75t_R)
+  29.72866 1100.71594 v _62559_/Y (OA21x2_ASAP7_75t_R)
+  26.15752 1126.87354 v _62583_/Y (OA21x2_ASAP7_75t_R)
+  32.37044 1159.24390 ^ _62584_/Y (XOR2x2_ASAP7_75t_R)
+  19.66349 1178.90747 ^ _62586_/Y (OA21x2_ASAP7_75t_R)
+   0.05118 1178.95862 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[49]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1178.95862   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  27.83007 1091.99084 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.34630 1121.33716 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  32.41729 1153.75439 ^ clkbuf_leaf_123_clock/Y (BUFx24_ASAP7_75t_R)
+   1.95111 1155.70557 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[49]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.03990 1158.74548   clock reconvergence pessimism
+ -15.41628 1143.32910   library setup time
+           1143.32910   data required time
+---------------------------------------------------------------
+           1143.32910   data required time
+           -1178.95862   data arrival time
+---------------------------------------------------------------
+            -35.62950   slack (VIOLATED)
+
+
+Startpoint: u_inst_engine.u_execute.u_multiplier.data_1_q[32]$_DFFE_PN0P_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: u_inst_engine.u_execute.u_multiplier.mul_product_q[62]$_DFFE_PN0P_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+   0.00000    0.00000   clock source latency
+   0.00000    0.00000 ^ clock (in)
+  37.08878   37.08878 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  30.11188   67.20066 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.11841   96.31907 ^ clkbuf_3_7_0_clock/Y (BUFx24_ASAP7_75t_R)
+  31.07623  127.39530 ^ clkbuf_5_30__f_clock/Y (BUFx24_ASAP7_75t_R)
+  33.57590  160.97121 ^ clkbuf_leaf_126_clock/Y (BUFx24_ASAP7_75t_R)
+   1.17770  162.14891 ^ u_inst_engine.u_execute.u_multiplier.data_1_q[32]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  65.06559  227.21449 v u_inst_engine.u_execute.u_multiplier.data_1_q[32]$_DFFE_PN0P_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  32.86174  260.07623 v place8336/Y (BUFx6f_ASAP7_75t_R)
+  26.47491  286.55115 v place8335/Y (BUFx12f_ASAP7_75t_R)
+  24.37989  310.93103 v place8334/Y (BUFx12f_ASAP7_75t_R)
+  30.51537  341.44641 ^ _40243_/Y (NOR2x1_ASAP7_75t_R)
+  44.52971  385.97610 v _67976_/SN (FAx1_ASAP7_75t_R)
+  22.45304  408.42914 ^ _43557_/Y (INVx1_ASAP7_75t_R)
+  24.88565  433.31479 ^ place7726/Y (BUFx6f_ASAP7_75t_R)
+  62.99430  496.30911 v _68196_/SN (FAx1_ASAP7_75t_R)
+  33.86652  530.17560 ^ _41168_/Y (INVx2_ASAP7_75t_R)
+  28.08975  558.26538 ^ place7623/Y (BUFx6f_ASAP7_75t_R)
+  38.98987  597.25525 v _68834_/SN (FAx1_ASAP7_75t_R)
+  17.17648  614.43170 ^ _42879_/Y (INVx1_ASAP7_75t_R)
+  39.97680  654.40851 v _68753_/SN (FAx1_ASAP7_75t_R)
+  20.81768  675.22620 ^ _39359_/Y (INVx1_ASAP7_75t_R)
+  47.68858  722.91479 v _68747_/SN (FAx1_ASAP7_75t_R)
+  19.38250  742.29730 ^ _43651_/Y (INVx1_ASAP7_75t_R)
+  69.41314  811.71045 v _68695_/SN (FAx1_ASAP7_75t_R)
+  30.65720  842.36761 ^ _40283_/Y (INVx1_ASAP7_75t_R)
+  47.10010  889.46771 v _68885_/SN (FAx1_ASAP7_75t_R)
+  20.76794  910.23566 ^ _38470_/Y (INVx1_ASAP7_75t_R)
+  40.47906  950.71472 ^ _68577_/SN (FAx1_ASAP7_75t_R)
+  14.67737  965.39209 v _38958_/Y (INVx1_ASAP7_75t_R)
+  40.92315 1006.31525 v _69180_/SN (HAxp5_ASAP7_75t_R)
+  29.98068 1036.29590 v _62409_/Y (OA21x2_ASAP7_75t_R)
+  23.14082 1059.43677 v _62410_/Y (OA21x2_ASAP7_75t_R)
+  26.25156 1085.68835 v _62411_/Y (OA21x2_ASAP7_75t_R)
+  19.13891 1104.82727 v _62420_/Y (AND3x1_ASAP7_75t_R)
+   7.50089 1112.32812 ^ _62421_/Y (INVx1_ASAP7_75t_R)
+  25.32330 1137.65137 ^ _62422_/Y (OA211x2_ASAP7_75t_R)
+  16.26688 1153.91833 ^ _62423_/Y (AO21x1_ASAP7_75t_R)
+  24.84823 1178.76648 ^ _62424_/Y (AND3x1_ASAP7_75t_R)
+   0.06239 1178.82898 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[62]$_DFFE_PN0P_/D (DFFASRHQNx1_ASAP7_75t_R)
+           1178.82898   data arrival time
+
+1000.00000 1000.00000   clock core (rise edge)
+   0.00000 1000.00000   clock source latency
+   0.00000 1000.00000 ^ clock (in)
+  35.52292 1035.52295 ^ clkbuf_0_clock/Y (BUFx24_ASAP7_75t_R)
+  28.63787 1064.16077 ^ clkbuf_2_3_0_clock/Y (BUFx24_ASAP7_75t_R)
+  26.76837 1090.92908 ^ clkbuf_3_6_0_clock/Y (BUFx24_ASAP7_75t_R)
+  29.17455 1120.10364 ^ clkbuf_5_26__f_clock/Y (BUFx24_ASAP7_75t_R)
+  33.99536 1154.09900 ^ clkbuf_leaf_127_clock/Y (BUFx24_ASAP7_75t_R)
+   1.49902 1155.59802 ^ u_inst_engine.u_execute.u_multiplier.mul_product_q[62]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+   3.03990 1158.63794   clock reconvergence pessimism
+ -15.32529 1143.31262   library setup time
+           1143.31262   data required time
+---------------------------------------------------------------
+           1143.31262   data required time
+           -1178.82898   data arrival time
+---------------------------------------------------------------
+            -35.51626   slack (VIOLATED)
+
+

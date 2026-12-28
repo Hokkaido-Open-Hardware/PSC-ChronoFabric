@@ -30,6 +30,18 @@ We routed each block for 1 GHz and analyzed the extracted layout. **All four PLE
 
 ASAP7 is a predictive research PDK. These block estimates exclude external memory and caches. [Conditions, timing sweep and layouts](ASIC/README.md)
 
+### FABulous FPGA fabric on ASAP7
+
+The routed fabrics include configuration storage and control, switch matrices, programmable wiring, internal I/O and termination tiles. All three sizes finished with zero detailed-routing DRC violations.
+
+| LUT4s | Core area (mm²) | LUT4s/mm² |
+|---:|---:|---:|
+| 128 | 0.0379517 | 3,373 |
+| 512 | 0.126860 | 4,036 |
+| 2,048 | 0.460823 | 4,444 |
+
+The separate CPU and 8-PE cores sum to 0.0308903 mm². At the largest fabric's density this corresponds to the area of about 137 LUT4s. This estimate excludes integration overhead and implies no functional equivalence. User design Fmax and workload power remain unmeasured. [Fabric results, assumptions and GDSII](ASIC/README.md#fabulous-fpga)
+
 ## 2. Motivation and goals
 
 Device control depends on both the result a circuit produces for a given input and when that result becomes available. For example, if a controller samples a sensor at regular intervals, it must finish processing each sample before the next one arrives.

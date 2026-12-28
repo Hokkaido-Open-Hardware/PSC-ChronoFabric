@@ -1,0 +1,511 @@
+OpenROAD 26Q4-4490-g51b519df38 
+Features included (+) or not (-): -GPU +GUI
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 8 thread(s).
+ time 1ps
+ capacitance 1fF
+ resistance 1kohm
+ voltage 1v
+ current 1mA
+ power 1pW
+ distance 1um
+SLACK 1000 137.40630910257116 42.50305679961732
+Startpoint: resetn (input port clocked by core)
+Endpoint: eFPGA_Config_inst.INST_config_UART.crc_reg[15]$_DFFE_PN1P_
+          (recovery check against rising-edge clock core)
+Path Group: asynchronous
+Path Type: max
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 ^ input external delay
+   0.0000   50.0000 ^ resetn (in)
+  20.2643   70.2643 ^ hold3848/Y (BUFx2_ASAP7_75t_R)
+  15.9722   86.2365 ^ hold3832/Y (BUFx2_ASAP7_75t_R)
+  15.8853  102.1218 ^ hold3849/Y (BUFx2_ASAP7_75t_R)
+  15.9670  118.0888 ^ hold3824/Y (BUFx2_ASAP7_75t_R)
+  15.9416  134.0305 ^ hold3850/Y (BUFx2_ASAP7_75t_R)
+  15.8482  149.8786 ^ hold3833/Y (BUFx2_ASAP7_75t_R)
+  15.8531  165.7318 ^ hold3851/Y (BUFx2_ASAP7_75t_R)
+  15.9083  181.6401 ^ hold3812/Y (BUFx2_ASAP7_75t_R)
+  15.8824  197.5225 ^ hold3852/Y (BUFx2_ASAP7_75t_R)
+  15.9307  213.4532 ^ hold3834/Y (BUFx2_ASAP7_75t_R)
+  15.9591  229.4122 ^ hold3853/Y (BUFx2_ASAP7_75t_R)
+  15.8700  245.2823 ^ hold3825/Y (BUFx2_ASAP7_75t_R)
+  15.8954  261.1777 ^ hold3854/Y (BUFx2_ASAP7_75t_R)
+  15.8926  277.0703 ^ hold3835/Y (BUFx2_ASAP7_75t_R)
+  16.0033  293.0736 ^ hold3855/Y (BUFx2_ASAP7_75t_R)
+  16.0000  309.0736 ^ hold3808/Y (BUFx2_ASAP7_75t_R)
+  15.8909  324.9645 ^ hold3856/Y (BUFx2_ASAP7_75t_R)
+  15.8416  340.8061 ^ hold3836/Y (BUFx2_ASAP7_75t_R)
+  15.8906  356.6967 ^ hold3857/Y (BUFx2_ASAP7_75t_R)
+  15.8473  372.5440 ^ hold3826/Y (BUFx2_ASAP7_75t_R)
+  15.8231  388.3672 ^ hold3858/Y (BUFx2_ASAP7_75t_R)
+  16.0048  404.3720 ^ hold3837/Y (BUFx2_ASAP7_75t_R)
+  15.9597  420.3317 ^ hold3859/Y (BUFx2_ASAP7_75t_R)
+  15.8794  436.2111 ^ hold3813/Y (BUFx2_ASAP7_75t_R)
+  15.8464  452.0574 ^ hold3860/Y (BUFx2_ASAP7_75t_R)
+  15.9093  467.9668 ^ hold3838/Y (BUFx2_ASAP7_75t_R)
+  16.1663  484.1331 ^ hold3861/Y (BUFx2_ASAP7_75t_R)
+  16.0625  500.1956 ^ hold3827/Y (BUFx2_ASAP7_75t_R)
+  16.2448  516.4404 ^ hold3862/Y (BUFx2_ASAP7_75t_R)
+  16.8628  533.3032 ^ hold3839/Y (BUFx2_ASAP7_75t_R)
+  16.8933  550.1965 ^ hold3863/Y (BUFx2_ASAP7_75t_R)
+  15.0271  565.2237 ^ input652/Y (BUFx3_ASAP7_75t_R)
+  15.8396  581.0633 ^ hold3840/Y (BUFx2_ASAP7_75t_R)
+  16.2192  597.2825 ^ hold3828/Y (BUFx2_ASAP7_75t_R)
+  16.1559  613.4384 ^ hold3841/Y (BUFx2_ASAP7_75t_R)
+  15.9682  629.4066 ^ hold3814/Y (BUFx2_ASAP7_75t_R)
+  16.5793  645.9858 ^ hold3842/Y (BUFx2_ASAP7_75t_R)
+  16.3652  662.3511 ^ hold3829/Y (BUFx2_ASAP7_75t_R)
+  15.9288  678.2798 ^ hold3843/Y (BUFx2_ASAP7_75t_R)
+  17.4214  695.7012 ^ hold3809/Y (BUFx2_ASAP7_75t_R)
+  17.6201  713.3213 ^ hold3844/Y (BUFx2_ASAP7_75t_R)
+  16.4394  729.7607 ^ hold3830/Y (BUFx2_ASAP7_75t_R)
+  17.2701  747.0308 ^ hold3845/Y (BUFx2_ASAP7_75t_R)
+  16.9533  763.9841 ^ hold3815/Y (BUFx2_ASAP7_75t_R)
+  16.5077  780.4918 ^ hold3846/Y (BUFx2_ASAP7_75t_R)
+  19.6422  800.1340 ^ hold3831/Y (BUFx2_ASAP7_75t_R)
+  78.8860  879.0200 ^ hold3847/Y (BUFx2_ASAP7_75t_R)
+  99.8801  978.9001 ^ place3187/Y (BUFx3_ASAP7_75t_R)
+  95.9118 1074.8119 ^ place3186/Y (BUFx3_ASAP7_75t_R)
+  12.0032 1086.8151 ^ eFPGA_Config_inst.INST_config_UART.crc_reg[15]$_DFFE_PN1P_/SETN (DFFASRHQNx1_ASAP7_75t_R)
+          1086.8151   data arrival time
+
+1000.0000 1000.0000   clock core (rise edge)
+ 626.8793 1626.8793   clock network delay (propagated)
+   0.0000 1626.8793   clock reconvergence pessimism
+          1626.8793 ^ eFPGA_Config_inst.INST_config_UART.crc_reg[15]$_DFFE_PN1P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+ -11.0010 1615.8783   library recovery time
+          1615.8783   data required time
+-------------------------------------------------------------
+          1615.8783   data required time
+          -1086.8151   data arrival time
+-------------------------------------------------------------
+           529.0632   slack (MET)
+
+
+Startpoint: eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: ComActive (output port clocked by core)
+Path Group: core
+Path Type: max
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+ 652.3834  652.3834   clock network delay (propagated)
+   0.0000  652.3834 ^ eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  72.6646  725.0480 v eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  26.4940  751.5419 ^ _30241_/Y (INVx2_ASAP7_75t_R)
+  30.9775  782.5195 ^ place3176/Y (BUFx16f_ASAP7_75t_R)
+  29.3049  811.8243 ^ output783/Y (BUFx3_ASAP7_75t_R)
+   0.7693  812.5937 ^ ComActive (out)
+           812.5937   data arrival time
+
+1000.0000 1000.0000   clock core (rise edge)
+   0.0000 1000.0000   clock network delay (propagated)
+   0.0000 1000.0000   clock reconvergence pessimism
+ -50.0000  950.0000   output external delay
+           950.0000   data required time
+-------------------------------------------------------------
+           950.0000   data required time
+          -812.5937   data arrival time
+-------------------------------------------------------------
+           137.4063   slack (MET)
+
+
+Startpoint: resetn (input port clocked by core)
+Endpoint: eFPGA_Config_inst.inst_bit_bang.serial_control[1]$_DFFE_PN0P_
+          (removal check against rising-edge clock core)
+Path Group: asynchronous
+Path Type: min
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 ^ input external delay
+   0.0000   50.0000 ^ resetn (in)
+  19.9412   69.9412 ^ hold3848/Y (BUFx2_ASAP7_75t_R)
+  15.4660   85.4072 ^ hold3832/Y (BUFx2_ASAP7_75t_R)
+  15.3827  100.7899 ^ hold3849/Y (BUFx2_ASAP7_75t_R)
+  15.4602  116.2501 ^ hold3824/Y (BUFx2_ASAP7_75t_R)
+  15.4321  131.6821 ^ hold3850/Y (BUFx2_ASAP7_75t_R)
+  15.3406  147.0228 ^ hold3833/Y (BUFx2_ASAP7_75t_R)
+  15.3467  162.3694 ^ hold3851/Y (BUFx2_ASAP7_75t_R)
+  15.4002  177.7696 ^ hold3812/Y (BUFx2_ASAP7_75t_R)
+  15.3797  193.1493 ^ hold3852/Y (BUFx2_ASAP7_75t_R)
+  15.4240  208.5733 ^ hold3834/Y (BUFx2_ASAP7_75t_R)
+  15.4501  224.0234 ^ hold3853/Y (BUFx2_ASAP7_75t_R)
+  15.3613  239.3847 ^ hold3825/Y (BUFx2_ASAP7_75t_R)
+  15.3899  254.7746 ^ hold3854/Y (BUFx2_ASAP7_75t_R)
+  15.3831  270.1577 ^ hold3835/Y (BUFx2_ASAP7_75t_R)
+  15.4983  285.6559 ^ hold3855/Y (BUFx2_ASAP7_75t_R)
+  15.4860  301.1419 ^ hold3808/Y (BUFx2_ASAP7_75t_R)
+  15.3830  316.5249 ^ hold3856/Y (BUFx2_ASAP7_75t_R)
+  15.3342  331.8591 ^ hold3836/Y (BUFx2_ASAP7_75t_R)
+  15.3848  347.2440 ^ hold3857/Y (BUFx2_ASAP7_75t_R)
+  15.3366  362.5806 ^ hold3826/Y (BUFx2_ASAP7_75t_R)
+  15.3230  377.9036 ^ hold3858/Y (BUFx2_ASAP7_75t_R)
+  15.4968  393.4005 ^ hold3837/Y (BUFx2_ASAP7_75t_R)
+  15.4551  408.8555 ^ hold3859/Y (BUFx2_ASAP7_75t_R)
+  15.3718  424.2273 ^ hold3813/Y (BUFx2_ASAP7_75t_R)
+  15.3392  439.5665 ^ hold3860/Y (BUFx2_ASAP7_75t_R)
+  15.4032  454.9697 ^ hold3838/Y (BUFx2_ASAP7_75t_R)
+  15.6592  470.6289 ^ hold3861/Y (BUFx2_ASAP7_75t_R)
+  15.5456  486.1746 ^ hold3827/Y (BUFx2_ASAP7_75t_R)
+  15.7406  501.9152 ^ hold3862/Y (BUFx2_ASAP7_75t_R)
+  16.3473  518.2625 ^ hold3839/Y (BUFx2_ASAP7_75t_R)
+  16.3008  534.5633 ^ hold3863/Y (BUFx2_ASAP7_75t_R)
+  14.5604  549.1237 ^ input652/Y (BUFx3_ASAP7_75t_R)
+  15.3953  564.5190 ^ hold3840/Y (BUFx2_ASAP7_75t_R)
+  15.7087  580.2277 ^ hold3828/Y (BUFx2_ASAP7_75t_R)
+  15.6362  595.8638 ^ hold3841/Y (BUFx2_ASAP7_75t_R)
+  15.4647  611.3285 ^ hold3814/Y (BUFx2_ASAP7_75t_R)
+  16.0771  627.4056 ^ hold3842/Y (BUFx2_ASAP7_75t_R)
+  15.8291  643.2346 ^ hold3829/Y (BUFx2_ASAP7_75t_R)
+  15.4230  658.6577 ^ hold3843/Y (BUFx2_ASAP7_75t_R)
+  16.9242  675.5818 ^ hold3809/Y (BUFx2_ASAP7_75t_R)
+  17.0723  692.6542 ^ hold3844/Y (BUFx2_ASAP7_75t_R)
+  15.9102  708.5644 ^ hold3830/Y (BUFx2_ASAP7_75t_R)
+  16.7699  725.3342 ^ hold3845/Y (BUFx2_ASAP7_75t_R)
+  16.4026  741.7368 ^ hold3815/Y (BUFx2_ASAP7_75t_R)
+  16.0042  757.7410 ^ hold3846/Y (BUFx2_ASAP7_75t_R)
+  19.1469  776.8879 ^ hold3831/Y (BUFx2_ASAP7_75t_R)
+  72.5265  849.4144 ^ hold3847/Y (BUFx2_ASAP7_75t_R)
+   2.4421  851.8565 ^ eFPGA_Config_inst.inst_bit_bang.serial_control[1]$_DFFE_PN0P_/RESETN (DFFASRHQNx1_ASAP7_75t_R)
+           851.8565   data arrival time
+
+   0.0000    0.0000   clock core (rise edge)
+ 652.7692  652.7692   clock network delay (propagated)
+   0.0000  652.7692   clock reconvergence pessimism
+           652.7692 ^ eFPGA_Config_inst.inst_bit_bang.serial_control[1]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  42.0622  694.8315   library removal time
+           694.8315   data required time
+-------------------------------------------------------------
+           694.8315   data required time
+          -851.8565   data arrival time
+-------------------------------------------------------------
+           157.0250   slack (MET)
+
+
+Startpoint: eFPGA_Config_inst.inst_bit_bang.s_clk_sample[0]$_DFF_PN0_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: eFPGA_Config_inst.inst_bit_bang.s_clk_sample[1]$_DFF_PN0_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: min
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+ 626.9073  626.9073   clock network delay (propagated)
+   0.0000  626.9073 ^ eFPGA_Config_inst.inst_bit_bang.s_clk_sample[0]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  57.8261  684.7335 ^ eFPGA_Config_inst.inst_bit_bang.s_clk_sample[0]$_DFF_PN0_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  10.5888  695.3223 v _51163_/Y (INVx1_ASAP7_75t_R)
+   0.0558  695.3781 v eFPGA_Config_inst.inst_bit_bang.s_clk_sample[1]$_DFF_PN0_/D (DFFASRHQNx1_ASAP7_75t_R)
+           695.3781   data arrival time
+
+   0.0000    0.0000   clock core (rise edge)
+ 653.6884  653.6884   clock network delay (propagated)
+ -14.7756  638.9127   clock reconvergence pessimism
+           638.9127 ^ eFPGA_Config_inst.inst_bit_bang.s_clk_sample[1]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  13.9623  652.8750   library hold time
+           652.8750   data required time
+-------------------------------------------------------------
+           652.8750   data required time
+          -695.3781   data arrival time
+-------------------------------------------------------------
+            42.5031   slack (MET)
+
+
+SLACK 2000 1137.4062848164424 42.50305679961732
+Startpoint: resetn (input port clocked by core)
+Endpoint: eFPGA_Config_inst.INST_config_UART.crc_reg[15]$_DFFE_PN1P_
+          (recovery check against rising-edge clock core)
+Path Group: asynchronous
+Path Type: max
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 ^ input external delay
+   0.0000   50.0000 ^ resetn (in)
+  20.2643   70.2643 ^ hold3848/Y (BUFx2_ASAP7_75t_R)
+  15.9722   86.2365 ^ hold3832/Y (BUFx2_ASAP7_75t_R)
+  15.8853  102.1218 ^ hold3849/Y (BUFx2_ASAP7_75t_R)
+  15.9670  118.0888 ^ hold3824/Y (BUFx2_ASAP7_75t_R)
+  15.9416  134.0305 ^ hold3850/Y (BUFx2_ASAP7_75t_R)
+  15.8482  149.8786 ^ hold3833/Y (BUFx2_ASAP7_75t_R)
+  15.8531  165.7318 ^ hold3851/Y (BUFx2_ASAP7_75t_R)
+  15.9083  181.6401 ^ hold3812/Y (BUFx2_ASAP7_75t_R)
+  15.8824  197.5225 ^ hold3852/Y (BUFx2_ASAP7_75t_R)
+  15.9307  213.4532 ^ hold3834/Y (BUFx2_ASAP7_75t_R)
+  15.9591  229.4122 ^ hold3853/Y (BUFx2_ASAP7_75t_R)
+  15.8700  245.2823 ^ hold3825/Y (BUFx2_ASAP7_75t_R)
+  15.8954  261.1777 ^ hold3854/Y (BUFx2_ASAP7_75t_R)
+  15.8926  277.0703 ^ hold3835/Y (BUFx2_ASAP7_75t_R)
+  16.0033  293.0736 ^ hold3855/Y (BUFx2_ASAP7_75t_R)
+  16.0000  309.0736 ^ hold3808/Y (BUFx2_ASAP7_75t_R)
+  15.8909  324.9645 ^ hold3856/Y (BUFx2_ASAP7_75t_R)
+  15.8416  340.8061 ^ hold3836/Y (BUFx2_ASAP7_75t_R)
+  15.8906  356.6967 ^ hold3857/Y (BUFx2_ASAP7_75t_R)
+  15.8473  372.5440 ^ hold3826/Y (BUFx2_ASAP7_75t_R)
+  15.8231  388.3672 ^ hold3858/Y (BUFx2_ASAP7_75t_R)
+  16.0048  404.3720 ^ hold3837/Y (BUFx2_ASAP7_75t_R)
+  15.9597  420.3317 ^ hold3859/Y (BUFx2_ASAP7_75t_R)
+  15.8794  436.2111 ^ hold3813/Y (BUFx2_ASAP7_75t_R)
+  15.8464  452.0574 ^ hold3860/Y (BUFx2_ASAP7_75t_R)
+  15.9093  467.9668 ^ hold3838/Y (BUFx2_ASAP7_75t_R)
+  16.1663  484.1331 ^ hold3861/Y (BUFx2_ASAP7_75t_R)
+  16.0625  500.1956 ^ hold3827/Y (BUFx2_ASAP7_75t_R)
+  16.2448  516.4404 ^ hold3862/Y (BUFx2_ASAP7_75t_R)
+  16.8628  533.3032 ^ hold3839/Y (BUFx2_ASAP7_75t_R)
+  16.8933  550.1965 ^ hold3863/Y (BUFx2_ASAP7_75t_R)
+  15.0271  565.2237 ^ input652/Y (BUFx3_ASAP7_75t_R)
+  15.8396  581.0633 ^ hold3840/Y (BUFx2_ASAP7_75t_R)
+  16.2192  597.2825 ^ hold3828/Y (BUFx2_ASAP7_75t_R)
+  16.1559  613.4384 ^ hold3841/Y (BUFx2_ASAP7_75t_R)
+  15.9682  629.4066 ^ hold3814/Y (BUFx2_ASAP7_75t_R)
+  16.5793  645.9858 ^ hold3842/Y (BUFx2_ASAP7_75t_R)
+  16.3652  662.3511 ^ hold3829/Y (BUFx2_ASAP7_75t_R)
+  15.9288  678.2798 ^ hold3843/Y (BUFx2_ASAP7_75t_R)
+  17.4214  695.7012 ^ hold3809/Y (BUFx2_ASAP7_75t_R)
+  17.6201  713.3213 ^ hold3844/Y (BUFx2_ASAP7_75t_R)
+  16.4394  729.7607 ^ hold3830/Y (BUFx2_ASAP7_75t_R)
+  17.2701  747.0308 ^ hold3845/Y (BUFx2_ASAP7_75t_R)
+  16.9533  763.9841 ^ hold3815/Y (BUFx2_ASAP7_75t_R)
+  16.5077  780.4918 ^ hold3846/Y (BUFx2_ASAP7_75t_R)
+  19.6422  800.1340 ^ hold3831/Y (BUFx2_ASAP7_75t_R)
+  78.8860  879.0200 ^ hold3847/Y (BUFx2_ASAP7_75t_R)
+  99.8801  978.9001 ^ place3187/Y (BUFx3_ASAP7_75t_R)
+  95.9118 1074.8119 ^ place3186/Y (BUFx3_ASAP7_75t_R)
+  12.0032 1086.8151 ^ eFPGA_Config_inst.INST_config_UART.crc_reg[15]$_DFFE_PN1P_/SETN (DFFASRHQNx1_ASAP7_75t_R)
+          1086.8151   data arrival time
+
+2000.0000 2000.0000   clock core (rise edge)
+ 626.8793 2626.8792   clock network delay (propagated)
+   0.0000 2626.8792   clock reconvergence pessimism
+          2626.8792 ^ eFPGA_Config_inst.INST_config_UART.crc_reg[15]$_DFFE_PN1P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+ -11.0010 2615.8782   library recovery time
+          2615.8782   data required time
+-------------------------------------------------------------
+          2615.8782   data required time
+          -1086.8151   data arrival time
+-------------------------------------------------------------
+          1529.0631   slack (MET)
+
+
+Startpoint: eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: ComActive (output port clocked by core)
+Path Group: core
+Path Type: max
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+ 652.3834  652.3834   clock network delay (propagated)
+   0.0000  652.3834 ^ eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  72.6646  725.0480 v eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  26.4940  751.5419 ^ _30241_/Y (INVx2_ASAP7_75t_R)
+  30.9775  782.5195 ^ place3176/Y (BUFx16f_ASAP7_75t_R)
+  29.3049  811.8243 ^ output783/Y (BUFx3_ASAP7_75t_R)
+   0.7693  812.5937 ^ ComActive (out)
+           812.5937   data arrival time
+
+2000.0000 2000.0000   clock core (rise edge)
+   0.0000 2000.0000   clock network delay (propagated)
+   0.0000 2000.0000   clock reconvergence pessimism
+ -50.0000 1950.0000   output external delay
+          1950.0000   data required time
+-------------------------------------------------------------
+          1950.0000   data required time
+          -812.5937   data arrival time
+-------------------------------------------------------------
+          1137.4062   slack (MET)
+
+
+Startpoint: resetn (input port clocked by core)
+Endpoint: eFPGA_Config_inst.inst_bit_bang.serial_control[1]$_DFFE_PN0P_
+          (removal check against rising-edge clock core)
+Path Group: asynchronous
+Path Type: min
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+   0.0000    0.0000   clock network delay (propagated)
+  50.0000   50.0000 ^ input external delay
+   0.0000   50.0000 ^ resetn (in)
+  19.9412   69.9412 ^ hold3848/Y (BUFx2_ASAP7_75t_R)
+  15.4660   85.4072 ^ hold3832/Y (BUFx2_ASAP7_75t_R)
+  15.3827  100.7899 ^ hold3849/Y (BUFx2_ASAP7_75t_R)
+  15.4602  116.2501 ^ hold3824/Y (BUFx2_ASAP7_75t_R)
+  15.4321  131.6821 ^ hold3850/Y (BUFx2_ASAP7_75t_R)
+  15.3406  147.0228 ^ hold3833/Y (BUFx2_ASAP7_75t_R)
+  15.3467  162.3694 ^ hold3851/Y (BUFx2_ASAP7_75t_R)
+  15.4002  177.7696 ^ hold3812/Y (BUFx2_ASAP7_75t_R)
+  15.3797  193.1493 ^ hold3852/Y (BUFx2_ASAP7_75t_R)
+  15.4240  208.5733 ^ hold3834/Y (BUFx2_ASAP7_75t_R)
+  15.4501  224.0234 ^ hold3853/Y (BUFx2_ASAP7_75t_R)
+  15.3613  239.3847 ^ hold3825/Y (BUFx2_ASAP7_75t_R)
+  15.3899  254.7746 ^ hold3854/Y (BUFx2_ASAP7_75t_R)
+  15.3831  270.1577 ^ hold3835/Y (BUFx2_ASAP7_75t_R)
+  15.4983  285.6559 ^ hold3855/Y (BUFx2_ASAP7_75t_R)
+  15.4860  301.1419 ^ hold3808/Y (BUFx2_ASAP7_75t_R)
+  15.3830  316.5249 ^ hold3856/Y (BUFx2_ASAP7_75t_R)
+  15.3342  331.8591 ^ hold3836/Y (BUFx2_ASAP7_75t_R)
+  15.3848  347.2440 ^ hold3857/Y (BUFx2_ASAP7_75t_R)
+  15.3366  362.5806 ^ hold3826/Y (BUFx2_ASAP7_75t_R)
+  15.3230  377.9036 ^ hold3858/Y (BUFx2_ASAP7_75t_R)
+  15.4968  393.4005 ^ hold3837/Y (BUFx2_ASAP7_75t_R)
+  15.4551  408.8555 ^ hold3859/Y (BUFx2_ASAP7_75t_R)
+  15.3718  424.2273 ^ hold3813/Y (BUFx2_ASAP7_75t_R)
+  15.3392  439.5665 ^ hold3860/Y (BUFx2_ASAP7_75t_R)
+  15.4032  454.9697 ^ hold3838/Y (BUFx2_ASAP7_75t_R)
+  15.6592  470.6289 ^ hold3861/Y (BUFx2_ASAP7_75t_R)
+  15.5456  486.1746 ^ hold3827/Y (BUFx2_ASAP7_75t_R)
+  15.7406  501.9152 ^ hold3862/Y (BUFx2_ASAP7_75t_R)
+  16.3473  518.2625 ^ hold3839/Y (BUFx2_ASAP7_75t_R)
+  16.3008  534.5633 ^ hold3863/Y (BUFx2_ASAP7_75t_R)
+  14.5604  549.1237 ^ input652/Y (BUFx3_ASAP7_75t_R)
+  15.3953  564.5190 ^ hold3840/Y (BUFx2_ASAP7_75t_R)
+  15.7087  580.2277 ^ hold3828/Y (BUFx2_ASAP7_75t_R)
+  15.6362  595.8638 ^ hold3841/Y (BUFx2_ASAP7_75t_R)
+  15.4647  611.3285 ^ hold3814/Y (BUFx2_ASAP7_75t_R)
+  16.0771  627.4056 ^ hold3842/Y (BUFx2_ASAP7_75t_R)
+  15.8291  643.2346 ^ hold3829/Y (BUFx2_ASAP7_75t_R)
+  15.4230  658.6577 ^ hold3843/Y (BUFx2_ASAP7_75t_R)
+  16.9242  675.5818 ^ hold3809/Y (BUFx2_ASAP7_75t_R)
+  17.0723  692.6542 ^ hold3844/Y (BUFx2_ASAP7_75t_R)
+  15.9102  708.5644 ^ hold3830/Y (BUFx2_ASAP7_75t_R)
+  16.7699  725.3342 ^ hold3845/Y (BUFx2_ASAP7_75t_R)
+  16.4026  741.7368 ^ hold3815/Y (BUFx2_ASAP7_75t_R)
+  16.0042  757.7410 ^ hold3846/Y (BUFx2_ASAP7_75t_R)
+  19.1469  776.8879 ^ hold3831/Y (BUFx2_ASAP7_75t_R)
+  72.5265  849.4144 ^ hold3847/Y (BUFx2_ASAP7_75t_R)
+   2.4421  851.8565 ^ eFPGA_Config_inst.inst_bit_bang.serial_control[1]$_DFFE_PN0P_/RESETN (DFFASRHQNx1_ASAP7_75t_R)
+           851.8565   data arrival time
+
+   0.0000    0.0000   clock core (rise edge)
+ 652.7692  652.7692   clock network delay (propagated)
+   0.0000  652.7692   clock reconvergence pessimism
+           652.7692 ^ eFPGA_Config_inst.inst_bit_bang.serial_control[1]$_DFFE_PN0P_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  42.0622  694.8315   library removal time
+           694.8315   data required time
+-------------------------------------------------------------
+           694.8315   data required time
+          -851.8565   data arrival time
+-------------------------------------------------------------
+           157.0250   slack (MET)
+
+
+Startpoint: eFPGA_Config_inst.inst_bit_bang.s_clk_sample[0]$_DFF_PN0_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: eFPGA_Config_inst.inst_bit_bang.s_clk_sample[1]$_DFF_PN0_
+          (rising edge-triggered flip-flop clocked by core)
+Path Group: core
+Path Type: min
+
+    Delay      Time   Description
+-------------------------------------------------------------
+   0.0000    0.0000   clock core (rise edge)
+ 626.9073  626.9073   clock network delay (propagated)
+   0.0000  626.9073 ^ eFPGA_Config_inst.inst_bit_bang.s_clk_sample[0]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  57.8261  684.7335 ^ eFPGA_Config_inst.inst_bit_bang.s_clk_sample[0]$_DFF_PN0_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  10.5888  695.3223 v _51163_/Y (INVx1_ASAP7_75t_R)
+   0.0558  695.3781 v eFPGA_Config_inst.inst_bit_bang.s_clk_sample[1]$_DFF_PN0_/D (DFFASRHQNx1_ASAP7_75t_R)
+           695.3781   data arrival time
+
+   0.0000    0.0000   clock core (rise edge)
+ 653.6884  653.6884   clock network delay (propagated)
+ -14.7756  638.9127   clock reconvergence pessimism
+           638.9127 ^ eFPGA_Config_inst.inst_bit_bang.s_clk_sample[1]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  13.9623  652.8750   library hold time
+           652.8750   data required time
+-------------------------------------------------------------
+           652.8750   data required time
+          -695.3781   data arrival time
+-------------------------------------------------------------
+            42.5031   slack (MET)
+
+
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           1.309358282e-03 2.472583437e-04 1.728924644e-06 1.558345510e-03  27.5%
+Combinational        8.428301080e-04 9.630685090e-04 5.147513093e-06 1.811046153e-03  32.0%
+Clock                1.575533417e-03 7.198973908e-04 4.541506655e-07 2.295885002e-03  40.5%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                3.727341304e-03 1.930234022e-03 7.330372227e-06 5.664905533e-03 100.0%
+                               65.8%           34.1%            0.1%
+LIMIT 862.6 0.006328271265649916 42.50305679961732 0 0
+Startpoint: eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: ComActive (output port clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+ 652.38336  652.38336   clock network delay (propagated)
+   0.00000  652.38336 ^ eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  72.66460  725.04797 v eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  26.49397  751.54193 ^ _30241_/Y (INVx2_ASAP7_75t_R)
+  30.97750  782.51947 ^ place3176/Y (BUFx16f_ASAP7_75t_R)
+  29.30489  811.82434 ^ output783/Y (BUFx3_ASAP7_75t_R)
+   0.76933  812.59369 ^ ComActive (out)
+            812.59369   data arrival time
+
+ 862.59998  862.59998   clock core (rise edge)
+   0.00000  862.59998   clock network delay (propagated)
+   0.00000  862.59998   clock reconvergence pessimism
+ -50.00000  812.59998   output external delay
+            812.59998   data required time
+---------------------------------------------------------------
+            812.59998   data required time
+           -812.59369   data arrival time
+---------------------------------------------------------------
+              0.00633   slack (MET)
+
+
+LIMIT 862.5 -0.09364731250132814 42.50305679961732 1 0
+Startpoint: eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_
+            (rising edge-triggered flip-flop clocked by core)
+Endpoint: ComActive (output port clocked by core)
+Path Group: core
+Path Type: max
+
+     Delay       Time   Description
+---------------------------------------------------------------
+   0.00000    0.00000   clock core (rise edge)
+ 652.38336  652.38336   clock network delay (propagated)
+   0.00000  652.38336 ^ eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/CLK (DFFASRHQNx1_ASAP7_75t_R)
+  72.66460  725.04797 v eFPGA_Config_inst.INST_config_UART.present_state[3]$_DFF_PN0_/QN (DFFASRHQNx1_ASAP7_75t_R)
+  26.49397  751.54193 ^ _30241_/Y (INVx2_ASAP7_75t_R)
+  30.97750  782.51947 ^ place3176/Y (BUFx16f_ASAP7_75t_R)
+  29.30489  811.82434 ^ output783/Y (BUFx3_ASAP7_75t_R)
+   0.76933  812.59369 ^ ComActive (out)
+            812.59369   data arrival time
+
+ 862.50000  862.50000   clock core (rise edge)
+   0.00000  862.50000   clock network delay (propagated)
+   0.00000  862.50000   clock reconvergence pessimism
+ -50.00000  812.50000   output external delay
+            812.50000   data required time
+---------------------------------------------------------------
+            812.50000   data required time
+           -812.59369   data arrival time
+---------------------------------------------------------------
+             -0.09365   slack (VIOLATED)
+
+

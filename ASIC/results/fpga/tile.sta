@@ -1,0 +1,23 @@
+OpenROAD 26Q4-4490-g51b519df38 
+Features included (+) or not (-): -GPU +GUI
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 8 thread(s).
+ time 1ps
+ capacitance 1fF
+ resistance 1kohm
+ voltage 1v
+ current 1mA
+ power 1pW
+ distance 1um
+Group                       Internal       Switching         Leakage           Total
+                               Power           Power           Power           Power (Watts)
+------------------------------------------------------------------------------------
+Sequential           3.737261795e-05 1.960128793e-05 1.192233583e-07 5.709312973e-05  27.4%
+Combinational        5.552336006e-05 8.519495896e-05 3.414164098e-07 1.410597324e-04  67.7%
+Clock                6.534918157e-06 3.811925581e-06 1.841735986e-09 1.034868546e-05   5.0%
+Macro                0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+Pad                  0.000000000e+00 0.000000000e+00 0.000000000e+00 0.000000000e+00   0.0%
+------------------------------------------------------------------------------------
+Total                9.943114128e-05 1.086082775e-04 4.624823191e-07 2.085019078e-04 100.0%
+                               47.7%           52.1%            0.2%
