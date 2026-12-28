@@ -10,3 +10,6 @@
 [submodule "sim/coremark"]
 	path = hardware/sim/coremark
 	url = https://github.com/eembc/coremark.git
+[submodule "ASIC/OpenROAD-flow-scripts"]
+	path = ASIC/OpenROAD-flow-scripts
+	url = https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts.git
